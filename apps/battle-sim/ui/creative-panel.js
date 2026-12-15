@@ -162,7 +162,7 @@ function defaultIconUrl(id) {
 }
 
 function speciesPreviewUrl(id) {
-    const media = CreativeMode.getSpeciesMedia(id);
+    const media = CreativeMode.resolveMedia(id);
     if (media && media.sprite) return media.sprite;
     return defaultSpriteUrl(id);
 }

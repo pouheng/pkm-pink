@@ -646,6 +646,87 @@ const CreativeMode = {
         };
     },
 
+    /**
+     * 讀取端唯一入口：物種媒體素材（前端精靈圖 / 背面 / 圖標 / 叫聲）。
+     * 非自訂物種回傳 null，呼叫端據此回退到官方素材。
+     * @param {string} nameOrId
+     */
+    resolveMedia(nameOrId) {
+        return this.getSpeciesMedia(nameOrId);
+    },
+
+    /**
+     * 依「Z 結晶道具 + 基底招式」解析自訂 Z 招式。
+     * 讓 mechanics/z-moves.js 不必再讀取私有 state。
+     * @param {{id?: string, name?: string}} baseMoveObj
+     * @param {string} itemName
+     * @returns {{name: string, id: string, type: string, power: number, isExclusive: boolean, custom: boolean, cn: string}|null}
+     */
+    resolveCustomZMove(baseMoveObj, itemName) {
+        if (!state.enabled) return null;
+        const itemRaw = String(itemName || '').trim().toLowerCase();
+        const itemNorm = itemRaw.replace(/[^a-z0-9]/g, '');
+        const baseRaw = String((baseMoveObj && (baseMoveObj.id || baseMoveObj.name)) || '').trim().toLowerCase();
+        const baseNorm = baseRaw.replace(/[^a-z0-9]/g, '');
+        if (!baseRaw) return null;
+
+        for (const id of Object.keys(state.customMoves)) {
+            const m = state.customMoves[id];
+            if (!m || !m.isZ) continue;
+            const zBaseRaw = String(m.zBaseMove || '').trim().toLowerCase();
+            const zBaseNorm = zBaseRaw.replace(/[^a-z0-9]/g, '');
+            if (!(zBaseRaw === baseRaw || (zBaseNorm && zBaseNorm === baseNorm))) continue;
+            const zItemRaw = String(m.isZ || '').trim().toLowerCase();
+            const zItemNorm = zItemRaw.replace(/[^a-z0-9]/g, '');
+            if (zItemRaw === itemRaw || (zItemNorm && zItemNorm === itemNorm)) {
+                return {
+                    name: m.name,
+                    id,
+                    type: m.type || 'Normal',
+                    power: m.basePower || 0,
+                    isExclusive: true,
+                    custom: true,
+                    cn: m.name
+                };
+            }
+        }
+        return null;
+    },
+
+    /**
+     * 依「屬性 + 物種」解析自訂極巨化招式。
+     * 讓 mechanics/dynamax.js 不必再讀取私有 state。
+     * @param {string} moveType
+     * @param {string} speciesName
+     * @returns {{name: string, id: string, type: string, power: number, isGMax: boolean, custom: boolean, cn: string}|null}
+     */
+    resolveCustomMaxMove(moveType, speciesName) {
+        if (!state.enabled) return null;
+        const speciesRaw = String(speciesName || '').trim().toLowerCase();
+        const speciesNorm = speciesRaw.replace(/[^a-z0-9]/g, '');
+
+        for (const id of Object.keys(state.customMoves)) {
+            const m = state.customMoves[id];
+            if (!m || !m.isMax) continue;
+            if ((m.type || 'Normal') !== moveType) continue;
+            if (typeof m.isMax === 'string') {
+                const targetRaw = String(m.isMax).trim().toLowerCase();
+                const targetNorm = targetRaw.replace(/[^a-z0-9]/g, '');
+                if (!(targetRaw === speciesRaw || (targetNorm && targetNorm === speciesNorm))) continue;
+            }
+            return {
+                name: m.name,
+                id,
+                type: moveType,
+                power: m.basePower || 130,
+                isGMax: typeof m.isMax === 'string',
+                custom: true,
+                cn: m.name
+            };
+        }
+        return null;
+    },
+
     // ---- 新增招式 ----
     addCustomMove(entry) {
         if (!entry || !entry.name) return false;

@@ -215,6 +215,65 @@ function testCustomMoveEffects() {
     CreativeMode.removeCustomMove('testboost');
 }
 
+function testMediaAndKindResolvers() {
+    CreativeMode.addCustomSpecies({
+        id: 'mediamon',
+        name: 'MediaMon',
+        types: ['Normal'],
+        baseStats: { hp: 100, atk: 100, def: 100, spa: 100, spd: 100, spe: 100 },
+        sprite: 'https://example.com/front.gif',
+        backSprite: 'https://example.com/back.gif',
+        icon: 'https://example.com/icon.png',
+        cry: 'https://example.com/cry.mp3'
+    });
+    const media = CreativeMode.resolveMedia('MediaMon');
+    assert(media !== null, 'resolveMedia finds custom species by display name');
+    assertEqual(media.sprite, 'https://example.com/front.gif', 'resolveMedia returns front sprite');
+    assertEqual(media.backSprite, 'https://example.com/back.gif', 'resolveMedia returns back sprite');
+    assertEqual(media.icon, 'https://example.com/icon.png', 'resolveMedia returns icon');
+    assertEqual(media.cry, 'https://example.com/cry.mp3', 'resolveMedia returns cry');
+    assertEqual(CreativeMode.resolveMedia('Bulbasaur'), null, 'resolveMedia ignores base species');
+    CreativeMode.removeCustomSpecies('mediamon');
+
+    CreativeMode.addCustomMove({
+        id: 'testz',
+        name: 'Test Z',
+        type: 'Normal',
+        category: 'Special',
+        basePower: 180,
+        accuracy: true,
+        pp: 1,
+        isZ: 'Test Crystal',
+        zBaseMove: 'lastresort'
+    });
+    const z = CreativeMode.resolveCustomZMove({ id: 'lastresort', name: 'Last Resort' }, 'Test Crystal');
+    assert(z !== null, 'resolveCustomZMove matches item and base move');
+    assertEqual(z.id, 'testz', 'custom Z move keeps id');
+    assertEqual(z.power, 180, 'custom Z move power');
+    assertEqual(z.isExclusive, true, 'custom Z move is exclusive');
+    assertEqual(CreativeMode.resolveCustomZMove({ id: 'lastresort' }, 'Other Item'), null, 'custom Z move ignores wrong item');
+    CreativeMode.removeCustomMove('testz');
+
+    CreativeMode.addCustomMove({
+        id: 'testmax',
+        name: 'Test Max',
+        type: 'Fire',
+        category: 'Physical',
+        basePower: 140,
+        accuracy: true,
+        pp: 1,
+        isMax: 'Charizard'
+    });
+    const max = CreativeMode.resolveCustomMaxMove('Fire', 'Charizard');
+    assert(max !== null, 'resolveCustomMaxMove matches species and type');
+    assertEqual(max.id, 'testmax', 'custom Max move keeps id');
+    assertEqual(max.power, 140, 'custom Max move power');
+    assertEqual(max.isGMax, true, 'species-locked Max move reports G-Max');
+    assertEqual(CreativeMode.resolveCustomMaxMove('Water', 'Charizard'), null, 'custom Max move ignores wrong type');
+    assertEqual(CreativeMode.resolveCustomMaxMove('Fire', 'Pikachu'), null, 'custom Max move ignores wrong species');
+    CreativeMode.removeCustomMove('testmax');
+}
+
 function testDefaultPack() {
     CreativeMode.resetAll();
     CreativeMode.loadDefaults();
@@ -243,6 +302,7 @@ async function main() {
     testCustomMoveEffects();
     testExportImport();
     testLegacyNicknameFormat();
+    testMediaAndKindResolvers();
     testDefaultPack();
 
     if (failures.length > 0) {

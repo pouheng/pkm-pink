@@ -230,8 +230,8 @@ window.playPokemonCry = function(speciesName) {
 
     // 創造模式自訂叫聲
     try {
-        if (typeof window !== 'undefined' && window.CreativeMode && typeof window.CreativeMode.getSpeciesMedia === 'function') {
-            const media = window.CreativeMode.getSpeciesMedia(speciesName);
+        if (typeof window !== 'undefined' && window.CreativeMode && typeof window.CreativeMode.resolveMedia === 'function') {
+            const media = window.CreativeMode.resolveMedia(speciesName);
             if (media && media.cry) {
                 const customAudio = new Audio(media.cry);
                 customAudio.volume = CRY_VOLUME;

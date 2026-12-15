@@ -144,8 +144,8 @@ function getSpriteUrl(speciesRaw) {
 function getCustomSpeciesIcon(speciesRaw) {
     if (!speciesRaw) return null;
     try {
-        if (typeof window !== 'undefined' && window.CreativeMode && typeof window.CreativeMode.getSpeciesMedia === 'function') {
-            const media = window.CreativeMode.getSpeciesMedia(speciesRaw);
+        if (typeof window !== 'undefined' && window.CreativeMode && typeof window.CreativeMode.resolveMedia === 'function') {
+            const media = window.CreativeMode.resolveMedia(speciesRaw);
             if (media && media.icon) return media.icon;
         }
     } catch (e) {}

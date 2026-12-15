@@ -113,31 +113,8 @@ function getGMaxFactor(pokemon) {
 function findCustomMaxMove(moveType, pokemon) {
     try {
         const cm = (typeof window !== 'undefined') ? window.CreativeMode : null;
-        if (!cm || typeof cm.isEnabled !== 'function' || !cm.isEnabled()) return null;
-        const state = (typeof cm._getState === 'function') ? cm._getState() : null;
-        const customMoves = state && state.customMoves;
-        if (!customMoves) return null;
-        const speciesName = String(pokemon.name || '').trim().toLowerCase();
-        const speciesId = speciesName.replace(/[^a-z0-9]/g, '');
-        for (const id of Object.keys(customMoves)) {
-            const m = customMoves[id];
-            if (!m || !m.isMax) continue;
-            if ((m.type || 'Normal') !== moveType) continue;
-            if (typeof m.isMax === 'string') {
-                const targetRaw = String(m.isMax).trim().toLowerCase();
-                const targetNorm = targetRaw.replace(/[^a-z0-9]/g, '');
-                if (!(targetRaw === speciesName || (targetNorm && targetNorm === speciesId))) continue;
-            }
-            return {
-                name: m.name,
-                id,
-                type: moveType,
-                power: m.basePower || 130,
-                isGMax: typeof m.isMax === 'string',
-                custom: true,
-                cn: m.name
-            };
-        }
+        if (!cm || typeof cm.resolveCustomMaxMove !== 'function') return null;
+        return cm.resolveCustomMaxMove(moveType, pokemon && pokemon.name);
     } catch (e) {}
     return null;
 }

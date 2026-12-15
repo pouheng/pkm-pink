@@ -78,8 +78,12 @@ function preloadSprite(name, isBack = false) {
             return;
         }
         
+        const customMedia = resolveCustomMedia(name);
+        const customUrl = customMedia
+            ? (isBack ? (customMedia.backSprite || customMedia.sprite) : customMedia.sprite)
+            : null;
         const folder = isBack ? 'ani-back' : 'ani';
-        const url = `https://play.pokemonshowdown.com/sprites/${folder}/${id}.gif`;
+        const url = customUrl || `https://play.pokemonshowdown.com/sprites/${folder}/${id}.gif`;
         
         const img = new Image();
         img.onload = () => {
@@ -94,16 +98,23 @@ function preloadSprite(name, isBack = false) {
 }
 
 /**
- * 查詢創造模式自訂叫聲 URL（無則回傳 null）
+ * 查詢創造模式自訂媒體（無則回傳 null）。
  */
-function resolveCustomCryUrl(name) {
+function resolveCustomMedia(name) {
     try {
-        if (typeof window !== 'undefined' && window.CreativeMode && typeof window.CreativeMode.getSpeciesMedia === 'function') {
-            const media = window.CreativeMode.getSpeciesMedia(name);
-            return (media && media.cry) || null;
+        if (typeof window !== 'undefined' && window.CreativeMode && typeof window.CreativeMode.resolveMedia === 'function') {
+            return window.CreativeMode.resolveMedia(name);
         }
     } catch (e) {}
     return null;
+}
+
+/**
+ * 查詢創造模式自訂叫聲 URL（無則回傳 null）
+ */
+function resolveCustomCryUrl(name) {
+    const media = resolveCustomMedia(name);
+    return (media && media.cry) || null;
 }
 
 /**

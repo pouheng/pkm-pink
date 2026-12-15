@@ -191,36 +191,8 @@ function calculateBestZForPokemon(pokemon) {
 function findCustomZMove(baseMoveObj, pokemon) {
     try {
         const cm = (typeof window !== 'undefined') ? window.CreativeMode : null;
-        if (!cm || typeof cm.isEnabled !== 'function' || !cm.isEnabled()) return null;
-        const state = (typeof cm._getState === 'function') ? cm._getState() : null;
-        const customMoves = state && state.customMoves;
-        if (!customMoves) return null;
-
-        const itemName = String(pokemon.item || '').trim().toLowerCase();
-        const itemNorm = itemName.replace(/[^a-z0-9]/g, '');
-        const baseName = String(baseMoveObj.id || baseMoveObj.name || '').trim().toLowerCase();
-        const baseNorm = baseName.replace(/[^a-z0-9]/g, '');
-
-        for (const id of Object.keys(customMoves)) {
-            const m = customMoves[id];
-            if (!m || !m.isZ) continue;
-            const zBaseRaw = String(m.zBaseMove || '').trim().toLowerCase();
-            const zBaseNorm = zBaseRaw.replace(/[^a-z0-9]/g, '');
-            if (!(zBaseRaw === baseName || (zBaseNorm && zBaseNorm === baseNorm))) continue;
-            const zItemRaw = String(m.isZ || '').trim().toLowerCase();
-            const zItemNorm = zItemRaw.replace(/[^a-z0-9]/g, '');
-            if (zItemRaw === itemName || (zItemNorm && zItemNorm === itemNorm)) {
-                return {
-                    name: m.name,
-                    id: id,
-                    type: m.type || 'Normal',
-                    power: m.basePower || 0,
-                    isExclusive: true,
-                    custom: true,
-                    cn: m.name
-                };
-            }
-        }
+        if (!cm || typeof cm.resolveCustomZMove !== 'function') return null;
+        return cm.resolveCustomZMove(baseMoveObj, pokemon && pokemon.item);
     } catch (e) {}
     return null;
 }

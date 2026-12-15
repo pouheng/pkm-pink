@@ -850,8 +850,8 @@ export class Pokemon {
     // 获取精灵图 URL
     getSprite(isBack = false) {
         // 創造模式自訂寶可夢：優先使用玩家提供的戰鬥 gif（含形態與背面）
-        const customMedia = (typeof window !== 'undefined' && window.CreativeMode && typeof window.CreativeMode.getSpeciesMedia === 'function')
-            ? window.CreativeMode.getSpeciesMedia(this.name)
+        const customMedia = (typeof window !== 'undefined' && window.CreativeMode && typeof window.CreativeMode.resolveMedia === 'function')
+            ? window.CreativeMode.resolveMedia(this.name)
             : null;
         if (customMedia && customMedia.sprite) {
             return isBack && customMedia.backSprite ? customMedia.backSprite : customMedia.sprite;
