@@ -2,13 +2,76 @@
 (function(root) {
     'use strict';
 
+    function settleCorrelated(data, options) {
+        if (!data || (data.type !== options.successType && data.type !== options.errorType)) return false;
+        const requestId = data.requestId || '';
+        const pending = requestId ? options.pendingMap.get(requestId) : null;
+        if (!pending) return true;
+        clearTimeout(pending.timer);
+        options.pendingMap.delete(requestId);
+        if (data.type === options.successType && data.ok !== false) {
+            pending.resolve(data);
+        } else {
+            const error = new Error(options.formatError(data));
+            error.result = data;
+            pending.reject(error);
+        }
+        return true;
+    }
+
+    /**
+     * Create a request/response channel over postMessage.
+     * One pending map, one timeout, one RESULT/ERROR pair per channel.
+     */
+    function createRequestChannel(config = {}) {
+        const pendingMap = new Map();
+        let seq = 0;
+        const prefix = config.prefix || 'pkm-request';
+        const successType = config.successType;
+        const errorType = config.errorType;
+        const defaultTimeoutMs = config.timeoutMs || 10000;
+        const timeoutMessage = config.timeoutMessage || 'PKM request timed out';
+        const formatError = typeof config.formatError === 'function'
+            ? config.formatError
+            : (data) => (data && (data.message || data.reason)) || 'PKM request failed';
+        const resolveTargets = typeof config.getTargets === 'function'
+            ? config.getTargets
+            : () => (typeof root.getPkmActionTargets === 'function' ? root.getPkmActionTargets() : []);
+
+        function send(message, options = {}) {
+            const outgoing = Object.assign({}, message);
+            const requestId = outgoing.requestId || options.requestId || `${prefix}-${Date.now()}-${++seq}`;
+            outgoing.requestId = requestId;
+            const timeoutText = typeof timeoutMessage === 'function' ? timeoutMessage(outgoing) : timeoutMessage;
+
+            return new Promise((resolve, reject) => {
+                const timer = setTimeout(() => {
+                    pendingMap.delete(requestId);
+                    reject(new Error(timeoutText));
+                }, options.timeoutMs || defaultTimeoutMs);
+
+                pendingMap.set(requestId, { resolve, reject, timer });
+
+                try {
+                    resolveTargets().forEach((target) => target.postMessage(outgoing, '*'));
+                } catch (error) {
+                    clearTimeout(timer);
+                    pendingMap.delete(requestId);
+                    reject(error);
+                }
+            });
+        }
+
+        function handle(data) {
+            return settleCorrelated(data, { successType, errorType, pendingMap, formatError });
+        }
+
+        return { send, handle, pendingMap };
+    }
+
     function installDashboardBridgeClient(config = {}) {
         const product = config.product || 'pkm';
         const defaultInputSource = config.defaultInputSource || product;
-        let actionRequestSeq = 0;
-        let tavernInputRequestSeq = 0;
-        const pendingActionRequests = new Map();
-        const pendingTavernInputRequests = new Map();
 
         function getTargets() {
             const targets = [];
@@ -41,65 +104,43 @@
             }
         }
 
+        const actionChannel = createRequestChannel({
+            getTargets,
+            prefix: 'pkm-action',
+            successType: 'PKM_ACTION_RESULT',
+            errorType: 'PKM_ACTION_ERROR',
+            formatError: formatPkmActionError,
+            timeoutMessage: (message) => `PKM action timed out: ${message.action}`
+        });
+
+        const tavernInputChannel = createRequestChannel({
+            getTargets,
+            prefix: 'pkm-input',
+            successType: 'PKM_SET_TAVERN_INPUT_RESULT',
+            errorType: 'PKM_SET_TAVERN_INPUT_ERROR',
+            formatError: formatTavernInputError,
+            timeoutMessage: 'Writing to Tavern input timed out'
+        });
+
         function handlePkmActionResultMessage(data) {
-            if (!data || (data.type !== 'PKM_ACTION_RESULT' && data.type !== 'PKM_ACTION_ERROR')) return false;
-            const requestId = data.requestId || '';
-            const pending = requestId ? pendingActionRequests.get(requestId) : null;
-            if (!pending) return true;
-            clearTimeout(pending.timer);
-            pendingActionRequests.delete(requestId);
-            if (data.type === 'PKM_ACTION_RESULT' && data.ok !== false) {
-                pending.resolve(data);
-            } else {
-                const error = new Error(formatPkmActionError(data));
-                error.result = data;
-                pending.reject(error);
-            }
-            return true;
+            return actionChannel.handle(data);
         }
 
         function handleTavernInputResultMessage(data) {
-            if (!data || (data.type !== 'PKM_SET_TAVERN_INPUT_RESULT' && data.type !== 'PKM_SET_TAVERN_INPUT_ERROR')) return false;
-            const requestId = data.requestId || '';
-            const pending = requestId ? pendingTavernInputRequests.get(requestId) : null;
-            if (!pending) return true;
-            clearTimeout(pending.timer);
-            pendingTavernInputRequests.delete(requestId);
-            if (data.type === 'PKM_SET_TAVERN_INPUT_RESULT' && data.ok !== false) {
-                pending.resolve(data);
-            } else {
-                const error = new Error(formatTavernInputError(data));
-                error.result = data;
-                pending.reject(error);
-            }
-            return true;
+            return tavernInputChannel.handle(data);
         }
 
         function postPkmAction(action, payload = {}, options = {}) {
-            const requestId = options.requestId || `pkm-action-${Date.now()}-${++actionRequestSeq}`;
             const message = {
                 type: 'PKM_ACTION',
                 action,
-                payload,
-                requestId
+                payload
             };
             if (options.floorKey) message.floorKey = options.floorKey;
 
-            return new Promise((resolve, reject) => {
-                const timer = setTimeout(() => {
-                    pendingActionRequests.delete(requestId);
-                    reject(new Error(`PKM action timed out: ${action}`));
-                }, options.timeoutMs || 10000);
-
-                pendingActionRequests.set(requestId, { resolve, reject, timer, action });
-
-                try {
-                    getTargets().forEach((target) => target.postMessage(message, '*'));
-                } catch (error) {
-                    clearTimeout(timer);
-                    pendingActionRequests.delete(requestId);
-                    reject(error);
-                }
+            return actionChannel.send(message, {
+                requestId: options.requestId,
+                timeoutMs: options.timeoutMs || 10000
             });
         }
 
@@ -108,29 +149,15 @@
             if (!inputText.trim()) {
                 return Promise.reject(new Error('Cannot write empty text to Tavern input'));
             }
-            const requestId = options.requestId || `pkm-input-${Date.now()}-${++tavernInputRequestSeq}`;
             const message = {
                 type: 'PKM_SET_TAVERN_INPUT',
-                requestId,
                 text: inputText,
                 source: options.source || defaultInputSource
             };
 
-            return new Promise((resolve, reject) => {
-                const timer = setTimeout(() => {
-                    pendingTavernInputRequests.delete(requestId);
-                    reject(new Error('Writing to Tavern input timed out'));
-                }, options.timeoutMs || 10000);
-
-                pendingTavernInputRequests.set(requestId, { resolve, reject, timer });
-
-                try {
-                    getTargets().forEach((target) => target.postMessage(message, '*'));
-                } catch (error) {
-                    clearTimeout(timer);
-                    pendingTavernInputRequests.delete(requestId);
-                    reject(error);
-                }
+            return tavernInputChannel.send(message, {
+                requestId: options.requestId,
+                timeoutMs: options.timeoutMs || 10000
             });
         }
 
@@ -153,5 +180,8 @@
         };
     }
 
-    root.DashboardBridgeClient = { install: installDashboardBridgeClient };
+    root.DashboardBridgeClient = {
+        install: installDashboardBridgeClient,
+        createRequestChannel
+    };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

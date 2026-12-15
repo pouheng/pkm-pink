@@ -6,92 +6,59 @@ DashboardBridgeClient.install({
     defaultInputSource: 'dashboard-main'
 });
 
-let pkmMapEnvironmentRequestSeq = 0;
-const pendingPkmMapEnvironmentRequests = new Map();
-let pkmMapContextRequestSeq = 0;
-const pendingPkmMapContextRequests = new Map();
-
 function formatMapRuntimeError(data) {
     return data?.message || data?.reason || 'PKM map runtime request failed';
 }
 
+const mapEnvironmentChannel = DashboardBridgeClient.createRequestChannel({
+    prefix: 'pkm-map-env',
+    successType: 'PKM_MAP_ENVIRONMENT_RESULT',
+    errorType: 'PKM_MAP_ENVIRONMENT_ERROR',
+    formatError: formatMapRuntimeError,
+    timeoutMessage: 'PKM map environment request timed out',
+    timeoutMs: 15000
+});
+
+const mapContextChannel = DashboardBridgeClient.createRequestChannel({
+    prefix: 'pkm-map-context',
+    successType: 'PKM_MAP_CONTEXT_RESULT',
+    errorType: 'PKM_MAP_CONTEXT_ERROR',
+    formatError: formatMapRuntimeError,
+    timeoutMessage: 'PKM map context request timed out',
+    timeoutMs: 10000
+});
+
 function handleMapEnvironmentResultMessage(data) {
-    if (!data || (data.type !== 'PKM_MAP_ENVIRONMENT_RESULT' && data.type !== 'PKM_MAP_ENVIRONMENT_ERROR')) return false;
-    const requestId = data.requestId || '';
-    const pending = requestId ? pendingPkmMapEnvironmentRequests.get(requestId) : null;
-    if (!pending) return true;
-    clearTimeout(pending.timer);
-    pendingPkmMapEnvironmentRequests.delete(requestId);
-    if (data.type === 'PKM_MAP_ENVIRONMENT_RESULT' && data.ok !== false) pending.resolve(data);
-    else {
-        const error = new Error(formatMapRuntimeError(data));
-        error.result = data;
-        pending.reject(error);
-    }
-    return true;
+    return mapEnvironmentChannel.handle(data);
 }
 
 function handleMapContextResultMessage(data) {
-    if (!data || (data.type !== 'PKM_MAP_CONTEXT_RESULT' && data.type !== 'PKM_MAP_CONTEXT_ERROR')) return false;
-    const requestId = data.requestId || '';
-    const pending = requestId ? pendingPkmMapContextRequests.get(requestId) : null;
-    if (!pending) return true;
-    clearTimeout(pending.timer);
-    pendingPkmMapContextRequests.delete(requestId);
-    if (data.type === 'PKM_MAP_CONTEXT_RESULT' && data.ok !== false) pending.resolve(data);
-    else {
-        const error = new Error(formatMapRuntimeError(data));
-        error.result = data;
-        pending.reject(error);
-    }
-    return true;
+    return mapContextChannel.handle(data);
 }
 
 function postMapEnvironmentRequest(payload = {}, options = {}) {
-    const requestId = options.requestId || `pkm-map-env-${Date.now()}-${++pkmMapEnvironmentRequestSeq}`;
     const message = {
         type: 'PKM_MAP_ENVIRONMENT_REQUEST',
-        requestId,
         payload: payload && typeof payload === 'object' ? payload : {},
         source: options.source || 'dashboard-main'
     };
     if (options.floorKey) message.floorKey = options.floorKey;
-    return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => {
-            pendingPkmMapEnvironmentRequests.delete(requestId);
-            reject(new Error('PKM map environment request timed out'));
-        }, options.timeoutMs || 15000);
-        pendingPkmMapEnvironmentRequests.set(requestId, { resolve, reject, timer });
-        try { getPkmActionTargets().forEach((target) => target.postMessage(message, '*')); }
-        catch (error) {
-            clearTimeout(timer);
-            pendingPkmMapEnvironmentRequests.delete(requestId);
-            reject(error);
-        }
+    return mapEnvironmentChannel.send(message, {
+        requestId: options.requestId,
+        timeoutMs: options.timeoutMs
     });
 }
 
 function postMapContextRequest(mode = 'inject', options = {}) {
-    const requestId = options.requestId || `pkm-map-context-${Date.now()}-${++pkmMapContextRequestSeq}`;
     const message = {
         type: 'PKM_MAP_CONTEXT_REQUEST',
-        requestId,
         payload: { mode, force: options.force === true, reason: options.reason || mode },
         source: options.source || 'dashboard-main'
     };
     if (options.floorKey) message.floorKey = options.floorKey;
-    return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => {
-            pendingPkmMapContextRequests.delete(requestId);
-            reject(new Error('PKM map context request timed out'));
-        }, options.timeoutMs || 10000);
-        pendingPkmMapContextRequests.set(requestId, { resolve, reject, timer });
-        try { getPkmActionTargets().forEach((target) => target.postMessage(message, '*')); }
-        catch (error) {
-            clearTimeout(timer);
-            pendingPkmMapContextRequests.delete(requestId);
-            reject(error);
-        }
+    return mapContextChannel.send(message, {
+        requestId: options.requestId,
+        timeoutMs: options.timeoutMs
     });
 }
 
