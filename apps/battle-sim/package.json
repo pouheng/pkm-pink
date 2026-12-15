@@ -15,7 +15,8 @@
     "flow:test": "node scripts/battle-flow-test.js",
     "move:coverage": "node scripts/move-coverage-test.js",
     "creative:test": "node scripts/creative-mode-test.js",
-    "test": "npm run typecheck && npm run battle:test && npm run flow:test && npm run move:coverage && npm run creative:test"
+    "lab:check": "node --check lab/lab.js && node --check lab/scenarios.js",
+    "test": "npm run typecheck && npm run battle:test && npm run flow:test && npm run move:coverage && npm run creative:test && npm run lab:check"
   },
   "type": "module",
   "repository": {

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PKM Battle Lab</title>
+    <link rel="stylesheet" href="./lab.css" />
+</head>
+<body>
+    <div class="lab-shell">
+        <aside class="lab-panel">
+            <header class="lab-header">
+                <div>
+                    <h1>BATTLE LAB</h1>
+                    <p>和卡片相同的戰鬥環境，可重複、可重播。</p>
+                </div>
+                <span id="lab-status" class="lab-status" data-tone="idle">尚未開始</span>
+            </header>
+
+            <div id="lab-error" class="lab-error" hidden></div>
+
+            <section class="lab-section">
+                <div class="lab-row">
+                    <label class="lab-field">
+                        <span>亂數種子</span>
+                        <input id="lab-seed" type="number" step="1" value="20261216" />
+                    </label>
+                    <label class="lab-check">
+                        <input id="lab-skip-preload" type="checkbox" checked />
+                        <span>跳過資源預載</span>
+                    </label>
+                </div>
+                <div class="lab-row">
+                    <select id="lab-scenario" class="lab-select"></select>
+                    <button id="lab-apply" class="lab-btn lab-btn-primary" type="button">套用並開戰</button>
+                    <button id="lab-reload" class="lab-btn" type="button">重播</button>
+                </div>
+                <button id="lab-load-regression" class="lab-btn lab-btn-ghost" type="button">載入內建回歸場景</button>
+                <textarea id="lab-scenario-json" class="lab-textarea" spellcheck="false"></textarea>
+            </section>
+
+            <section class="lab-section">
+                <h2>我方行動</h2>
+                <div id="lab-moves" class="lab-moves"></div>
+                <div class="lab-row lab-row-wrap">
+                    <button id="lab-run" class="lab-btn" type="button">逃跑 / 投降</button>
+                </div>
+                <div id="lab-catch-row" class="lab-row lab-row-wrap" hidden>
+                    <button class="lab-btn lab-btn-ghost" type="button" data-ball="1">Poke Ball</button>
+                    <button class="lab-btn lab-btn-ghost" type="button" data-ball="1.5">Great Ball</button>
+                    <button class="lab-btn lab-btn-ghost" type="button" data-ball="2">Ultra Ball</button>
+                    <button class="lab-btn lab-btn-ghost" type="button" data-ball="255">Master Ball</button>
+                </div>
+                <h2>隊伍（點擊換人）</h2>
+                <div id="lab-party" class="lab-party"></div>
+            </section>
+
+            <section class="lab-section">
+                <h2>狀態</h2>
+                <pre id="lab-state" class="lab-state">尚未開始</pre>
+            </section>
+
+            <section class="lab-section">
+                <h2>腳本</h2>
+                <textarea id="lab-script" class="lab-textarea lab-textarea-sm" spellcheck="false"></textarea>
+                <div class="lab-row">
+                    <label class="lab-check">
+                        <input id="lab-auto-switch" type="checkbox" checked />
+                        <span>倒下自動換人</span>
+                    </label>
+                    <button id="lab-script-run" class="lab-btn lab-btn-primary" type="button">執行腳本</button>
+                    <button id="lab-export-run" class="lab-btn lab-btn-ghost" type="button">匯出重播</button>
+                </div>
+                <textarea id="lab-replay-out" class="lab-textarea lab-textarea-sm" spellcheck="false" placeholder="重播紀錄會出現在這裡"></textarea>
+            </section>
+
+            <section class="lab-section lab-log-section">
+                <h2>戰鬥日誌</h2>
+                <div id="lab-log" class="lab-log"></div>
+            </section>
+        </aside>
+
+        <main class="lab-stage">
+            <iframe id="battle-frame" class="lab-frame" title="PKM Battle"></iframe>
+        </main>
+    </div>
+
+    <script type="module" src="./lab.js"></script>
+</body>
+</html>
