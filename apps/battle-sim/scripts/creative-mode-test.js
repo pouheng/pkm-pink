@@ -274,12 +274,45 @@ function testMediaAndKindResolvers() {
     CreativeMode.removeCustomMove('testmax');
 }
 
+function testListSelectors() {
+    CreativeMode.enable();
+    CreativeMode.addCustomSpecies({
+        id: 'listmon',
+        name: 'ListMon',
+        types: ['Normal'],
+        baseStats: { hp: 60, atk: 60, def: 60, spa: 60, spd: 60, spe: 60 }
+    });
+    CreativeMode.addCustomMove({
+        id: 'listmove',
+        name: 'List Move',
+        type: 'Normal',
+        category: 'Physical',
+        basePower: 40,
+        accuracy: 100,
+        pp: 10
+    });
+
+    const speciesRow = CreativeMode.listCustomSpecies().find((row) => row.id === 'listmon');
+    assert(speciesRow !== undefined, 'listCustomSpecies returns a row per species');
+    speciesRow.entry.name = 'Mutated';
+    assertEqual(CreativeMode.getSpecies('listmon').name, 'ListMon', 'listCustomSpecies returns copies');
+
+    const moveRow = CreativeMode.listCustomMoves().find((row) => row.id === 'listmove');
+    assert(moveRow !== undefined, 'listCustomMoves returns a row per move');
+    moveRow.entry.basePower = 999;
+    assertEqual(CreativeMode.getMove('listmove').basePower, 40, 'listCustomMoves returns copies');
+
+    CreativeMode.removeCustomSpecies('listmon');
+    CreativeMode.removeCustomMove('listmove');
+}
+
 function testDefaultPack() {
     CreativeMode.resetAll();
     CreativeMode.loadDefaults();
     const overrides = CreativeMode.getNicknameOverrides();
     assert(overrides['搭檔伊布'], 'default nickname override loaded');
-    const moves = CreativeMode._getState().customMoves;
+    const moves = {};
+    for (const row of CreativeMode.listCustomMoves()) moves[row.id] = row.entry;
     assert(moves.bouncybubble && moves.buzzybuzz, 'default custom moves loaded');
     assertEqual(moves.bouncybubble.drain[0], 50, 'default bouncy bubble drain preserved');
     assertEqual(overrides['搭檔伊布'].moves.length, 3, 'default partner eevee pool moves');
@@ -303,6 +336,7 @@ async function main() {
     testExportImport();
     testLegacyNicknameFormat();
     testMediaAndKindResolvers();
+    testListSelectors();
     testDefaultPack();
 
     if (failures.length > 0) {

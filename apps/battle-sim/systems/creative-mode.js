@@ -607,6 +607,17 @@ const CreativeMode = {
     },
 
     /**
+     * 列出所有自訂物種（含形態），每筆為 { id, entry } 的副本。
+     * 供 UI 列表使用；呼叫端不得修改回傳物件。
+     */
+    listCustomSpecies() {
+        return Object.keys(state.customSpecies).map((id) => ({
+            id,
+            entry: clone(state.customSpecies[id])
+        }));
+    },
+
+    /**
      * 依「物種 id」或「顯示名稱」找出對應的自訂寶可夢 id（含形態）。
      * 戰鬥時寶可夢可能以英文 id 或中文名建構，兩種都試著對上。
      * @param {string} nameOrId
@@ -783,6 +794,17 @@ const CreativeMode = {
 
     isCustomMove(id) {
         return !!state.customMoves[normalizeId(id)];
+    },
+
+    /**
+     * 列出所有自訂招式，每筆為 { id, entry } 的副本。
+     * 供 UI 列表使用；呼叫端不得修改回傳物件。
+     */
+    listCustomMoves() {
+        return Object.keys(state.customMoves).map((id) => ({
+            id,
+            entry: clone(state.customMoves[id])
+        }));
     },
 
     // ---- 暱稱覆蓋 ----
@@ -964,11 +986,6 @@ const CreativeMode = {
         state.nicknameOverrides = {};
         saveToStorage();
         emitChange();
-    },
-
-    // ---- 除錯 / 測試 ----
-    _getState() {
-        return state;
     }
 };
 

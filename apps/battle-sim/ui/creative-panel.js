@@ -732,15 +732,14 @@ addSprite.value = '';
     const customList = el('div', { class: 'cm-list' });
     function renderCustomList() {
         customList.innerHTML = '';
-        const state = CreativeMode._getState();
-        const ids = Object.keys(state.customSpecies).filter((id) => !state.customSpecies[id]._formOf);
-        if (!ids.length) {
+        const rows = CreativeMode.listCustomSpecies();
+        const baseRows = rows.filter((row) => !row.entry._formOf);
+        if (!baseRows.length) {
             customList.appendChild(el('p', { class: 'cm-hint', text: '目前沒有自訂寶可夢。' }));
             return;
         }
-        for (const id of ids) {
-            const entry = state.customSpecies[id];
-            const formCount = Object.keys(state.customSpecies).filter((k) => state.customSpecies[k]._formOf === id).length;
+        for (const { id, entry } of baseRows) {
+            const formCount = rows.filter((row) => row.entry._formOf === id).length;
             const mediaText = (entry.sprite ? '· gif' : '') + (entry.cry ? '· 叫聲' : '');
             customList.appendChild(el('div', { class: 'cm-list-item' }, [
                 el('div', { style: 'display:flex;align-items:center;gap:10px' }, [
@@ -779,10 +778,9 @@ addSprite.value = '';
         addIcon.value = entry.icon || '';
         addTypes.set(entry.types || ['Normal']);
         addStats.set(entry.baseStats || { hp: 50, atk: 50, def: 50, spa: 50, spd: 50, spe: 50 });
-        const state = CreativeMode._getState();
-        const formEntries = Object.keys(state.customSpecies)
-            .filter((k) => state.customSpecies[k]._formOf === id)
-            .map((k) => state.customSpecies[k]);
+        const formEntries = CreativeMode.listCustomSpecies()
+            .filter((row) => row.entry._formOf === id)
+            .map((row) => row.entry);
         addForms.set(formEntries);
         refreshPreviews();
         submitSpeciesBtn.textContent = '更新寶可夢';
@@ -964,13 +962,12 @@ function renderMovesTab(container) {
     const customList = el('div', { class: 'cm-list' });
     function renderCustomList() {
         customList.innerHTML = '';
-        const ids = Object.keys(CreativeMode._getState().customMoves);
-        if (!ids.length) {
+        const rows = CreativeMode.listCustomMoves();
+        if (!rows.length) {
             customList.appendChild(el('p', { class: 'cm-hint', text: '目前沒有自訂招式。' }));
             return;
         }
-        for (const id of ids) {
-            const entry = CreativeMode._getState().customMoves[id];
+        for (const { id, entry } of rows) {
             const fx = [];
             if (Array.isArray(entry.drain)) fx.push('吸血' + Math.round(entry.drain[0] / entry.drain[1] * 100) + '%');
             if (Array.isArray(entry.recoil)) fx.push('反傷' + Math.round(entry.recoil[0] / entry.recoil[1] * 100) + '%');
