@@ -1,0 +1,100 @@
+/**
+ * ===========================================
+ * DOUBLES-RULES.JS - 雙打純規則
+ * ===========================================
+ *
+ * 這裡只放不需要 DOM / window 的判定，方便在 Node 測試。
+ * 實際的回合執行在 doubles-engine.js。
+ */
+
+/** 這個招式是否打全場（雙打會波及兩名對手） */
+export function isSpreadMove(move) {
+    const target = move && move.target;
+    return target === 'allAdjacent'
+        || target === 'allAdjacentFoes'
+        || target === 'all';
+}
+
+/** 這個招式是否以隊友為目標 */
+export function isAllyTargetMove(move) {
+    const target = move && move.target;
+    return target === 'adjacentAlly'
+        || target === 'adjacentAllyOrSelf'
+        || target === 'allySide'
+        || target === 'allyTeam'
+        || target === 'allies';
+}
+
+/** 這個招式是否只影響自己 */
+export function isSelfMove(move) {
+    return !!move && move.target === 'self';
+}
+
+/**
+ * 取隊伍中前兩隻還能戰鬥的寶可夢（作為雙打首發）。
+ * 回傳長度固定為 2，空位是 null。
+ */
+export function firstTwoAlive(party, isAlive) {
+    const alive = typeof isAlive === 'function'
+        ? isAlive
+        : (pokemon) => !!pokemon && (pokemon.currHp > 0 || (typeof pokemon.isAlive === 'function' && pokemon.isAlive()));
+    const result = [];
+    for (const pokemon of party || []) {
+        if (!alive(pokemon)) continue;
+        result.push(pokemon);
+        if (result.length === 2) break;
+    }
+    while (result.length < 2) result.push(null);
+    return result;
+}
+
+/**
+ * 把「想要的目標格」解析成實際可打的目標格。
+ * 目標倒下時自動改打另一個還活著的對手。
+ * 回傳 0 / 1，兩隻都倒下時回傳 null。
+ */
+export function resolveTargetSlot(actives, party, wanted) {
+    const aliveAt = (slot) => {
+        const index = actives ? actives[slot] : null;
+        const pokemon = index === null || index === undefined ? null : (party || [])[index];
+        if (!pokemon) return false;
+        return typeof pokemon.isAlive === 'function' ? pokemon.isAlive() : pokemon.currHp > 0;
+    };
+    const first = aliveAt(0);
+    const second = aliveAt(1);
+    if (wanted === 0 || wanted === 1) {
+        if (wanted === 0 ? first : second) return wanted;
+        return wanted === 0 ? (second ? 1 : null) : (first ? 0 : null);
+    }
+    if (first) return 0;
+    return second ? 1 : null;
+}
+
+/**
+ * 回合行動排序：先比優先度，再比速度（戲法空間反轉），
+ * 同值時用行動格序穩定排序，讓實驗室可以重播。
+ */
+export function turnOrder(actions, options = {}) {
+    const trickRoom = !!options.trickRoom;
+    return [...(actions || [])].sort((a, b) => {
+        const priorityA = Number(a.priority) || 0;
+        const priorityB = Number(b.priority) || 0;
+        if (priorityA !== priorityB) return priorityB - priorityA;
+
+        const speedA = Number(a.speed) || 0;
+        const speedB = Number(b.speed) || 0;
+        if (speedA !== speedB) {
+            return trickRoom ? speedA - speedB : speedB - speedA;
+        }
+        return (Number(a.slot) || 0) - (Number(b.slot) || 0);
+    });
+}
+
+/** 讓「我方 / 敵方」的隊伍快照可以安全讀取出戰格 */
+export function activePokemon(party, actives, slot) {
+    const index = actives ? actives[slot] : null;
+    if (index === null || index === undefined) return null;
+    return (party || [])[index] || null;
+}
+
+export const DOUBLE_FORMAT = 'double';

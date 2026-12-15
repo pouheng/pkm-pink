@@ -250,11 +250,86 @@ const illusion = {
     ])
 };
 
+const doubles = {
+    battle_type: 'double',
+    settings: SETTINGS,
+    difficulty: 'normal',
+    player: player('Double Tester', [
+        mon('Pikachu', 50, {
+            isLead: true,
+            ability: 'Static',
+            nature: 'Timid',
+            item: 'Light Ball',
+            moves: ['Thunderbolt', 'Quick Attack', 'Protect', 'Fake Out'],
+            evs: ev(0, 0, 0, 252, 4, 252)
+        }),
+        mon('Venusaur', 50, {
+            isLead: true,
+            ability: 'Overgrow',
+            nature: 'Modest',
+            item: 'Leftovers',
+            moves: ['Giga Drain', 'Sludge Bomb', 'Protect', 'Sleep Powder'],
+            evs: ev(252, 0, 0, 252, 4, 0)
+        }),
+        mon('Charizard', 50, {
+            ability: 'Blaze',
+            nature: 'Timid',
+            item: 'Life Orb',
+            moves: ['Flamethrower', 'Air Slash', 'Protect', 'Dragon Dance'],
+            evs: ev(0, 0, 0, 252, 4, 252)
+        }),
+        mon('Blastoise', 50, {
+            ability: 'Torrent',
+            nature: 'Modest',
+            item: 'Leftovers',
+            moves: ['Surf', 'Ice Beam', 'Protect', 'Aqua Jet'],
+            evs: ev(252, 0, 0, 252, 4, 0)
+        })
+    ]),
+    enemy: enemy('Double Rival', [
+        mon('Gengar', 50, {
+            isLead: true,
+            ability: 'Cursed Body',
+            nature: 'Timid',
+            item: 'Focus Sash',
+            moves: ['Shadow Ball', 'Sludge Bomb', 'Protect', 'Taunt'],
+            evs: ev(0, 0, 0, 252, 4, 252)
+        }),
+        mon('Machamp', 50, {
+            isLead: true,
+            ability: 'Guts',
+            nature: 'Adamant',
+            item: 'Leftovers',
+            moves: ['Close Combat', 'Rock Slide', 'Protect', 'Bullet Punch'],
+            evs: ev(252, 252, 0, 0, 4, 0)
+        }),
+        mon('Snorlax', 50, {
+            ability: 'Thick Fat',
+            nature: 'Careful',
+            item: 'Leftovers',
+            moves: ['Body Slam', 'Earthquake', 'Protect', 'Rest'],
+            evs: ev(252, 0, 252, 0, 4, 0)
+        }),
+        mon('Alakazam', 50, {
+            ability: 'Synchronize',
+            nature: 'Timid',
+            item: 'Life Orb',
+            moves: ['Psychic', 'Shadow Ball', 'Protect', 'Recover'],
+            evs: ev(0, 0, 0, 252, 4, 252)
+        })
+    ])
+};
+
 export const SCENARIOS = {
     sandbox: {
         id: 'sandbox',
         label: '基本對戰（皮卡丘 vs 妙蛙種子）',
         data: sandbox
+    },
+    doubles: {
+        id: 'doubles',
+        label: '雙打（2v2，實驗中）',
+        data: doubles
     },
     switchDrill: {
         id: 'switchDrill',

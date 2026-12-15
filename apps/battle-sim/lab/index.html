@@ -39,7 +39,14 @@
                 <textarea id="lab-scenario-json" class="lab-textarea" spellcheck="false"></textarea>
             </section>
 
-            <section class="lab-section">
+            <section id="lab-doubles-controls" class="lab-section" hidden>
+                <h2>雙打指令</h2>
+                <div id="lab-double-slots" class="lab-double-slots"></div>
+                <button id="lab-double-run" class="lab-btn lab-btn-primary" type="button">執行回合</button>
+                <p class="lab-hint">倒下會在回合結束自動補位；範圍招式目前只打選定目標。</p>
+            </section>
+
+            <section class="lab-section" id="lab-single-controls">
                 <h2>我方行動</h2>
                 <div id="lab-moves" class="lab-moves"></div>
                 <div class="lab-row lab-row-wrap">
@@ -51,6 +58,9 @@
                     <button class="lab-btn lab-btn-ghost" type="button" data-ball="2">Ultra Ball</button>
                     <button class="lab-btn lab-btn-ghost" type="button" data-ball="255">Master Ball</button>
                 </div>
+            </section>
+
+            <section class="lab-section">
                 <h2>隊伍（點擊換人）</h2>
                 <div id="lab-party" class="lab-party"></div>
             </section>
@@ -81,6 +91,17 @@
         </aside>
 
         <main class="lab-stage">
+            <div id="lab-doubles" class="lab-doubles" hidden>
+                <div class="lab-board-side">
+                    <div class="lab-board-label">敵方</div>
+                    <div id="lab-double-enemy" class="lab-board-row"></div>
+                </div>
+                <div class="lab-board-mid">VS</div>
+                <div class="lab-board-side">
+                    <div class="lab-board-label">我方</div>
+                    <div id="lab-double-player" class="lab-board-row"></div>
+                </div>
+            </div>
             <iframe id="battle-frame" class="lab-frame" title="PKM Battle"></iframe>
         </main>
     </div>

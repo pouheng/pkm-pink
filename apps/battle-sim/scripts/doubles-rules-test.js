@@ -1,0 +1,108 @@
+#!/usr/bin/env node
+/**
+ * Doubles rules regression tests.
+ *
+ * These only cover the pure helpers (no DOM / battle engine), so they run fast:
+ * turn order, active slots, target fallback, and move target classification.
+ */
+import {
+    firstTwoAlive,
+    isAllyTargetMove,
+    isSelfMove,
+    isSpreadMove,
+    resolveTargetSlot,
+    turnOrder
+} from '../battle/doubles-rules.js';
+
+let passed = 0;
+let failed = 0;
+
+function assert(condition, label) {
+    if (condition) {
+        passed += 1;
+        return;
+    }
+    failed += 1;
+    console.error(`[FAIL] ${label}`);
+}
+
+function assertEqual(actual, expected, label) {
+    const ok = JSON.stringify(actual) === JSON.stringify(expected);
+    if (!ok) {
+        console.error(`[FAIL] ${label} — expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+        failed += 1;
+        return;
+    }
+    passed += 1;
+}
+
+function alive(name) {
+    return { name, currHp: 10, maxHp: 10, isAlive: () => true };
+}
+
+function dead(name) {
+    return { name, currHp: 0, maxHp: 10, isAlive: () => false };
+}
+
+function testTurnOrder() {
+    const fast = { slot: 0, priority: 0, speed: 120 };
+    const slow = { slot: 1, priority: 0, speed: 80 };
+    assertEqual(turnOrder([slow, fast]), [fast, slow], 'faster action goes first');
+
+    const quick = { slot: 1, priority: 1, speed: 10 };
+    assertEqual(turnOrder([fast, quick]), [quick, fast], 'priority beats speed');
+
+    assertEqual(turnOrder([slow, fast], { trickRoom: true }), [slow, fast], 'trick room reverses speed order');
+
+    const tieA = { slot: 0, priority: 0, speed: 100 };
+    const tieB = { slot: 1, priority: 0, speed: 100 };
+    assertEqual(turnOrder([tieB, tieA]), [tieA, tieB], 'ties are stable by slot for replay');
+}
+
+function testActives() {
+    const a = alive('A');
+    const b = alive('B');
+    const c = alive('C');
+    assertEqual(firstTwoAlive([a, dead('X'), b, c]), [a, b], 'first two alive skip fainted party members');
+    assertEqual(firstTwoAlive([a]), [a, null], 'single alive party pads the second slot');
+    assertEqual(firstTwoAlive([]), [null, null], 'empty party gives two empty slots');
+}
+
+function testTargetFallback() {
+    const a = alive('A');
+    const b = alive('B');
+    const party = [a, b];
+    const actives = [0, 1];
+
+    assertEqual(resolveTargetSlot(actives, party, 1), 1, 'requested target slot is honoured');
+    assertEqual(resolveTargetSlot(actives, party, 0), 0, 'slot 0 is honoured');
+
+    const faintedFirst = [dead('A'), b];
+    assertEqual(resolveTargetSlot(actives, faintedFirst, 0), 1, 'fainted target falls back to the other slot');
+
+    const bothDead = [dead('A'), dead('B')];
+    assertEqual(resolveTargetSlot(actives, bothDead, 1), null, 'no alive target returns null');
+
+    assertEqual(resolveTargetSlot([0, null], [a], undefined), 0, 'empty second slot is skipped');
+}
+
+function testMoveTargets() {
+    assert(isSpreadMove({ target: 'allAdjacent' }), 'allAdjacent is a spread move');
+    assert(isSpreadMove({ target: 'allAdjacentFoes' }), 'allAdjacentFoes is a spread move');
+    assert(!isSpreadMove({ target: 'normal' }), 'normal is not a spread move');
+
+    assert(isAllyTargetMove({ target: 'adjacentAlly' }), 'adjacentAlly targets an ally');
+    assert(isAllyTargetMove({ target: 'allySide' }), 'allySide targets the ally side');
+    assert(!isAllyTargetMove({ target: 'adjacentFoe' }), 'adjacentFoe is not an ally target');
+
+    assert(isSelfMove({ target: 'self' }), 'self target detected');
+    assert(!isSelfMove({ target: 'normal' }), 'normal is not self');
+}
+
+testTurnOrder();
+testActives();
+testTargetFallback();
+testMoveTargets();
+
+console.log(`[${failed === 0 ? 'PASS' : 'FAIL'}] doubles-rules-test passed: ${passed}/${passed + failed}`);
+process.exit(failed === 0 ? 0 : 1);

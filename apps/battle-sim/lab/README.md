@@ -52,6 +52,13 @@ await PKMLab.act({ type: 'run' });
 await PKMLab.act({ type: 'catch', ball: 2 });
 await PKMLab.act({ type: 'wait', ms: 500 });
 
+// 雙打：一次送兩隻出戰寶可夢的指令
+await PKMLab.boot(PKMLab.scenarios.doubles.data, { seed: 1234 });
+await PKMLab.act({ type: 'turn', actions: [
+    { slot: 0, move: 0, target: 0 },
+    { slot: 1, move: 2, target: 1 }
+] });
+
 PKMLab.snapshot();       // 完整狀態（雙方隊伍、HP、能力、天氣、場地、結果）
 PKMLab.logs();           // 從開場到現在的文字日誌
 PKMLab.drainLogs();      // 只拿上次之後的新日誌
@@ -72,7 +79,25 @@ PKMLab.evaluate('window.battle.weather');   // 同源除錯用，回傳值需可
 { type: 'run' }
 { type: 'catch', ball: 255 }
 { type: 'wait', ms: 500 }
+{ type: 'turn', actions: [{ slot: 0, move: 0, target: 0 }, { slot: 1, move: 1, target: 1 }] }
 ```
+
+### 雙打（實驗中）
+
+把場景的 `battle_type` 設成 `"double"`（或直接選「雙打（2v2，實驗中）」）就會走雙打流程：
+
+- 每邊兩個出戰位，指令用 `{ type: 'turn', actions: [...] }` 一次送完。
+- `slot` 是我方出戰位 0/1，`target` 是敵方出戰位 0/1；隊友目標用 `target: 'ally'`。
+- 行動順序由優先度與速度決定（戲法空間會反轉速度）。
+- 倒下的一邊會在回合結束自動補上第一隻還能戰鬥的後備。
+
+目前雙打 v0 的限制：
+
+- 範圍招式（Surf、Earthquake 等）只打選定的那一個目標，還沒有 0.75× 全體結算。
+- 換人只能等回合結束自動補位，還沒有人工換人、入場釘子、入場特性。
+- 天氣傷害與部分場地效果尚未逐項接上；狀態傷害、寄生種子、能力等級已會結算。
+
+卡片流程仍然只跑單打；雙打先在實驗室驗證，穩定後才接進卡片。
 
 ### 回傳值
 
@@ -91,7 +116,7 @@ PKMLab.evaluate('window.battle.weather');   // 同源除錯用，回傳值需可
 
 ## 目前限制
 
-- 只有單打；雙打等格式做進去時，這裡會一起受惠（同一份引擎）。
+- 雙打已在實驗室可玩（見上），但仍有用量限制；卡片流程還是單打。
 - 道具／球目前走 UI 既有功能，還沒有「背包 → 裝備 → 戰鬥消耗 → 寫回 MVU」那條線。
 - `evaluate` 是除錯後門（同源），不要放進正式卡片流程。
 

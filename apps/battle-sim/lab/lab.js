@@ -25,6 +25,7 @@ const BOOT_TIMEOUT_MS = 60000;
 
 const els = {
     frame: document.getElementById('battle-frame'),
+    stage: document.querySelector('.lab-stage'),
     status: document.getElementById('lab-status'),
     seed: document.getElementById('lab-seed'),
     skipPreload: document.getElementById('lab-skip-preload'),
@@ -34,9 +35,16 @@ const els = {
     reload: document.getElementById('lab-reload'),
     loadRegression: document.getElementById('lab-load-regression'),
     moves: document.getElementById('lab-moves'),
+    singleControls: document.getElementById('lab-single-controls'),
     party: document.getElementById('lab-party'),
     runBtn: document.getElementById('lab-run'),
     catchRow: document.getElementById('lab-catch-row'),
+    doublesControls: document.getElementById('lab-doubles-controls'),
+    doubleSlots: document.getElementById('lab-double-slots'),
+    doubleRun: document.getElementById('lab-double-run'),
+    doublesBoard: document.getElementById('lab-doubles'),
+    doubleEnemy: document.getElementById('lab-double-enemy'),
+    doublePlayer: document.getElementById('lab-double-player'),
     state: document.getElementById('lab-state'),
     log: document.getElementById('lab-log'),
     script: document.getElementById('lab-script'),
@@ -59,7 +67,10 @@ const lab = {
     lastLogCount: 0,
     history: [],
     errors: [],
-    busy: false
+    busy: false,
+    doubleSelection: [{}, {}],
+    doubleSignature: '',
+    scriptTouched: false
 };
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -79,6 +90,19 @@ function frameDocument() {
 function battle() {
     const win = frameWindow();
     return win && win.battle ? win.battle : null;
+}
+
+function doublesBattle() {
+    const win = frameWindow();
+    return win && win.DoublesBattle ? win.DoublesBattle.current : null;
+}
+
+function isDoublesData(data) {
+    const win = frameWindow();
+    if (win && win.DoublesBattle && typeof win.DoublesBattle.isDoublesData === 'function') {
+        return win.DoublesBattle.isDoublesData(data);
+    }
+    return !!data && (data.battle_type === 'double' || data.battleType === 'double' || data.format === 'double');
 }
 
 function needsInput(state) {
@@ -235,15 +259,27 @@ function switchChoices(state) {
 }
 
 function snapshot() {
+    const doubles = doublesBattle();
+    if (doubles) {
+        const state = doubles.snapshot();
+        return {
+            ...state,
+            seed: lab.seed,
+            busy: lab.busy,
+            errors: lab.errors.slice(-5)
+        };
+    }
+
     const state = battle();
     if (!state) {
-        return { ready: false, frameLoaded: !!frameWindow(), seed: lab.seed };
+        return { ready: false, frameLoaded: !!frameWindow(), seed: lab.seed, format: 'single' };
     }
     const player = sideSnapshot(state.playerParty, state.playerActive);
     const enemy = sideSnapshot(state.enemyParty, state.enemyActive);
     player.side = pickNonZero(state.playerSide);
     enemy.side = pickNonZero(state.enemySide);
     return {
+        format: 'single',
         ready: lab.frameReady,
         seed: lab.seed,
         phase: state.phase,
@@ -302,15 +338,37 @@ async function bootIntoFrame(win, data, seed) {
         win.globalBattleData = data;
     }
 
+    const doubles = isDoublesData(data);
+    if (doubles) {
+        await waitFor(() => typeof win.startDoublesBattle === 'function', BOOT_TIMEOUT_MS, '雙打引擎');
+        win.startDoublesBattle(data);
+        await waitFor(() => {
+            const state = win.battle;
+            return state
+                && state.format === 'double'
+                && Array.isArray(state.playerParty) && state.playerParty.length > 0
+                && Array.isArray(state.enemyParty) && state.enemyParty.length > 0;
+        }, BOOT_TIMEOUT_MS, '雙打開場');
+        return;
+    }
+
     if (lab.skipPreload && typeof win.preloadBattleResources === 'function') {
         win.preloadBattleResources = async () => {};
     }
+
+    // 從雙打切回單打時，window.battle 還指向雙打；restartBattle 會重建單打 BattleState。
+    if (win.DoublesBattle) win.DoublesBattle.current = null;
+    const needsSingleReset = !!(win.battle && win.battle.format === 'double');
 
     if (typeof win.initGame !== 'function') {
         throw new Error('battle-sim 尚未載入 initGame');
     }
 
-    await win.initGame();
+    if (needsSingleReset && typeof win.restartBattle === 'function') {
+        win.restartBattle();
+    } else {
+        await win.initGame();
+    }
 
     await waitFor(() => {
         const state = win.battle;
@@ -350,12 +408,58 @@ function onFrameLoad() {
             pending.reject(error);
         })
         .finally(() => {
-            lab.bootPending = null;
+            // 只清掉「這次載入」的 pending；若期間又排了下一次 boot，不要把它抹掉
+            if (lab.bootPending === pending) lab.bootPending = null;
         });
+}
+
+const DEFAULT_SCRIPT = [
+    { type: 'move', index: 0 },
+    { type: 'move', index: 0 }
+];
+
+const DEFAULT_DOUBLES_SCRIPT = [
+    {
+        type: 'turn',
+        actions: [
+            { slot: 0, move: 0, target: 0 },
+            { slot: 1, move: 0, target: 0 }
+        ]
+    }
+];
+
+function syncScenarioEditor(data) {
+    if (!data) return;
+    try {
+        const match = Object.values(SCENARIOS).find((scenario) => {
+            return JSON.stringify(scenario.data) === JSON.stringify(data);
+        });
+        lab.scenarioId = match ? match.id : '__custom__';
+        if (els.scenarioSelect) {
+            let custom = Array.from(els.scenarioSelect.options).find((option) => option.value === '__custom__');
+            if (!custom) {
+                custom = document.createElement('option');
+                custom.value = '__custom__';
+                custom.textContent = '自訂場景';
+                els.scenarioSelect.appendChild(custom);
+            }
+            els.scenarioSelect.value = lab.scenarioId;
+        }
+        if (els.scenarioJson) {
+            els.scenarioJson.value = JSON.stringify(data, null, 2);
+        }
+        if (els.script && !lab.scriptTouched) {
+            const doubles = data.battle_type === 'double' || data.battleType === 'double' || data.format === 'double';
+            els.script.value = JSON.stringify(doubles ? DEFAULT_DOUBLES_SCRIPT : DEFAULT_SCRIPT, null, 2);
+        }
+    } catch (error) {
+        console.warn('[LAB] 無法同步場景編輯器', error);
+    }
 }
 
 function boot(data, options = {}) {
     lab.scenario = clone(data);
+    syncScenarioEditor(lab.scenario);
     lab.seed = Number.isFinite(options.seed) ? options.seed : lab.seed;
     lab.skipPreload = options.skipPreload !== undefined ? !!options.skipPreload : lab.skipPreload;
     lab.pendingTurn = null;
@@ -384,9 +488,10 @@ function normalizeAction(action) {
         return { type: 'move', name: action };
     }
     if (!action || typeof action !== 'object') {
-        throw new Error('無法解讀動作，請傳 {type:\'move\'|\'switch\'|\'run\'|\'catch\'|\'wait\', ...}');
+        throw new Error('無法解讀動作，請傳 {type:\'move\'|\'switch\'|\'turn\'|\'run\'|\'catch\'|\'wait\', ...}');
     }
     if (action.type) return { ...action };
+    if (Array.isArray(action.actions)) return { type: 'turn', actions: action.actions };
     if (action.move !== undefined) return { type: 'move', index: action.move };
     if (action.switch !== undefined) return { type: 'switch', index: action.switch };
     if (action.catch !== undefined) return { type: 'catch', ball: action.catch };
@@ -599,6 +704,27 @@ async function act(action) {
             return response({ status: 'ready' });
         }
 
+        if (normalized.type === 'turn') {
+            const doubles = doublesBattle();
+            if (!doubles) throw new Error('目前不是雙打戰鬥，請用 move / switch');
+            lab.history.push({ type: 'turn', actions: normalized.actions || [] });
+            const report = await doubles.takeTurn(normalized.actions || []);
+            lab.busy = false;
+            return {
+                ok: true,
+                status: report.ended ? 'ended' : 'ready',
+                phase: report.state.phase,
+                choices: [],
+                state: snapshot(),
+                logs: drainLogs(),
+                report
+            };
+        }
+
+        if (doublesBattle()) {
+            throw new Error('雙打要用 {type:\'turn\', actions:[{slot, move, target}, ...]}');
+        }
+
         if (state.phase === 'ended') {
             lab.busy = false;
             return response({ status: 'ended' });
@@ -733,6 +859,7 @@ function setStatus(text, tone = 'idle') {
 
 /** 把 1280×860 的戰鬥畫面等比縮放到可用空間，避免被瀏覽器自行縮成奇怪比例。 */
 function fitFrame() {
+    if (els.stage && els.stage.classList.contains('is-doubles')) return;
     const stage = els.frame.parentElement;
     if (!stage) return;
     const width = stage.clientWidth;
@@ -791,9 +918,11 @@ function renderParty(state) {
     if (!els.party) return;
     els.party.innerHTML = '';
     if (!state || !state.player) return;
-    const choices = state.awaitingInput ? switchChoices(battle()) : [];
+    const doubles = state.format === 'double';
+    const actives = doubles ? (state.player.actives || []) : [state.player.active];
+    const choices = !doubles && state.awaitingInput ? switchChoices(battle()) : [];
     state.player.party.forEach((pokemon, index) => {
-        const active = state.player.active === index;
+        const active = actives.includes(index);
         const choice = choices.find((item) => item.index === index);
         const row = document.createElement('button');
         row.type = 'button';
@@ -801,9 +930,11 @@ function renderParty(state) {
         row.innerHTML = `<span class="lab-party-name">${pokemon.cn}</span>
             <span class="lab-party-hp">${pokemon.hp}/${pokemon.maxHp}</span>
             <span class="lab-party-note">${pokemon.status ? pokemon.status : ''}</span>`;
-        const canSwitchNow = choice
-            ? choice.canPick
-            : !lab.busy && state.phase !== 'ended' && !active && !pokemon.flags.fainted;
+        const canSwitchNow = doubles
+            ? false
+            : (choice
+                ? choice.canPick
+                : !lab.busy && state.phase !== 'ended' && !active && !pokemon.flags.fainted);
         row.disabled = !canSwitchNow;
         row.addEventListener('click', () => {
             void doAct({ type: 'switch', index });
@@ -816,6 +947,10 @@ function renderState(state) {
     if (!els.state) return;
     if (!state || !state.ready) {
         els.state.textContent = '尚未開始';
+        return;
+    }
+    if (state.format === 'double') {
+        renderDoublesState(state);
         return;
     }
     const activePlayer = state.player.party[state.player.active];
@@ -834,6 +969,279 @@ function renderState(state) {
     els.state.textContent = lines.join('\n');
 }
 
+function renderDoublesState(state) {
+    const names = (side) => (side.actives || [])
+        .map((index) => (index === null || index === undefined ? null : side.party[index]))
+        .filter(Boolean)
+        .map((pokemon) => `${pokemon.cn} ${pokemon.hp}/${pokemon.maxHp}`)
+        .join(' · ') || '-';
+    const lines = [
+        `階段 ${state.phase}${state.locked ? '（鎖定）' : ''}　回合 ${state.turn}`,
+        `天氣 ${state.weather.type || '-'}　場地 ${state.terrain.type || '-'}`,
+        state.field && Object.keys(state.field).length
+            ? `全場 ${Object.entries(state.field).map(([k, v]) => `${k}:${v}`).join(', ')}`
+            : '全場 -',
+        `我方 ${names(state.player)}`,
+        `敵方 ${names(state.enemy)}`,
+        state.result ? `結果 ${state.result.outcome}` : '結果 -'
+    ];
+    els.state.textContent = lines.join('\n');
+}
+
+function boardCard(side, slot, options = {}) {
+    const index = side.actives ? side.actives[slot] : null;
+    const pokemon = index === null || index === undefined ? null : side.party[index];
+    const card = document.createElement('div');
+    card.className = 'lab-board-card';
+
+    if (!pokemon) {
+        card.classList.add('is-fainted');
+        const empty = document.createElement('div');
+        empty.className = 'lab-board-name';
+        empty.textContent = '（空位）';
+        card.appendChild(empty);
+        return card;
+    }
+
+    if (pokemon.flags.fainted) card.classList.add('is-fainted');
+    if (pokemon.hpPct <= 30) card.classList.add('is-low');
+    if (options.selected) card.classList.add('is-selected');
+
+    const head = document.createElement('div');
+    head.className = 'lab-board-head';
+    const name = document.createElement('span');
+    name.className = 'lab-board-name';
+    name.textContent = pokemon.cn;
+    const level = document.createElement('span');
+    level.className = 'lab-board-level';
+    level.textContent = `Lv.${pokemon.level}`;
+    head.appendChild(name);
+    head.appendChild(level);
+    card.appendChild(head);
+
+    const hp = document.createElement('div');
+    hp.className = 'lab-board-hp';
+    const fill = document.createElement('span');
+    fill.style.width = `${Math.max(0, Math.min(100, pokemon.hpPct))}%`;
+    hp.appendChild(fill);
+    card.appendChild(hp);
+
+    const meta = document.createElement('div');
+    meta.className = 'lab-board-meta';
+    const hpText = document.createElement('span');
+    hpText.textContent = `${pokemon.hp}/${pokemon.maxHp}`;
+    meta.appendChild(hpText);
+    if (pokemon.status) {
+        const tag = document.createElement('span');
+        tag.className = 'lab-board-tag';
+        tag.textContent = pokemon.status;
+        meta.appendChild(tag);
+    }
+    if (pokemon.item) {
+        const tag = document.createElement('span');
+        tag.className = 'lab-board-tag';
+        tag.textContent = pokemon.item;
+        meta.appendChild(tag);
+    }
+    if (pokemon.ability) {
+        const tag = document.createElement('span');
+        tag.className = 'lab-board-tag';
+        tag.textContent = pokemon.ability;
+        meta.appendChild(tag);
+    }
+    const boosts = Object.entries(pokemon.boosts || {}).filter(([, value]) => value);
+    if (boosts.length) {
+        const tag = document.createElement('span');
+        tag.className = 'lab-board-tag';
+        tag.textContent = boosts.map(([key, value]) => `${key}${value > 0 ? '+' : ''}${value}`).join(' ');
+        meta.appendChild(tag);
+    }
+    if (pokemon.volatile.length) {
+        const tag = document.createElement('span');
+        tag.className = 'lab-board-tag';
+        tag.textContent = pokemon.volatile.join(', ');
+        meta.appendChild(tag);
+    }
+    card.appendChild(meta);
+
+    if (options.selected) {
+        const tag = document.createElement('span');
+        tag.className = 'lab-board-tag is-target';
+        tag.textContent = '目標';
+        card.appendChild(tag);
+    }
+    return card;
+}
+
+function renderDoublesBoard(state) {
+    if (!els.doublesBoard) return;
+    const doubles = !!state && state.format === 'double';
+    els.doublesBoard.hidden = !doubles;
+    if (els.stage) els.stage.classList.toggle('is-doubles', doubles);
+    if (!doubles) {
+        if (els.doubleEnemy) els.doubleEnemy.innerHTML = '';
+        if (els.doublePlayer) els.doublePlayer.innerHTML = '';
+        return;
+    }
+
+    const selectedTargets = new Set(
+        lab.doubleSelection.map((selection) => selection && selection.target)
+    );
+    if (els.doubleEnemy) {
+        els.doubleEnemy.innerHTML = '';
+        for (const slot of [0, 1]) {
+            const selected = selectedTargets.has(slot);
+            els.doubleEnemy.appendChild(boardCard(state.enemy, slot, { selected }));
+        }
+    }
+    if (els.doublePlayer) {
+        els.doublePlayer.innerHTML = '';
+        for (const slot of [0, 1]) {
+            els.doublePlayer.appendChild(boardCard(state.player, slot));
+        }
+    }
+}
+
+function isAllyMove(move) {
+    const target = move && move.target;
+    return target === 'adjacentAlly'
+        || target === 'adjacentAllyOrSelf'
+        || target === 'allySide'
+        || target === 'allyTeam'
+        || target === 'allies';
+}
+
+function selectionSignature(state) {
+    return JSON.stringify({
+        turn: state.turn,
+        phase: state.phase,
+        actives: state.player.actives,
+        enemyActives: state.enemy.actives,
+        player: state.player.party.map((pokemon) => [pokemon.hp, pokemon.moves.map((move) => move.pp)]),
+        enemy: state.enemy.party.map((pokemon) => [pokemon.hp, pokemon.flags.fainted])
+    });
+}
+
+function renderDoublesControls(state) {
+    const doubles = !!state && state.format === 'double';
+    if (els.singleControls) els.singleControls.hidden = doubles;
+    if (els.doublesControls) els.doublesControls.hidden = !doubles;
+    if (!doubles || !els.doubleSlots) return;
+
+    const signature = selectionSignature(state);
+    if (signature === lab.doubleSignature) return;
+    lab.doubleSignature = signature;
+    els.doubleSlots.innerHTML = '';
+
+    for (const slot of [0, 1]) {
+        const index = state.player.actives ? state.player.actives[slot] : null;
+        const pokemon = index === null || index === undefined ? null : state.player.party[index];
+        const previous = lab.doubleSelection[slot] || {};
+        const row = document.createElement('div');
+        row.className = `lab-double-slot${!pokemon || pokemon.flags.fainted ? ' is-empty' : ''}`;
+
+        const head = document.createElement('div');
+        head.className = 'lab-double-slot-head';
+        const name = document.createElement('b');
+        name.textContent = pokemon ? pokemon.cn : '（空位）';
+        const hint = document.createElement('span');
+        hint.textContent = `位置 ${slot + 1}`;
+        head.appendChild(name);
+        head.appendChild(hint);
+        row.appendChild(head);
+
+        if (!pokemon || pokemon.flags.fainted) {
+            lab.doubleSelection[slot] = {};
+            els.doubleSlots.appendChild(row);
+            continue;
+        }
+
+        const selects = document.createElement('div');
+        selects.className = 'lab-double-slot-row';
+
+        const moveSelect = document.createElement('select');
+        pokemon.moves.forEach((move, moveIndex) => {
+            const option = document.createElement('option');
+            option.value = String(moveIndex);
+            option.textContent = `${move.cn || move.name} · PP ${move.pp ?? '-'}`;
+            moveSelect.appendChild(option);
+        });
+        const wantedMove = Number.isInteger(previous.moveIndex) && previous.moveIndex < pokemon.moves.length
+            ? previous.moveIndex
+            : 0;
+        moveSelect.value = String(wantedMove);
+
+        const targetSelect = document.createElement('select');
+        for (const slotIndex of [0, 1]) {
+            const enemyIndex = state.enemy.actives ? state.enemy.actives[slotIndex] : null;
+            const enemyPokemon = enemyIndex === null || enemyIndex === undefined ? null : state.enemy.party[enemyIndex];
+            if (!enemyPokemon || enemyPokemon.flags.fainted) continue;
+            const option = document.createElement('option');
+            option.value = String(slotIndex);
+            option.textContent = `→ ${enemyPokemon.cn}`;
+            targetSelect.appendChild(option);
+        }
+        if (!targetSelect.options.length) {
+            const option = document.createElement('option');
+            option.value = '0';
+            option.textContent = '（無目標）';
+            targetSelect.appendChild(option);
+        }
+        const allyOption = document.createElement('option');
+        allyOption.value = 'ally';
+        allyOption.textContent = '→ 隊友';
+        targetSelect.appendChild(allyOption);
+
+        const wantedTarget = previous.target !== undefined ? String(previous.target) : targetSelect.options[0].value;
+        const hasTarget = Array.from(targetSelect.options).some((option) => option.value === wantedTarget);
+        targetSelect.value = hasTarget ? wantedTarget : targetSelect.options[0].value;
+
+        const setTarget = (value) => {
+            lab.doubleSelection[slot] = {
+                moveIndex: Number(moveSelect.value),
+                target: value === 'ally' ? 'ally' : Number(value)
+            };
+        };
+
+        lab.doubleSelection[slot] = {
+            moveIndex: Number(moveSelect.value),
+            target: targetSelect.value === 'ally' ? 'ally' : Number(targetSelect.value)
+        };
+
+        moveSelect.addEventListener('change', () => {
+            const move = pokemon.moves[Number(moveSelect.value)];
+            if (isAllyMove(move)) {
+                targetSelect.value = 'ally';
+            }
+            setTarget(targetSelect.value);
+        });
+        targetSelect.addEventListener('change', () => setTarget(targetSelect.value));
+
+        selects.appendChild(moveSelect);
+        selects.appendChild(targetSelect);
+        row.appendChild(selects);
+        els.doubleSlots.appendChild(row);
+    }
+}
+
+function doubleActionsFromSelection() {
+    const state = snapshot();
+    if (!state || state.format !== 'double') return [];
+    const actions = [];
+    for (const slot of [0, 1]) {
+        const index = state.player.actives ? state.player.actives[slot] : null;
+        const pokemon = index === null || index === undefined ? null : state.player.party[index];
+        if (!pokemon || pokemon.flags.fainted) continue;
+        const selection = lab.doubleSelection[slot] || {};
+        actions.push({
+            slot,
+            move: Number.isInteger(selection.moveIndex) ? selection.moveIndex : 0,
+            target: selection.target === 'ally' ? 'ally' : Number(selection.target ?? 0)
+        });
+    }
+    return actions;
+}
+
 function renderLog() {
     if (!els.log) return;
     const logs = readAllLogs();
@@ -850,15 +1258,30 @@ function renderLog() {
 
 function refresh() {
     const state = lab.frameReady ? snapshot() : null;
+    const doubles = !!state && state.format === 'double';
     fitFrame();
+
+    if (doubles) {
+        renderDoublesControls(state);
+        renderDoublesBoard(state);
+    } else {
+        renderDoublesBoard(null);
+        if (els.doublesControls) els.doublesControls.hidden = true;
+        if (els.singleControls) els.singleControls.hidden = false;
+        if (els.doubleSlots) els.doubleSlots.innerHTML = '';
+        lab.doubleSignature = '';
+    }
+
     if (state && state.ready) {
         const result = state.result ? `｜${state.result.outcome || state.result.title}` : '';
         setStatus(
             lab.busy || state.busy
                 ? '執行中…'
-                : state.awaitingInput
-                    ? `等待換人（${state.phase}）`
-                    : `就緒 · ${state.phase}${result}`,
+                : doubles
+                    ? `雙打 · 回合 ${state.turn}${state.phase === 'ended' ? '｜結束' : ''}${result}`
+                    : state.awaitingInput
+                        ? `等待換人（${state.phase}）`
+                        : `就緒 · ${state.phase}${result}`,
             state.awaitingInput ? 'warn' : state.phase === 'ended' ? 'done' : 'ok'
         );
     } else if (lab.booting) {
@@ -867,7 +1290,8 @@ function refresh() {
         setStatus('尚未開始', 'idle');
     }
 
-    renderMoves(state);
+    if (!doubles) renderMoves(state);
+    else if (els.moves) els.moves.innerHTML = '';
     renderParty(state);
     renderState(state);
     renderLog();
@@ -876,7 +1300,10 @@ function refresh() {
         const wild = state && state.ready && state.trainer && state.trainer.id === 'wild';
         els.catchRow.hidden = !wild;
     }
-    if (els.runBtn) els.runBtn.disabled = lab.busy || !lab.frameReady;
+    if (els.runBtn) els.runBtn.disabled = lab.busy || !lab.frameReady || doubles;
+    if (els.doubleRun) {
+        els.doubleRun.disabled = lab.busy || !doubles || !state || state.phase === 'ended';
+    }
 }
 
 async function doAct(action) {
@@ -968,10 +1395,23 @@ function wireUi() {
         void doAct({ type: 'run' });
     });
 
+    els.doubleRun.addEventListener('click', () => {
+        const actions = doubleActionsFromSelection();
+        if (!actions.length) {
+            showError(new Error('目前沒有可以出招的寶可夢'));
+            return;
+        }
+        void doAct({ type: 'turn', actions });
+    });
+
     els.catchRow.addEventListener('click', (event) => {
         const button = event.target.closest('button[data-ball]');
         if (!button) return;
         void doAct({ type: 'catch', ball: Number(button.dataset.ball) });
+    });
+
+    els.script.addEventListener('input', () => {
+        lab.scriptTouched = true;
     });
 
     els.scriptRun.addEventListener('click', async () => {
@@ -1015,10 +1455,7 @@ window.addEventListener('DOMContentLoaded', () => {
     wireUi();
     els.seed.value = String(lab.seed);
     els.skipPreload.checked = lab.skipPreload;
-    els.script.value = JSON.stringify([
-        { type: 'move', index: 0 },
-        { type: 'move', index: 0 }
-    ], null, 2);
+    els.script.value = JSON.stringify(DEFAULT_SCRIPT, null, 2);
 
     const first = SCENARIOS[DEFAULT_SCENARIO_ID];
     void doBoot(first.data, { seed: lab.seed, skipPreload: lab.skipPreload });
