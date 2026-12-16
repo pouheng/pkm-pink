@@ -6702,7 +6702,7 @@ body {
 /* ========================================================== END PORTRAIT BATTLE LAYOUT ========================================================== */
 
 /* ==========================================================
-   DOUBLES CARD MODE（卡片內 2v2）
+   DOUBLES CARD MODE（卡片內 2v2，像素戰鬥舞台）
    ========================================================== */
 
 .doubles-mode .battle-stage > .hud,
@@ -6710,77 +6710,66 @@ body {
 .doubles-mode #smart-bubble,
 .doubles-mode #commander-overlay,
 .doubles-mode #insight-bar,
-.doubles-mode #trainer-hud,
-.doubles-mode #main-menu,
-.doubles-mode #moves-menu {
+.doubles-mode #trainer-hud {
     display: none !important;
 }
 
 .doubles-mode .command-dashboard {
+    width: auto;
     height: 190px;
-}
-
-.doubles-mode .msg-box-modern {
-    flex: 1 1 auto;
-    width: 100%;
-    margin-left: 0;
 }
 
 .doubles-layer {
     position: absolute;
-    inset: 0 0 222px 0;
-    z-index: 40;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 12px 14px;
-    box-sizing: border-box;
-    overflow-y: auto;
-    color: #e5edf7;
+    inset: 0;
+    z-index: 10;
+    pointer-events: none;
+    color: #334155;
     font-family: "M PLUS Rounded 1c", "Rubik", system-ui, sans-serif;
-    background:
-        radial-gradient(120% 90% at 50% 0%, rgba(30, 48, 78, 0.96), rgba(7, 11, 18, 0.98));
 }
 
 .doubles-layer.hidden {
     display: none;
 }
 
-.battle-layout-portrait .doubles-layer {
-    inset: 0 0 455px 0;
-    padding: 8px;
+.doubles-arena {
+    position: absolute;
+    inset: 0;
 }
 
-.doubles-layer.is-busy .doubles-body {
-    opacity: 0.85;
-}
+/* ---------- 頂部對戰資訊 ---------- */
 
-.doubles-header {
+.doubles-banner {
+    position: absolute;
+    top: 14px;
+    left: 16px;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 8px 12px;
-}
-
-.doubles-title {
-    display: flex;
-    align-items: baseline;
     gap: 8px;
-    font-size: 15px;
+    z-index: 8;
+    pointer-events: none;
 }
 
 .doubles-tag {
     font-size: 9px;
     letter-spacing: 0.16em;
-    padding: 2px 6px;
+    padding: 2px 7px;
     border-radius: 999px;
-    border: 1px solid rgba(96, 165, 250, 0.5);
-    color: #93c5fd;
+    border: 1px solid rgba(236, 72, 153, 0.55);
+    background: rgba(255, 255, 255, 0.8);
+    color: #db2777;
+    font-weight: 800;
+}
+
+.doubles-matchup {
+    font-size: 12px;
+    font-weight: 800;
+    color: #334155;
+    text-shadow: 1px 1px 0 #fff;
 }
 
 .doubles-chips {
     display: flex;
-    flex-wrap: wrap;
     gap: 6px;
 }
 
@@ -6788,266 +6777,320 @@ body {
     font-size: 10px;
     padding: 2px 8px;
     border-radius: 999px;
-    background: rgba(148, 163, 184, 0.16);
-    border: 1px solid rgba(148, 163, 184, 0.3);
-    color: #cbd5e1;
+    background: rgba(255, 255, 255, 0.78);
+    border: 1px solid rgba(100, 116, 139, 0.35);
+    color: #334155;
 }
 
-.doubles-hint {
-    font-size: 10px;
-    color: #94a3b8;
-    margin-left: auto;
-}
+/* ---------- 四隻寶可夢 ---------- */
 
-.doubles-body {
+.doubles-unit {
+    position: absolute;
+    width: 248px;
     display: flex;
     flex-direction: column;
-    gap: 16px;
-    flex: 1;
-    justify-content: center;
-}
-
-.doubles-side {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-}
-
-.doubles-side-label {
-    font-size: 10px;
-    letter-spacing: 0.14em;
-    color: #94a3b8;
-}
-
-.doubles-side.is-enemy .doubles-side-label {
-    color: #fca5a5;
-}
-
-.doubles-side.is-player .doubles-side-label {
-    color: #93c5fd;
-}
-
-.doubles-cards {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-}
-
-.doubles-card {
-    display: flex;
-    flex-direction: column;
+    align-items: stretch;
     gap: 4px;
-    padding: 8px 10px;
-    border-radius: 12px;
-    background: rgba(15, 24, 38, 0.92);
-    border: 1px solid rgba(120, 160, 220, 0.24);
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
-    min-width: 0;
+    pointer-events: none;
+    z-index: 4;
 }
 
-.doubles-card.is-enemy {
-    border-color: rgba(248, 113, 113, 0.35);
+.doubles-unit.is-enemy {
+    z-index: 3;
 }
 
-.doubles-card.is-player {
-    border-color: rgba(96, 165, 250, 0.4);
+.doubles-unit.is-enemy.is-slot-0 {
+    top: 30px;
+    right: 312px;
 }
 
-.doubles-card.is-empty {
-    opacity: 0.45;
-    align-items: center;
-    justify-content: center;
-    min-height: 74px;
-    font-size: 11px;
-    color: #94a3b8;
+.doubles-unit.is-enemy.is-slot-1 {
+    top: 30px;
+    right: 28px;
 }
 
-.doubles-card.is-fainted {
-    opacity: 0.5;
-    filter: grayscale(0.6);
+.doubles-unit.is-player.is-slot-0 {
+    bottom: 232px;
+    left: 36px;
 }
 
-.doubles-matchup {
-    font-size: 11px;
-    color: #94a3b8;
-    font-weight: 500;
+.doubles-unit.is-player.is-slot-1 {
+    bottom: 232px;
+    left: 300px;
 }
 
-.doubles-card-top {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
+.doubles-unit.is-empty {
+    opacity: 0;
 }
 
-.doubles-sprite {
-    width: 56px;
-    height: 56px;
-    flex: 0 0 auto;
-    object-fit: contain;
-    filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45));
+.doubles-unit.is-fainted {
+    opacity: 0.62;
 }
 
-.doubles-card-info {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-}
-
-.doubles-card.is-fainted .doubles-sprite {
+.doubles-unit.is-fainted .doubles-hud {
     filter: grayscale(1);
-    opacity: 0.55;
 }
 
-.doubles-card-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 8px;
-    font-size: 13px;
+.doubles-unit.is-fainted .doubles-stage-sprite {
+    opacity: 0.22 !important;
+    filter: grayscale(1) contrast(1);
+}
+
+/* HUD：沿用單打的斜切面板，只是縮小 */
+
+.doubles-unit .doubles-hud {
+    min-width: 0;
+    width: 100%;
+    padding: 5px 12px 5px 16px;
+    border-radius: 10px;
+    transform: skewX(-15deg);
+    z-index: 2;
+}
+
+.doubles-unit .doubles-hud .panel-content.unskew {
+    transform: skewX(15deg);
+    gap: 2px;
+}
+
+.doubles-unit .p-name {
+    font-size: 0.95rem;
+    margin-right: 6px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-.doubles-card-head b {
-    overflow: hidden;
-    text-overflow: ellipsis;
+.doubles-unit .sw-top-row {
+    gap: 6px;
 }
 
-.doubles-lv {
-    font-size: 10px;
-    color: #94a3b8;
+.doubles-unit .sw-row-right-group {
+    gap: 6px;
     flex: 0 0 auto;
 }
 
-.doubles-hp {
-    height: 7px;
-    border-radius: 999px;
-    background: rgba(148, 163, 184, 0.22);
-    overflow: hidden;
+.doubles-unit .hp-v-nums {
+    font-size: 0.7rem;
 }
 
-.doubles-hp-fill {
-    height: 100%;
-    border-radius: inherit;
-    transition: width 0.35s ease;
-    background: linear-gradient(90deg, #34d399, #6ee7b7);
+.doubles-unit .p-lv {
+    font-size: 0.72rem;
 }
 
-.doubles-hp-fill.is-low {
-    background: linear-gradient(90deg, #fbbf24, #fcd34d);
+.doubles-unit .hp-track-wrappersw {
+    height: 9px;
+    margin-bottom: 0;
 }
 
-.doubles-hp-fill.is-critical {
-    background: linear-gradient(90deg, #f87171, #fca5a5);
+.doubles-unit .hp-fill-colors {
+    background: #4cd137;
 }
 
-.doubles-hp-fill.is-dead {
-    background: #64748b;
-}
-
-.doubles-meta {
-    font-size: 10px;
-    color: #94a3b8;
+.doubles-unit .doubles-hud-meta {
+    font-size: 9px;
+    line-height: 1.1;
+    color: #64748b;
+    min-height: 10px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-.doubles-boost {
-    font-size: 10px;
-    color: #fcd34d;
+/* Sprite */
+
+.doubles-sprite-wrap {
+    position: relative;
+    width: 100%;
+    height: 128px;
 }
 
-.doubles-fainted-tag {
-    font-size: 10px;
-    color: #fca5a5;
+.doubles-unit.is-player .doubles-sprite-wrap {
+    height: 146px;
 }
 
-.doubles-controls {
-    display: grid;
-    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-    gap: 5px;
-    margin-top: 3px;
+.doubles-stage-sprite {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    image-rendering: pixelated;
 }
 
-.doubles-controls select {
-    min-width: 0;
-    padding: 4px 6px;
-    border-radius: 7px;
-    border: 1px solid rgba(120, 160, 220, 0.3);
-    background: #0a101c;
-    color: #e5edf7;
-    font-family: inherit;
-    font-size: 10px;
+.doubles-ground {
+    position: absolute;
+    bottom: 2px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 64%;
+    height: 14px;
+    border-radius: 50%;
+    background: rgba(60, 50, 80, 0.22);
+    filter: blur(2px);
 }
 
-.doubles-controls .doubles-switch {
-    grid-column: 1 / -1;
+/* ---------- 雙打指令提示（浮在指令面板上方） ---------- */
+
+.doubles-prompt {
+    display: none;
 }
 
-.doubles-controls select:disabled {
-    opacity: 0.5;
-}
-
-.doubles-footer {
+.doubles-mode .doubles-prompt {
+    position: absolute;
+    right: 26px;
+    bottom: 228px;
+    z-index: 60;
     display: flex;
     align-items: center;
     gap: 10px;
-}
-
-.doubles-error {
-    flex: 1;
-    font-size: 11px;
-    color: #fca5a5;
-    opacity: 0;
-    transition: opacity 0.2s ease;
-}
-
-.doubles-error.is-visible {
-    opacity: 1;
-}
-
-.doubles-run {
-    flex: 0 0 auto;
-    margin-left: auto;
-    padding: 8px 26px;
+    padding: 5px 8px 5px 16px;
     border-radius: 999px;
-    border: 1px solid rgba(96, 165, 250, 0.7);
-    background: linear-gradient(180deg, rgba(37, 99, 235, 0.95), rgba(29, 78, 216, 0.95));
-    color: #fff;
-    font-family: inherit;
-    font-size: 13px;
+    background: rgba(255, 255, 255, 0.96);
+    border: 1px solid rgba(55, 65, 81, 0.16);
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.14);
+    font-family: "M PLUS Rounded 1c", "Rubik", system-ui, sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    color: #475569;
+    pointer-events: auto;
+}
+
+.doubles-prompt.hidden {
+    display: none;
+}
+
+.doubles-prompt-text {
+    white-space: nowrap;
+}
+
+.doubles-prompt-step {
+    font-size: 10px;
     font-weight: 800;
-    letter-spacing: 0.08em;
+    color: #94a3b8;
+    font-variant-numeric: tabular-nums;
+}
+
+.doubles-prompt-back {
+    border: 1px solid rgba(100, 116, 139, 0.32);
+    background: #f8fafc;
+    color: #475569;
+    font-family: inherit;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 3px 12px;
+    border-radius: 999px;
     cursor: pointer;
-    box-shadow: 0 8px 20px rgba(37, 99, 235, 0.35);
 }
 
-.doubles-run:disabled {
+.doubles-prompt-back[hidden] {
+    display: none;
+}
+
+.doubles-prompt-back:disabled {
+    opacity: 0.45;
     cursor: default;
-    opacity: 0.55;
-    box-shadow: none;
 }
 
-@media (max-width: 560px) {
-    .doubles-layer {
-        padding: 8px;
-        gap: 6px;
-    }
-    .doubles-hint {
-        display: none;
-    }
-    .doubles-card {
-        padding: 6px 7px;
-    }
-    .doubles-controls {
-        grid-template-columns: minmax(0, 1fr);
-    }
-    .doubles-controls .doubles-switch {
-        grid-column: auto;
-    }
+/* 選目標時，被選中的招式按鈕加框 */
+
+.moves-menu .action-btn.is-active {
+    outline: 3px solid rgba(239, 68, 68, 0.65);
+    outline-offset: -3px;
 }
+
+/* 換人畫面鎖定 */
+
+.party-card-modern.is-locked {
+    pointer-events: none;
+    opacity: 0.6;
+}
+
+/* 場上可點選的目標 */
+/* 場上可點選的目標 */
+
+.doubles-unit.is-targetable {
+    pointer-events: auto;
+    cursor: pointer;
+    z-index: 6;
+}
+
+.doubles-unit.is-targetable .doubles-hud {
+    box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.6), 0 10px 25px rgba(0, 0, 0, 0.15);
+}
+
+.doubles-unit.is-targetable .doubles-stage-sprite {
+    animation: doubles-target-pulse 0.9s ease-in-out infinite;
+}
+
+.doubles-unit.is-targetable::after {
+    content: '▼';
+    position: absolute;
+    left: 50%;
+    top: -16px;
+    transform: translateX(-50%);
+    color: #ef4444;
+    font-size: 15px;
+    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+    animation: doubles-target-bounce 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes doubles-target-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.55; }
+}
+
+@keyframes doubles-target-bounce {
+    from { transform: translate(-50%, 0); }
+    to { transform: translate(-50%, 5px); }
+}
+
+/* ---------- 豎屏 ---------- */
+
+.battle-layout-portrait .doubles-unit {
+    width: 250px;
+}
+
+.battle-layout-portrait .doubles-unit.is-enemy.is-slot-0 {
+    top: 70px;
+    right: 290px;
+}
+
+.battle-layout-portrait .doubles-unit.is-enemy.is-slot-1 {
+    top: 70px;
+    right: 20px;
+}
+
+.battle-layout-portrait .doubles-unit.is-player.is-slot-0 {
+    bottom: 470px;
+    left: 20px;
+}
+
+.battle-layout-portrait .doubles-unit.is-player.is-slot-1 {
+    bottom: 470px;
+    left: 290px;
+}
+
+.battle-layout-portrait .doubles-sprite-wrap {
+    height: 150px;
+}
+
+.battle-layout-portrait .doubles-unit.is-player .doubles-sprite-wrap {
+    height: 170px;
+}
+
+.battle-layout-portrait .doubles-unit .p-name {
+    font-size: 1.15rem;
+}
+
+.battle-layout-portrait .doubles-prompt {
+    right: 12px;
+    bottom: 462px;
+    font-size: 14px;
+    padding: 7px 10px 7px 18px;
+}
+
+.battle-layout-portrait .doubles-prompt-back {
+    font-size: 12px;
+    padding: 4px 14px;
+}
+

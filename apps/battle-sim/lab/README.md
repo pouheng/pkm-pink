@@ -108,8 +108,9 @@ PKMLab.evaluate('window.battle.weather');   // 同源除錯用，回傳值需可
 
 ### 卡片內雙打
 
-- 觸發條件：frontend JSON 有 `battle_type: "double"`。`battle-frontend.mvuz.js` 會把 AI 的 `battle_type`（或 `p1`/`p2` 格式預設的 `double`）原樣帶進 battle-sim。
-- 畫面：`battle/doubles-card.js` 在 `.battle-stage` 疊一層四張卡（兩隻對手、兩隻我方），每張卡顯示寶可夢 Sprite（我方背面、對手正面）、HP、狀態、特性與道具；我方每隻可選招式、目標或換人，底部沿用原本的戰鬥日誌。
+- 觸發條件：frontend JSON 有 `battle_type: "double"`。`battle-frontend.mvuz.js` 只會轉發 AI 明確寫出的 `battle_type`，一般單打不會被誤判成雙打。
+- 畫面：沿用單打的像素戰鬥舞台，四隻寶可夢直接站在場上（對手兩隻並肩在右上、我方兩隻並肩在左下），各自掛著和單打一樣的斜切 HUD；底部沿用原本的戰鬥日誌與指令面板。
+- 指令：完全沿用卡片原本的 UI——FIGHT 開原本的招式選單、POKÉMON 開原本的隊伍畫面、ESCAPE 走原本的撤退流程。選完招式後若場上有兩個對手，會停在選單並高亮敵人，直接點場上的對手選目標；只有一個對手時自動選目標。選完一隻後接著換下一隻，兩隻都選完就自動開打。
 - 結算：勝負出來後呼叫原本的 `battleEndSequence()`，所以「DATA ONLY / WRITE FULL LOG」與輸入欄寫入都不用另外接。
 - 單打完全不受影響；`restartBattle()` 會清掉雙打層再重新 `initGame()`。
 

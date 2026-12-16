@@ -4,8 +4,16 @@
  * ===========================================
  *
  * 卡片（battle-sim iframe）收到 `battle_type: "double"` 時使用這一層。
- * 這裡只做「畫面 + 指令」，回合規則全部交給 doubles-engine.js，
- * 所以實驗室與卡片跑的是同一份雙打邏輯。
+ * 舞台沿用單打的像素戰鬥畫面，只多了另外兩隻寶可夢與 HUD。
+ *
+ * 指令完全沿用卡片原本的 UI：
+ *   FIGHT  → 原本的招式選單（四顆屬性招式按鈕）
+ *   POKÉMON → 原本的隊伍選擇畫面
+ *   ESCAPE → 原本的撤退流程
+ * 選完招式後如果場上有兩個對手，會停在選單並高亮敵人，直接點場上的敵人選目標；
+ * 只有一個對手時自動選目標，接著換下一隻寶可夢選行動。
+ *
+ * 這裡只做「畫面 + 指令」，回合規則全部交給 doubles-engine.js。
  */
 
 import { DoublesBattle, isDoublesData } from './doubles-engine.js';
@@ -60,10 +68,9 @@ const BOOST_NAMES = {
     eva: '閃避'
 };
 
-const SIDE_META = {
-    player: { label: '我方', className: 'is-player' },
-    enemy: { label: '對手', className: 'is-enemy' }
-};
+/* 招式的目標分類（對應 moves-data.js 的 target 欄位） */
+const FOE_TARGETS = new Set(['normal', 'adjacentFoe', 'any', 'randomNormal']);
+const ALLY_TARGETS = new Set(['adjacentAlly', 'adjacentAllyOrSelf', 'allies', 'allySide', 'allyTeam']);
 
 let ui = null;
 
@@ -74,13 +81,11 @@ function makeEl(tag, className, text) {
     return node;
 }
 
-function isAllyTarget(move) {
+function targetKind(move) {
     const target = move && move.target;
-    return target === 'adjacentAlly'
-        || target === 'adjacentAllyOrSelf'
-        || target === 'allySide'
-        || target === 'allyTeam'
-        || target === 'allies';
+    if (ALLY_TARGETS.has(target)) return 'ally';
+    if (FOE_TARGETS.has(target)) return 'foe';
+    return 'none';
 }
 
 function hpClass(ratio) {
@@ -88,6 +93,13 @@ function hpClass(ratio) {
     if (ratio <= 0.25) return 'is-critical';
     if (ratio <= 0.5) return 'is-low';
     return 'is-healthy';
+}
+
+function hpColor(ratio) {
+    if (ratio <= 0) return '#64748b';
+    if (ratio <= 0.25) return '#e74c3c';
+    if (ratio <= 0.5) return '#f1c40f';
+    return '#4cd137';
 }
 
 function describeBoosts(boosts) {
@@ -122,6 +134,23 @@ function describeField(state) {
     return chips;
 }
 
+function activeOf(state, side, slot) {
+    const actives = side === 'player' ? state.player.actives : state.enemy.actives;
+    const party = side === 'player' ? state.player.party : state.enemy.party;
+    const index = actives ? actives[slot] : null;
+    if (index === null || index === undefined) return null;
+    return party[index] || null;
+}
+
+function aliveFoes(state) {
+    const list = [];
+    for (const slot of [0, 1]) {
+        const pokemon = activeOf(state, 'enemy', slot);
+        if (pokemon && !pokemon.flags.fainted) list.push({ slot, pokemon });
+    }
+    return list;
+}
+
 function ensureLayer() {
     let layer = document.getElementById('doubles-layer');
     if (layer) return layer;
@@ -132,274 +161,489 @@ function ensureLayer() {
     return layer;
 }
 
-function buildSkeleton(layer) {
-    layer.innerHTML = '';
-
-    const header = makeEl('div', 'doubles-header');
-    const title = makeEl('div', 'doubles-title');
-    title.append(makeEl('span', 'doubles-tag', 'DOUBLE BATTLE'));
-    title.append(makeEl('b', null, '雙打對戰'));
-    const matchup = makeEl('span', 'doubles-matchup');
-    title.append(matchup);
-    const chips = makeEl('div', 'doubles-chips');
-    const hint = makeEl('div', 'doubles-hint', '兩隻寶可夢各自選一個行動，按「執行回合」。');
-    header.append(title, chips, hint);
-    layer.appendChild(header);
-
-    const body = makeEl('div', 'doubles-body');
-    for (const side of ['enemy', 'player']) {
-        const meta = SIDE_META[side];
-        const row = makeEl('section', `doubles-side ${meta.className}`);
-        const label = makeEl('div', 'doubles-side-label', meta.label);
-        const cards = makeEl('div', 'doubles-cards');
-        cards.dataset.side = side;
-        row.append(label, cards);
-        body.appendChild(row);
-    }
-    layer.appendChild(body);
-
-    const footer = makeEl('div', 'doubles-footer');
-    const error = makeEl('div', 'doubles-error');
-    const run = makeEl('button', 'doubles-run', '執行回合');
-    run.type = 'button';
-    run.addEventListener('click', () => { void runTurn(); });
-    footer.append(error, run);
-    layer.appendChild(footer);
-
-    ui.layer = layer;
-    ui.chips = chips;
-    ui.matchup = matchup;
-    ui.cards = {
-        enemy: layer.querySelector('.doubles-cards[data-side="enemy"]'),
-        player: layer.querySelector('.doubles-cards[data-side="player"]')
-    };
-    ui.error = error;
-    ui.run = run;
+function ensurePrompt() {
+    let prompt = document.getElementById('doubles-prompt');
+    if (prompt) return prompt;
+    const stage = document.querySelector('.battle-stage') || document.getElementById('game-view');
+    prompt = makeEl('div', 'doubles-prompt');
+    prompt.id = 'doubles-prompt';
+    const text = makeEl('span', 'doubles-prompt-text');
+    const step = makeEl('span', 'doubles-prompt-step');
+    const back = makeEl('button', 'doubles-prompt-back', '返回');
+    back.type = 'button';
+    back.addEventListener('click', () => goBack());
+    prompt.append(text, step, back);
+    stage.appendChild(prompt);
+    return prompt;
 }
 
-function showError(message) {
-    if (!ui || !ui.error) return;
-    ui.error.textContent = message || '';
-    ui.error.classList.toggle('is-visible', !!message);
+function buildHud(side) {
+    const hud = makeEl('div', 'doubles-hud sharp-panel');
+    const content = makeEl('div', 'panel-content unskew');
+
+    const top = makeEl('div', 'sw-top-row');
+    const name = makeEl('span', 'p-name');
+    const right = makeEl('div', 'sw-row-right-group');
+    const hpNums = makeEl('span', 'hp-v-nums');
+    const lv = makeEl('span', 'p-lv');
+    const lvNum = makeEl('span');
+    lv.append(document.createTextNode('Lv.'), lvNum);
+    right.append(hpNums, lv);
+    top.append(name, right);
+
+    const track = makeEl('div', 'hp-track-wrappersw');
+    const frame = makeEl('div', 'hp-border-frame');
+    const fill = makeEl('div', 'hp-fill-colors');
+    frame.appendChild(fill);
+    track.appendChild(frame);
+
+    const meta = makeEl('div', 'doubles-hud-meta');
+
+    content.append(top, track, meta);
+    hud.append(content, makeEl('div', `deco-strip ${side === 'player' ? 'player' : 'enemy'}`));
+    return { hud, name, lvNum, hpNums, fill, meta };
+}
+
+function buildArena(layer) {
+    layer.innerHTML = '';
+    const arena = makeEl('div', 'doubles-arena');
+    layer.appendChild(arena);
+
+    const banner = makeEl('div', 'doubles-banner');
+    const tag = makeEl('span', 'doubles-tag', 'DOUBLE BATTLE');
+    const matchup = makeEl('span', 'doubles-matchup');
+    const chips = makeEl('div', 'doubles-chips');
+    banner.append(tag, matchup, chips);
+    layer.appendChild(banner);
+
+    const units = { enemy: [], player: [] };
+    for (const side of ['enemy', 'player']) {
+        for (const slot of [0, 1]) {
+            const unit = makeEl('div', `doubles-unit is-${side} is-slot-${slot}`);
+            unit.dataset.side = side;
+            unit.dataset.slot = String(slot);
+
+            const spriteWrap = makeEl('div', 'doubles-sprite-wrap');
+            const img = document.createElement('img');
+            img.className = 'doubles-stage-sprite p-sprite';
+            img.alt = '';
+            const ground = makeEl('div', 'doubles-ground');
+            spriteWrap.append(ground, img);
+
+            const hudParts = buildHud(side);
+            unit.append(hudParts.hud, spriteWrap);
+
+            unit.addEventListener('click', () => {
+                if (side === 'enemy') onEnemyClick(slot);
+            });
+
+            arena.appendChild(unit);
+            units[side].push({ unit, img, ...hudParts });
+        }
+    }
+    ui.arena = arena;
+    ui.units = units;
+    ui.matchup = matchup;
+    ui.chips = chips;
+}
+
+function spriteUrlFor(side, index, isBack) {
+    const battle = ui.battle.battle;
+    const party = side === 'player' ? battle.playerParty : battle.enemyParty;
+    const rawPokemon = index === null || index === undefined ? null : party[index];
+    if (!rawPokemon || typeof rawPokemon.getSprite !== 'function') return '';
+    try {
+        return rawPokemon.getSprite(isBack === undefined ? side === 'player' : isBack) || '';
+    } catch (error) {
+        return '';
+    }
+}
+
+function renderUnit(side, slot, state) {
+    const unit = ui.units[side][slot];
+    if (!unit) return;
+    const actives = side === 'player' ? state.player.actives : state.enemy.actives;
+    const index = actives ? actives[slot] : null;
+    const pokemon = index === null || index === undefined
+        ? null
+        : (side === 'player' ? state.player.party[index] : state.enemy.party[index]);
+
+    unit.unit.classList.toggle('is-empty', !pokemon);
+    unit.unit.classList.toggle('is-fainted', !!pokemon && !!pokemon.flags.fainted);
+
+    if (!pokemon) {
+        unit.hud.style.visibility = 'hidden';
+        unit.img.style.visibility = 'hidden';
+        return;
+    }
+    unit.hud.style.visibility = '';
+    unit.img.style.visibility = '';
+
+    const url = spriteUrlFor(side, index);
+    if (url && unit.img.dataset.src !== url) {
+        unit.img.dataset.src = url;
+        unit.img.classList.remove('loaded');
+        unit.img.onload = () => unit.img.classList.add('loaded');
+        unit.img.onerror = () => unit.img.classList.remove('loaded');
+        unit.img.src = url;
+    } else if (!url) {
+        unit.img.removeAttribute('src');
+        unit.img.classList.remove('loaded');
+    }
+
+    unit.name.textContent = pokemon.cn;
+    unit.lvNum.textContent = String(pokemon.level ?? '?');
+
+    const ratio = pokemon.maxHp > 0 ? pokemon.hp / pokemon.maxHp : 0;
+    unit.fill.style.width = `${Math.max(0, Math.min(100, ratio * 100))}%`;
+    unit.fill.style.background = hpColor(ratio);
+    unit.fill.className = `hp-fill-colors ${hpClass(ratio)}`;
+    unit.hpNums.textContent = `${pokemon.hp}/${pokemon.maxHp}`;
+
+    const parts = [];
+    if (pokemon.status) parts.push(STATUS_NAMES[pokemon.status] || pokemon.status);
+    if (pokemon.ability) parts.push(pokemon.ability);
+    if (pokemon.item) parts.push(pokemon.item);
+    const boosts = describeBoosts(pokemon.boosts);
+    if (boosts) parts.push(boosts);
+    unit.meta.textContent = parts.join(' · ');
+}
+
+/* ===========================================
+ * 指令流程（沿用原本的 main-menu / moves-menu / switch screen）
+ * =========================================== */
+
+function currentActor() {
+    if (!ui || !ui.turn || !ui.state) return null;
+    const slot = ui.turn.order[ui.turn.index];
+    if (slot === undefined) return null;
+    const index = ui.state.player.actives ? ui.state.player.actives[slot] : null;
+    if (index === null || index === undefined) return null;
+    const pokemon = ui.state.player.party[index];
+    return pokemon ? { slot, index, pokemon } : null;
+}
+
+function beginTurn() {
+    if (!ui || !ui.state) return;
+    const order = [];
+    for (const slot of [0, 1]) {
+        const pokemon = activeOf(ui.state, 'player', slot);
+        if (pokemon && !pokemon.flags.fainted) order.push(slot);
+    }
+    ui.turn = { order, index: 0, phase: 'menu' };
+    ui.selections = { 0: null, 1: null };
+    renderCommands();
+}
+
+function advance() {
+    if (!ui || !ui.turn) return;
+    ui.turn.index += 1;
+    ui.turn.phase = 'menu';
+    if (ui.turn.index >= ui.turn.order.length) {
+        ui.turn.index = ui.turn.order.length - 1;
+        void runTurn();
+        return;
+    }
+    renderCommands();
+}
+
+function goBack() {
+    if (!ui || !ui.turn || ui.busy) return;
+    if (ui.turn.phase === 'switch') {
+        closeSwitchOverlay();
+        ui.turn.phase = 'menu';
+        renderCommands();
+        return;
+    }
+    if (ui.turn.phase !== 'menu') {
+        ui.turn.phase = 'menu';
+        renderCommands();
+        return;
+    }
+    if (ui.turn.index > 0) {
+        ui.turn.index -= 1;
+        ui.selections[ui.turn.order[ui.turn.index]] = null;
+        renderCommands();
+    }
+}
+
+function chooseFight() {
+    if (!ui || !ui.turn || ui.busy) return;
+    ui.turn.phase = 'moves';
+    renderCommands();
+}
+
+function chooseMove(moveIndex) {
+    if (!ui || !ui.turn || ui.busy) return;
+    const actor = currentActor();
+    if (!actor) return;
+    const move = actor.pokemon.moves[moveIndex];
+    if (!move) return;
+    if (typeof move.pp === 'number' && move.pp <= 0) return;
+
+    const kind = targetKind(move);
+    if (kind === 'foe') {
+        const foes = aliveFoes(ui.state);
+        if (foes.length > 1) {
+            ui.turn.phase = 'target';
+            ui.turn.moveIndex = moveIndex;
+            renderCommands();
+            return;
+        }
+        commitAction({ moveIndex, target: foes.length ? foes[0].slot : 0 });
+        return;
+    }
+    if (kind === 'ally') {
+        commitAction({ moveIndex, target: 'ally' });
+        return;
+    }
+    commitAction({ moveIndex, target: 0 });
+}
+
+function chooseSwitch(partyIndex) {
+    if (!ui || !ui.turn || ui.busy) return;
+    closeSwitchOverlay();
+    commitAction({ switchIndex: partyIndex });
+}
+
+function commitAction(selection) {
+    if (!ui || !ui.turn) return;
+    const slot = ui.turn.order[ui.turn.index];
+    ui.selections[slot] = selection;
+    advance();
+}
+
+function onEnemyClick(slot) {
+    if (!ui || !ui.turn || ui.busy) return;
+    if (ui.turn.phase !== 'target') return;
+    const foe = activeOf(ui.state, 'enemy', slot);
+    if (!foe || foe.flags.fainted) return;
+    commitAction({ moveIndex: ui.turn.moveIndex, target: slot });
+}
+
+function openSwitchOverlay(actor) {
+    const layer = document.getElementById('switch-menu-layer');
+    if (!layer) return;
+    layer.className = 'overlay-modal modern-layer';
+    layer.classList.remove('hidden');
+    layer.style.display = 'flex';
+    layer.innerHTML = '';
+
+    const container = document.createElement('div');
+    container.className = 'switch-container-modern';
+
+    const header = document.createElement('div');
+    header.className = 'switch-header-modern';
+    header.innerHTML = `
+        <div style="width:6px; height:40px; background:var(--accent-blue); border-radius:10px;"></div>
+        <div>
+            <h2>pokémon</h2>
+            <div class="switch-header-subtitle">替 ${actor.pokemon.cn} 選擇要換上場的夥伴</div>
+        </div>
+    `;
+
+    const grid = document.createElement('div');
+    grid.className = 'party-grid-modern';
+
+    const party = ui.state.player.party || [];
+    const actives = ui.state.player.actives || [];
+    party.forEach((pokemon, index) => {
+        const isCurrent = actives.includes(index);
+        const isDead = !!pokemon.flags.fainted || pokemon.hp <= 0;
+        const ratio = pokemon.maxHp > 0 ? pokemon.hp / pokemon.maxHp : 0;
+        let color = '#4fd1c5';
+        if (ratio < 0.5) color = '#fbc63e';
+        if (ratio <= 0.2) color = '#ff6b6b';
+
+        const card = document.createElement('div');
+        card.className = 'party-card-modern';
+        card.style.animationDelay = `${index * 0.05}s`;
+        if (isCurrent) card.classList.add('current');
+        if (isDead) card.classList.add('dead');
+        if (isCurrent || isDead) card.classList.add('disabled');
+
+        card.innerHTML = `
+            <div class="card-icon-modern">
+                <img src="${spriteUrlFor('player', index, false)}" alt="">
+            </div>
+            <div class="card-info-modern">
+                <div class="card-top-row">
+                    <span class="card-name">${pokemon.cn}</span>
+                    <span class="card-lv">Lv.<span style="color:#2d3436;margin-left:2px">${pokemon.level ?? '?'}</span></span>
+                </div>
+                <div class="card-hp-nums">
+                    ${pokemon.hp} <span style="color:#b2bec3;font-weight:400">/ ${pokemon.maxHp}</span>
+                </div>
+                <div class="modern-hp-track">
+                    <div class="modern-hp-fill" style="width:${Math.max(0, Math.min(100, ratio * 100))}%; background:${color}"></div>
+                </div>
+            </div>
+            ${isDead ? '<div class="status-tag">FANT</div>' : ''}
+        `;
+
+        if (!isCurrent && !isDead) {
+            card.addEventListener('click', () => chooseSwitch(index));
+        }
+        grid.appendChild(card);
+    });
+
+    const footer = document.createElement('div');
+    footer.className = 'switch-footer';
+    const cancel = document.createElement('button');
+    cancel.className = 'btn-close-modern';
+    cancel.innerHTML = '<span class="key-hint">×</span> CANCEL';
+    cancel.addEventListener('click', () => goBack());
+    footer.appendChild(cancel);
+
+    container.append(header, grid, footer);
+    layer.appendChild(container);
+}
+
+function closeSwitchOverlay() {
+    const layer = document.getElementById('switch-menu-layer');
+    if (!layer) return;
+    layer.className = 'overlay-modal hidden';
+    layer.style.display = '';
+    layer.innerHTML = '';
+}
+
+function openSwitchPhase() {
+    if (!ui || !ui.turn || ui.busy) return;
+    ui.turn.phase = 'switch';
+    renderCommands();
+}
+
+function applyDisabled() {
+    if (!ui) return;
+    const busy = !!ui.busy || !!ui.ended;
+    for (const btn of [ui.fightBtn, ui.pokemonBtn, ui.runBtn, ui.backBtn]) {
+        if (btn) btn.disabled = busy;
+    }
+    for (const btn of ui.moveButtons || []) {
+        if (btn) btn.disabled = busy || btn.dataset.ppZero === '1';
+    }
+    if (ui.promptBack) ui.promptBack.disabled = busy;
+    if (ui.switchLayer) {
+        ui.switchLayer.querySelectorAll('.party-card-modern').forEach((card) => {
+            card.classList.toggle('is-locked', busy);
+        });
+    }
+}
+
+function renderPrompt() {
+    if (!ui || !ui.turn) return;
+    const actor = currentActor();
+    if (!actor) return;
+    const askByPhase = {
+        menu: '該做什麼？',
+        moves: '要用哪一招？',
+        target: '選擇要攻擊的對手',
+        switch: '要換上哪一隻？'
+    };
+    ui.promptText.textContent = `${actor.pokemon.cn}　${askByPhase[ui.turn.phase] || askByPhase.menu}`;
+    ui.promptStep.textContent = `${ui.turn.index + 1}/${ui.turn.order.length}`;
+    ui.promptBack.hidden = !(ui.turn.index > 0 || ui.turn.phase !== 'menu');
+}
+
+function renderMoveButtons(actor) {
+    const moves = actor.pokemon.moves || [];
+    ui.moveButtons.forEach((btn, index) => {
+        if (!btn) return;
+        btn.className = 'action-btn';
+        btn.style.visibility = 'visible';
+        btn.dataset.ppZero = '0';
+        btn.onclick = null;
+        const move = moves[index];
+        if (!move) {
+            btn.disabled = true;
+            btn.style.visibility = 'hidden';
+            btn.innerHTML = '<span class="move-name">---</span><span class="move-type">---</span>';
+            return;
+        }
+
+        const displayName = move.cn || move.name;
+        const displayType = move.type || 'Normal';
+        const typeKey = String(displayType).toLowerCase();
+        const typeSvgPath = `./data/svg/${typeKey}.svg`;
+        const ppCur = move.pp !== undefined ? move.pp : '?';
+        const ppMax = move.maxPp !== undefined ? move.maxPp : '?';
+        const ppRatio = (typeof ppCur === 'number' && typeof ppMax === 'number' && ppMax > 0) ? ppCur / ppMax : 1;
+        const ppColorClass = ppCur === 0 ? 'pp-zero' : ppRatio <= 0.25 ? 'pp-critical' : ppRatio <= 0.5 ? 'pp-low' : '';
+
+        btn.setAttribute('data-type', typeKey);
+        btn.innerHTML = `
+            <div class="deco-bar"></div>
+            <div class="content-unskew">
+                <div class="icon-circle">
+                    <img src="${typeSvgPath}" alt="${typeKey}">
+                </div>
+                <div class="text-group">
+                    <span class="move-name">${displayName}</span>
+                    <span class="move-type-name">${String(displayType).toUpperCase()}</span>
+                </div>
+                <div class="bg-watermark">
+                    <img src="${typeSvgPath}">
+                </div>
+            </div>
+            <span class="pp-badge ${ppColorClass}">${ppCur}/${ppMax}</span>
+        `;
+
+        btn.dataset.ppZero = typeof ppCur === 'number' && ppCur <= 0 ? '1' : '0';
+        btn.disabled = btn.dataset.ppZero === '1';
+        btn.onclick = () => chooseMove(index);
+        if (ui.turn.phase === 'target' && ui.turn.moveIndex === index) {
+            btn.classList.add('is-active');
+        }
+    });
+    if (ui.backBtn) ui.backBtn.onclick = () => goBack();
+}
+
+function renderCommands() {
+    if (!ui || !ui.turn) return;
+    const actor = currentActor();
+    if (!actor) return;
+
+    renderPrompt();
+
+    const phase = ui.turn.phase;
+    const inMoves = phase === 'moves' || phase === 'target';
+    if (ui.mainMenu) ui.mainMenu.classList.toggle('hidden', inMoves);
+    if (ui.movesMenu) ui.movesMenu.classList.toggle('hidden', !inMoves);
+
+    if (inMoves) renderMoveButtons(actor);
+    if (ui.backBtn) ui.backBtn.onclick = () => goBack();
+
+    if (phase === 'switch') openSwitchOverlay(actor);
+    else closeSwitchOverlay();
+
+    applyTargetHighlight();
+    applyDisabled();
+}
+
+function applyTargetHighlight() {
+    if (!ui || !ui.units) return;
+    const targeting = ui.turn && ui.turn.phase === 'target' && !ui.busy && !ui.ended;
+    for (const slot of [0, 1]) {
+        const unit = ui.units.enemy[slot];
+        if (!unit) continue;
+        const foe = ui.state ? activeOf(ui.state, 'enemy', slot) : null;
+        const alive = !!foe && !foe.flags.fainted;
+        unit.unit.classList.toggle('is-targetable', !!(targeting && alive));
+    }
 }
 
 function setBusy(busy) {
     if (!ui) return;
     ui.busy = busy;
-    if (ui.run) {
-        ui.run.disabled = busy || ui.ended;
-        ui.run.textContent = busy ? '行動中…' : '執行回合';
-    }
-    if (ui.layer) {
-        ui.layer.classList.toggle('is-busy', busy);
-        ui.layer.querySelectorAll('select, button').forEach((node) => {
-            if (node === ui.run) return;
-            node.disabled = busy || ui.ended || node.dataset.locked === '1';
-        });
-    }
-}
-
-function pickDefaultTarget(state, slot, move) {
-    if (isAllyTarget(move)) return 'ally';
-    const slots = [0, 1];
-    const alive = slots.filter((targetSlot) => {
-        const index = state.enemy.actives ? state.enemy.actives[targetSlot] : null;
-        const pokemon = index === null || index === undefined ? null : state.enemy.party[index];
-        return pokemon && !pokemon.flags.fainted;
-    });
-    return alive.length ? alive[0] : 0;
-}
-
-function renderControls(card, state, slot, pokemon) {
-    const previous = ui.selections[slot] || {};
-    const controls = makeEl('div', 'doubles-controls');
-
-    const moveSelect = document.createElement('select');
-    moveSelect.className = 'doubles-move';
-    const wantedMove = Number.isInteger(previous.moveIndex) && previous.moveIndex < pokemon.moves.length
-        ? previous.moveIndex
-        : 0;
-    pokemon.moves.forEach((move, index) => {
-        const option = document.createElement('option');
-        option.value = String(index);
-        option.textContent = `${move.cn || move.name} · ${move.pp ?? '-'}/${move.maxPp ?? '-'}`;
-        option.disabled = typeof move.pp === 'number' && move.pp <= 0;
-        moveSelect.appendChild(option);
-    });
-    if (pokemon.moves.length) moveSelect.value = String(wantedMove);
-
-    const targetSelect = document.createElement('select');
-    targetSelect.className = 'doubles-target';
-    for (const targetSlot of [0, 1]) {
-        const index = state.enemy.actives ? state.enemy.actives[targetSlot] : null;
-        const targetPokemon = index === null || index === undefined ? null : state.enemy.party[index];
-        if (!targetPokemon || targetPokemon.flags.fainted) continue;
-        const option = document.createElement('option');
-        option.value = String(targetSlot);
-        option.textContent = `→ ${targetPokemon.cn}`;
-        targetSelect.appendChild(option);
-    }
-    if (!targetSelect.options.length) {
-        const option = document.createElement('option');
-        option.value = '0';
-        option.textContent = '（無目標）';
-        targetSelect.appendChild(option);
-    }
-    const allyOption = document.createElement('option');
-    allyOption.value = 'ally';
-    allyOption.textContent = '→ 隊友';
-    targetSelect.appendChild(allyOption);
-
-    const bench = state.player.party
-        .map((entry, index) => ({ entry, index }))
-        .filter(({ entry, index }) => !entry.flags.fainted && !(state.player.actives || []).includes(index));
-    const switchSelect = document.createElement('select');
-    switchSelect.className = 'doubles-switch';
-    const stayOption = document.createElement('option');
-    stayOption.value = '';
-    stayOption.textContent = '不換人';
-    switchSelect.appendChild(stayOption);
-    for (const { entry, index } of bench) {
-        const option = document.createElement('option');
-        option.value = `switch:${index}`;
-        option.textContent = `換上 ${entry.cn}（${entry.hp}/${entry.maxHp}）`;
-        switchSelect.appendChild(option);
-    }
-    if (Number.isInteger(previous.switchIndex) && bench.some(({ index }) => index === previous.switchIndex)) {
-        switchSelect.value = `switch:${previous.switchIndex}`;
-    } else {
-        switchSelect.value = '';
-    }
-
-    const applyMoveDefaults = () => {
-        const move = pokemon.moves[Number(moveSelect.value)] || pokemon.moves[0];
-        if (isAllyTarget(move)) {
-            targetSelect.value = 'ally';
-        } else if (targetSelect.value === 'ally' && !isAllyTarget(move)) {
-            targetSelect.value = targetSelect.options[0].value;
-        }
-    };
-
-    const updateSelection = () => {
-        if (switchSelect.value.startsWith('switch:')) {
-            ui.selections[slot] = { switchIndex: Number(switchSelect.value.slice('switch:'.length)) };
-            moveSelect.disabled = true;
-            targetSelect.disabled = true;
-            moveSelect.dataset.locked = '1';
-            targetSelect.dataset.locked = '1';
-            return;
-        }
-        moveSelect.disabled = false;
-        targetSelect.disabled = false;
-        delete moveSelect.dataset.locked;
-        delete targetSelect.dataset.locked;
-        const move = pokemon.moves[Number(moveSelect.value)] || pokemon.moves[0];
-        if (isAllyTarget(move)) targetSelect.value = 'ally';
-        ui.selections[slot] = {
-            moveIndex: Number(moveSelect.value) || 0,
-            target: targetSelect.value === 'ally' ? 'ally' : Number(targetSelect.value)
-        };
-    };
-
-    moveSelect.addEventListener('change', () => {
-        applyMoveDefaults();
-        updateSelection();
-    });
-    targetSelect.addEventListener('change', updateSelection);
-    switchSelect.addEventListener('change', updateSelection);
-
-    // 初始值：沿用上一回合的選擇，沒有就挑第一個對手
-    const chosenMove = pokemon.moves[Number(moveSelect.value)] || pokemon.moves[0];
-    const wantedTarget = previous.target !== undefined ? String(previous.target) : String(pickDefaultTarget(state, slot, chosenMove));
-    if (Array.from(targetSelect.options).some((option) => option.value === wantedTarget)) {
-        targetSelect.value = wantedTarget;
-    }
-    if (isAllyTarget(chosenMove)) {
-        targetSelect.value = 'ally';
-    } else if (targetSelect.value === 'ally') {
-        targetSelect.value = targetSelect.options[0].value;
-    }
-
-    controls.append(moveSelect, targetSelect, switchSelect);
-    card.appendChild(controls);
-    updateSelection();
-}
-
-function renderCard(side, state, slot) {
-    const meta = SIDE_META[side];
-    const actives = side === 'player' ? state.player.actives : state.enemy.actives;
-    const index = actives ? actives[slot] : null;
-    const pokemon = index === null || index === undefined ? null : (side === 'player' ? state.player.party[index] : state.enemy.party[index]);
-
-    const card = makeEl('article', `doubles-card ${meta.className}`);
-    if (!pokemon) {
-        card.classList.add('is-empty');
-        card.append(makeEl('div', 'doubles-card-head', '（空位）'));
-        return card;
-    }
-    if (pokemon.flags.fainted) card.classList.add('is-fainted');
-
-    const rawParty = side === 'player' ? ui.battle.battle.playerParty : ui.battle.battle.enemyParty;
-    const rawPokemon = index === null || index === undefined ? null : rawParty[index];
-    let spriteUrl = '';
-    if (rawPokemon && typeof rawPokemon.getSprite === 'function') {
-        try {
-            spriteUrl = rawPokemon.getSprite(side === 'player');
-        } catch (error) {
-            spriteUrl = '';
-        }
-    }
-
-    const top = makeEl('div', 'doubles-card-top');
-    if (spriteUrl) {
-        const sprite = document.createElement('img');
-        sprite.className = 'doubles-sprite';
-        sprite.alt = '';
-        sprite.loading = 'lazy';
-        sprite.src = spriteUrl;
-        sprite.addEventListener('error', () => sprite.remove());
-        top.appendChild(sprite);
-    }
-
-    const info = makeEl('div', 'doubles-card-info');
-    const head = makeEl('div', 'doubles-card-head');
-    const name = makeEl('b', null, pokemon.cn);
-    const lv = makeEl('span', 'doubles-lv', `Lv.${pokemon.level ?? '?'}`);
-    head.append(name, lv);
-    info.appendChild(head);
-
-    const ratio = pokemon.maxHp > 0 ? pokemon.hp / pokemon.maxHp : 0;
-    const hp = makeEl('div', 'doubles-hp');
-    const fill = makeEl('div', `doubles-hp-fill ${hpClass(ratio)}`);
-    fill.style.width = `${Math.max(0, Math.min(100, ratio * 100))}%`;
-    hp.appendChild(fill);
-    info.appendChild(hp);
-
-    const metaRow = makeEl('div', 'doubles-meta');
-    const parts = [`${pokemon.hp}/${pokemon.maxHp}`];
-    if (pokemon.status) parts.push(STATUS_NAMES[pokemon.status] || pokemon.status);
-    if (pokemon.ability) parts.push(pokemon.ability);
-    if (pokemon.item) parts.push(pokemon.item);
-    metaRow.textContent = parts.join(' · ');
-    info.appendChild(metaRow);
-
-    const boostText = describeBoosts(pokemon.boosts);
-    if (boostText) info.appendChild(makeEl('div', 'doubles-boost', boostText));
-
-    top.appendChild(info);
-    card.appendChild(top);
-
-    if (pokemon.flags.fainted) {
-        card.appendChild(makeEl('div', 'doubles-fainted-tag', '倒下'));
-    } else if (side === 'player' && !ui.ended) {
-        renderControls(card, state, slot, pokemon);
-    }
-    return card;
+    applyDisabled();
+    applyTargetHighlight();
 }
 
 function render(state) {
     if (!ui) return;
     const snapshot = state || ui.battle.snapshot();
+    ui.state = snapshot;
+
     if (ui.matchup) {
         const playerName = ui.battle.battle.playerName || '我方';
         const trainerName = (snapshot.trainer && snapshot.trainer.name) || '對手';
@@ -408,29 +652,25 @@ function render(state) {
     if (ui.chips) {
         ui.chips.innerHTML = '';
         const chips = describeField(snapshot);
-        if (!chips.length) chips.push('場地：普通');
         for (const text of chips) ui.chips.appendChild(makeEl('span', 'doubles-chip', text));
     }
+
     for (const side of ['enemy', 'player']) {
-        const container = ui.cards[side];
-        if (!container) continue;
-        container.innerHTML = '';
-        for (const slot of [0, 1]) {
-            container.appendChild(renderCard(side, snapshot, slot));
-        }
+        for (const slot of [0, 1]) renderUnit(side, slot, snapshot);
     }
+
+    renderCommands();
     setBusy(ui.busy);
 }
 
 async function runTurn() {
     if (!ui || ui.busy || ui.ended) return;
-    const state = ui.battle.snapshot();
     const actions = [];
     for (const slot of [0, 1]) {
-        const index = state.player.actives ? state.player.actives[slot] : null;
-        const pokemon = index === null || index === undefined ? null : state.player.party[index];
+        const pokemon = ui.state ? activeOf(ui.state, 'player', slot) : null;
         if (!pokemon || pokemon.flags.fainted) continue;
-        const selection = ui.selections[slot] || {};
+        const selection = ui.selections ? ui.selections[slot] : null;
+        if (!selection) continue;
         if (Number.isInteger(selection.switchIndex)) {
             actions.push({ slot, switch: selection.switchIndex });
         } else {
@@ -442,22 +682,28 @@ async function runTurn() {
         }
     }
     if (!actions.length) {
-        showError('目前沒有可以行動的寶可夢');
+        beginTurn();
         return;
     }
 
     ui.busy = true;
-    showError('');
     setBusy(true);
     try {
         const result = await ui.battle.takeTurn(actions);
-        ui.selections = [{ moveIndex: 0, target: 0 }, { moveIndex: 0, target: 0 }];
+        if (result.ended) {
+            render(result.state);
+            finish(result.result);
+            return;
+        }
         render(result.state);
-        if (result.ended) finish(result.result);
+        beginTurn();
     } catch (error) {
         console.error('[DOUBLES-CARD] turn failed', error);
-        render();
-        showError(error && error.message ? error.message : '回合執行失敗');
+        ui.selections = { 0: null, 1: null };
+        beginTurn();
+        if (typeof window.log === 'function') {
+            window.log(`<span style="color:#ef4444">雙打指令失敗：${error && error.message ? error.message : error}</span>`);
+        }
     } finally {
         ui.busy = false;
         if (!ui.ended) setBusy(false);
@@ -467,7 +713,9 @@ async function runTurn() {
 function finish(outcome) {
     if (!ui || ui.ended) return;
     ui.ended = true;
+    closeSwitchOverlay();
     setBusy(true);
+    if (ui.prompt) ui.prompt.classList.add('hidden');
     const label = outcome === 'win' ? '勝利' : outcome === 'loss' ? '失敗' : String(outcome || '結束');
     if (typeof window.log === 'function') {
         window.log(`<b style="color:#4cc9f0">雙打對戰結束：${label}</b>`);
@@ -497,24 +745,49 @@ export function startDoublesCard(data) {
     const layer = ensureLayer();
     layer.classList.remove('hidden');
     layer.classList.remove('is-busy');
+    closeSwitchOverlay();
+
+    const prompt = ensurePrompt();
+    prompt.classList.remove('hidden');
 
     ui = {
         battle: instance,
         layer,
-        cards: { enemy: null, player: null },
+        prompt,
+        promptText: prompt.querySelector('.doubles-prompt-text'),
+        promptStep: prompt.querySelector('.doubles-prompt-step'),
+        promptBack: prompt.querySelector('.doubles-prompt-back'),
+        mainMenu: document.getElementById('main-menu'),
+        movesMenu: document.getElementById('moves-menu'),
+        fightBtn: document.getElementById('btn-fight'),
+        pokemonBtn: document.getElementById('btn-pokemon'),
+        runBtn: document.getElementById('btn-run'),
+        backBtn: document.getElementById('btn-back'),
+        moveButtons: [0, 1, 2, 3].map((i) => document.getElementById(`btn-m${i}`)),
+        switchLayer: document.getElementById('switch-menu-layer'),
+        units: { enemy: [], player: [] },
+        arena: null,
+        matchup: null,
         chips: null,
-        error: null,
-        run: null,
-        selections: [{ moveIndex: 0, target: 0 }, { moveIndex: 0, target: 0 }],
+        state: null,
+        turn: { order: [], index: 0, phase: 'menu' },
+        selections: { 0: null, 1: null },
         busy: false,
         ended: false
     };
 
-    buildSkeleton(layer);
+    // 指令按鈕改接雙打流程（覆蓋 HTML 上的單打 onclick）
+    if (ui.fightBtn) ui.fightBtn.onclick = () => chooseFight();
+    if (ui.pokemonBtn) ui.pokemonBtn.onclick = () => openSwitchPhase();
+    if (ui.runBtn) ui.runBtn.onclick = () => { if (typeof window.tryRun === 'function') window.tryRun(); };
+    if (ui.backBtn) ui.backBtn.onclick = () => goBack();
+
+    buildArena(layer);
     if (typeof window.syncBattleState === 'function') {
         window.syncBattleState(instance.battle);
     }
     render();
+    beginTurn();
     return instance;
 }
 
