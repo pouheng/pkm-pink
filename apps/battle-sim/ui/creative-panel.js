@@ -25,6 +25,7 @@ const STYLE_ID = 'creative-panel-style';
 let panelEl = null;
 let launcherEl = null;
 let activeTab = 'species';
+let opening = false;
 
 // ============================================
 // 小工具
@@ -1529,38 +1530,54 @@ async function ensureData() {
 }
 
 async function openPanel() {
-    if (panelEl) return;
-    await ensureData();
-    injectStyles();
-    const body = el('div', { class: 'cm-body' });
-    const tabsBar = el('div', { class: 'cm-tabs' });
-    const status = el('span', { class: 'cm-status' });
-    panelEl = el('div', { class: 'cm-overlay' }, [
-        el('div', { class: 'cm-window' }, [
-            el('div', { class: 'cm-header' }, [
-                el('span', { class: 'cm-title', text: 'CREATIVE MODE 創造模式' }),
-                status,
-                el('button', { class: 'cm-close', text: '關閉', onclick: closePanel })
-            ]),
-            tabsBar,
-            body
-        ])
-    ]);
-    panelEl.addEventListener('mousedown', (e) => { if (e.target === panelEl) closePanel(); });
-    document.body.appendChild(panelEl);
-    refreshPanel();
+    if (panelEl || opening) return;
+    opening = true;
     try {
-        if (typeof window !== 'undefined' && window.parent && window.parent !== window) {
-            window.parent.postMessage({ type: 'pkm-creative-opened' }, '*');
+        await ensureData();
+        if (panelEl) return;
+        injectStyles();
+        const body = el('div', { class: 'cm-body' });
+        const tabsBar = el('div', { class: 'cm-tabs' });
+        const status = el('span', { class: 'cm-status' });
+        panelEl = el('div', { class: 'cm-overlay' }, [
+            el('div', { class: 'cm-window' }, [
+                el('div', { class: 'cm-header' }, [
+                    el('span', { class: 'cm-title', text: 'CREATIVE MODE 創造模式' }),
+                    status,
+                    el('button', { class: 'cm-close', text: '關閉', onclick: closePanel })
+                ]),
+                tabsBar,
+                body
+            ])
+        ]);
+        panelEl.addEventListener('mousedown', (e) => { if (e.target === panelEl) closePanel(); });
+        document.body.appendChild(panelEl);
+        refreshPanel();
+        try {
+            if (typeof window !== 'undefined' && window.parent && window.parent !== window) {
+                window.parent.postMessage({ type: 'pkm-creative-opened' }, '*');
+            }
+        } catch (e) {
+            // 忽略：非 iframe 環境
         }
-    } catch (e) {
-        // 忽略：非 iframe 環境
+    } finally {
+        opening = false;
     }
 }
 
 function closePanel() {
-    if (panelEl && panelEl.parentNode) panelEl.parentNode.removeChild(panelEl);
+    // 清掉所有殘留面板：舊版重送開啟指令時可能同時建立好幾層，只追蹤最後一層會關不掉。
+    document.querySelectorAll('.cm-overlay').forEach((node) => {
+        if (node.parentNode) node.parentNode.removeChild(node);
+    });
     panelEl = null;
+    try {
+        if (typeof window !== 'undefined' && window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: 'pkm-creative-closed' }, '*');
+        }
+    } catch (e) {
+        // 忽略：非 iframe 環境
+    }
 }
 
 const LAUNCHER_COLLAPSED_KEY = 'pkm.creative.launcherCollapsed';
@@ -1649,6 +1666,14 @@ if (typeof window !== 'undefined') {
         } else if (data.type === 'pkm-toggle-creative') {
             if (panelEl) closePanel();
             else openPanel();
+        } else if (data.type === 'pkm-close-creative') {
+            closePanel();
+        }
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && panelEl) {
+            event.stopPropagation();
+            closePanel();
         }
     });
     console.log('[PKM Creative] message listener registered');

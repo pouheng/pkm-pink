@@ -41,6 +41,7 @@
     let iframeInitialized = false;
     let dashboardWindow = null;
     let disposed = false;
+    let creativePanelOpen = false;
     const dashboardChrome = {
       iframe: null,
       wrapper: null,
@@ -821,6 +822,17 @@
     function handleWindowMessage(event) {
       const data = event?.data;
       if (!data || !data.type) return;
+
+      // 創造模式面板的開關狀態：用來停止重送開啟指令，並在關閉 overlay 時同步收起面板。
+      if (data.type === 'pkm-creative-opened') {
+        creativePanelOpen = true;
+        return;
+      }
+      if (data.type === 'pkm-creative-closed') {
+        creativePanelOpen = false;
+        return;
+      }
+
       const dedupeKey = buildMessageDedupeKey(event, data);
       if (dedupeKey && messageDedupe.check(dedupeKey)) {
         console.log(`${PLUGIN_NAME} skip duplicate dashboard message`, { type: data.type });
@@ -1313,10 +1325,11 @@
         const send = () => {
           let attempts = 0;
           const trySend = () => {
+            if (creativePanelOpen) return;
             attempts += 1;
             const ok = postToIframe({ type: 'pkm-open-creative', product: PRODUCT });
             console.log('[PKM Creative] open message sent:', ok, 'attempt', attempts);
-            if (attempts < 5) setTimeout(trySend, 350);
+            if (attempts < 5 && !creativePanelOpen) setTimeout(trySend, 350);
           };
           trySend();
         };
@@ -1423,6 +1436,11 @@
       const hideOverlay = () => {
         setFullscreen(false, { resize: false });
         postToIframe({ type: 'PKM_EXIT_MAP_FULLSCREEN', product: PRODUCT, resize: false });
+        // 收起 overlay 時一起收起創造模式，避免下次打開還停在創造模式、或面板卡在 iframe 裡。
+        if (creativePanelOpen) {
+          postToIframe({ type: 'pkm-close-creative', product: PRODUCT });
+          creativePanelOpen = false;
+        }
         overlay.css('display', 'none');
       };
 
