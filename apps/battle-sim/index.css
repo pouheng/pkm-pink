@@ -6867,6 +6867,40 @@ body {
     filter: grayscale(0.6);
 }
 
+.doubles-matchup {
+    font-size: 11px;
+    color: #94a3b8;
+    font-weight: 500;
+}
+
+.doubles-card-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.doubles-sprite {
+    width: 56px;
+    height: 56px;
+    flex: 0 0 auto;
+    object-fit: contain;
+    filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45));
+}
+
+.doubles-card-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.doubles-card.is-fainted .doubles-sprite {
+    filter: grayscale(1);
+    opacity: 0.55;
+}
+
 .doubles-card-head {
     display: flex;
     align-items: baseline;

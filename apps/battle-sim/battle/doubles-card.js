@@ -139,6 +139,8 @@ function buildSkeleton(layer) {
     const title = makeEl('div', 'doubles-title');
     title.append(makeEl('span', 'doubles-tag', 'DOUBLE BATTLE'));
     title.append(makeEl('b', null, '雙打對戰'));
+    const matchup = makeEl('span', 'doubles-matchup');
+    title.append(matchup);
     const chips = makeEl('div', 'doubles-chips');
     const hint = makeEl('div', 'doubles-hint', '兩隻寶可夢各自選一個行動，按「執行回合」。');
     header.append(title, chips, hint);
@@ -166,6 +168,7 @@ function buildSkeleton(layer) {
 
     ui.layer = layer;
     ui.chips = chips;
+    ui.matchup = matchup;
     ui.cards = {
         enemy: layer.querySelector('.doubles-cards[data-side="enemy"]'),
         player: layer.querySelector('.doubles-cards[data-side="player"]')
@@ -336,18 +339,41 @@ function renderCard(side, state, slot) {
     }
     if (pokemon.flags.fainted) card.classList.add('is-fainted');
 
+    const rawParty = side === 'player' ? ui.battle.battle.playerParty : ui.battle.battle.enemyParty;
+    const rawPokemon = index === null || index === undefined ? null : rawParty[index];
+    let spriteUrl = '';
+    if (rawPokemon && typeof rawPokemon.getSprite === 'function') {
+        try {
+            spriteUrl = rawPokemon.getSprite(side === 'player');
+        } catch (error) {
+            spriteUrl = '';
+        }
+    }
+
+    const top = makeEl('div', 'doubles-card-top');
+    if (spriteUrl) {
+        const sprite = document.createElement('img');
+        sprite.className = 'doubles-sprite';
+        sprite.alt = '';
+        sprite.loading = 'lazy';
+        sprite.src = spriteUrl;
+        sprite.addEventListener('error', () => sprite.remove());
+        top.appendChild(sprite);
+    }
+
+    const info = makeEl('div', 'doubles-card-info');
     const head = makeEl('div', 'doubles-card-head');
     const name = makeEl('b', null, pokemon.cn);
     const lv = makeEl('span', 'doubles-lv', `Lv.${pokemon.level ?? '?'}`);
     head.append(name, lv);
-    card.appendChild(head);
+    info.appendChild(head);
 
     const ratio = pokemon.maxHp > 0 ? pokemon.hp / pokemon.maxHp : 0;
     const hp = makeEl('div', 'doubles-hp');
     const fill = makeEl('div', `doubles-hp-fill ${hpClass(ratio)}`);
     fill.style.width = `${Math.max(0, Math.min(100, ratio * 100))}%`;
     hp.appendChild(fill);
-    card.appendChild(hp);
+    info.appendChild(hp);
 
     const metaRow = makeEl('div', 'doubles-meta');
     const parts = [`${pokemon.hp}/${pokemon.maxHp}`];
@@ -355,10 +381,13 @@ function renderCard(side, state, slot) {
     if (pokemon.ability) parts.push(pokemon.ability);
     if (pokemon.item) parts.push(pokemon.item);
     metaRow.textContent = parts.join(' · ');
-    card.appendChild(metaRow);
+    info.appendChild(metaRow);
 
     const boostText = describeBoosts(pokemon.boosts);
-    if (boostText) card.appendChild(makeEl('div', 'doubles-boost', boostText));
+    if (boostText) info.appendChild(makeEl('div', 'doubles-boost', boostText));
+
+    top.appendChild(info);
+    card.appendChild(top);
 
     if (pokemon.flags.fainted) {
         card.appendChild(makeEl('div', 'doubles-fainted-tag', '倒下'));
@@ -371,6 +400,11 @@ function renderCard(side, state, slot) {
 function render(state) {
     if (!ui) return;
     const snapshot = state || ui.battle.snapshot();
+    if (ui.matchup) {
+        const playerName = ui.battle.battle.playerName || '我方';
+        const trainerName = (snapshot.trainer && snapshot.trainer.name) || '對手';
+        ui.matchup.textContent = `${playerName} vs ${trainerName}`;
+    }
     if (ui.chips) {
         ui.chips.innerHTML = '';
         const chips = describeField(snapshot);
