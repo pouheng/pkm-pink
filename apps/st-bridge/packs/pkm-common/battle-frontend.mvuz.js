@@ -1055,10 +1055,12 @@
       );
       const enemyUnlocks = mergeUnlocks(aiEnemy.unlocks, detectUnlocksFromParty(enemyParty));
       const environment = resolveBattleEnvironment(state, battleData, settings);
-      const battleType = battleData.battle_type || battleData.battleType || battleData.format || null;
+      // 只有 AI 明確指定時才帶 battle_type；normalizeBattleInput 對 p1/p2 的
+      // 'double' 預設值不再自動外送，避免一般單打被誤判成雙打。
+      const explicitBattleType = aiBattleData.battle_type || aiBattleData.battleType || aiBattleData.format || null;
 
       return {
-        ...(battleType ? { battle_type: battleType } : {}),
+        ...(explicitBattleType ? { battle_type: explicitBattleType } : {}),
         settings,
         difficulty,
         player: {

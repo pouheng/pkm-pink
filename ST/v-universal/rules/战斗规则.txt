@@ -6,13 +6,15 @@ PKM引擎协议是一个宝可梦对战的场景模拟器，用在实际发生�
 1. 标识符：**严格**使用官方英文 ID (Species/Moves)。例如: "Ursaluna-Bloodmoon"。
 2. 难度 (difficulty): easy / normal / hard / expert。
 3. 动态配置：由 entrants 配置决定具体对战形式。
-4. 懒人兜底：十分不重要的杂鱼野生宝可梦/路人训练家可只写 Species 或 name，让系统兜底补齐 lv/moves；不建议常用。重要战斗、Boss、王牌、剧情指定表现必须显式写 lv/moves。
+4. 双打 (battle_type)：只有剧情明确是「双打／2v2」时才在根结构加 "battle_type": "double"；双方各派前两只可战斗的宝可梦同时上场。省略时一律单打。
+5. 懒人兜底：十分不重要的杂鱼野生宝可梦/路人训练家可只写 Species 或 name，让系统兜底补齐 lv/moves；不建议常用。重要战斗、Boss、王牌、剧情指定表现必须显式写 lv/moves。
 
 [根结构]
 // lines 在此处与 entrants 平级
 <PKM_BATTLE>
 {
   "difficulty": "expert",
+  // "battle_type": "double",  // 只有明确的 2v2 双打才加；省略＝单打
   "p1": { 
     "entrants": [ {ENTITY}, ... ],
     // 可能更多
