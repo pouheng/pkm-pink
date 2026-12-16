@@ -37,6 +37,7 @@ const els = {
     moves: document.getElementById('lab-moves'),
     singleControls: document.getElementById('lab-single-controls'),
     party: document.getElementById('lab-party'),
+    partyTitle: document.getElementById('lab-party-title'),
     runBtn: document.getElementById('lab-run'),
     catchRow: document.getElementById('lab-catch-row'),
     doublesControls: document.getElementById('lab-doubles-controls'),
@@ -919,6 +920,9 @@ function renderParty(state) {
     els.party.innerHTML = '';
     if (!state || !state.player) return;
     const doubles = state.format === 'double';
+    if (els.partyTitle) {
+        els.partyTitle.textContent = doubles ? '隊伍（用上方「換人」指令）' : '隊伍（點擊換人）';
+    }
     const actives = doubles ? (state.player.actives || []) : [state.player.active];
     const choices = !doubles && state.awaitingInput ? switchChoices(battle()) : [];
     state.player.party.forEach((pokemon, index) => {
@@ -1156,6 +1160,27 @@ function renderDoublesControls(state) {
             continue;
         }
 
+        const bench = state.player.party
+            .map((entry, index) => ({ entry, index }))
+            .filter(({ entry, index }) => !entry.flags.fainted && !(state.player.actives || []).includes(index));
+
+        const actionSelect = document.createElement('select');
+        actionSelect.className = 'lab-double-action';
+        const attackOption = document.createElement('option');
+        attackOption.value = 'move';
+        attackOption.textContent = '出招';
+        actionSelect.appendChild(attackOption);
+        for (const { entry, index } of bench) {
+            const option = document.createElement('option');
+            option.value = `switch:${index}`;
+            option.textContent = `換上 ${entry.cn}（HP ${entry.hp}/${entry.maxHp}）`;
+            actionSelect.appendChild(option);
+        }
+        const wantedAction = Number.isInteger(previous.switchIndex) && bench.some(({ index }) => index === previous.switchIndex)
+            ? `switch:${previous.switchIndex}`
+            : 'move';
+        actionSelect.value = wantedAction;
+
         const selects = document.createElement('div');
         selects.className = 'lab-double-slot-row';
 
@@ -1196,16 +1221,20 @@ function renderDoublesControls(state) {
         const hasTarget = Array.from(targetSelect.options).some((option) => option.value === wantedTarget);
         targetSelect.value = hasTarget ? wantedTarget : targetSelect.options[0].value;
 
-        const setTarget = (value) => {
+        const applySelection = () => {
+            if (actionSelect.value.startsWith('switch:')) {
+                const switchIndex = Number(actionSelect.value.slice('switch:'.length));
+                lab.doubleSelection[slot] = { switchIndex };
+                moveSelect.disabled = true;
+                targetSelect.disabled = true;
+                return;
+            }
+            moveSelect.disabled = false;
+            targetSelect.disabled = false;
             lab.doubleSelection[slot] = {
                 moveIndex: Number(moveSelect.value),
-                target: value === 'ally' ? 'ally' : Number(value)
+                target: targetSelect.value === 'ally' ? 'ally' : Number(targetSelect.value)
             };
-        };
-
-        lab.doubleSelection[slot] = {
-            moveIndex: Number(moveSelect.value),
-            target: targetSelect.value === 'ally' ? 'ally' : Number(targetSelect.value)
         };
 
         moveSelect.addEventListener('change', () => {
@@ -1213,13 +1242,16 @@ function renderDoublesControls(state) {
             if (isAllyMove(move)) {
                 targetSelect.value = 'ally';
             }
-            setTarget(targetSelect.value);
+            applySelection();
         });
-        targetSelect.addEventListener('change', () => setTarget(targetSelect.value));
+        targetSelect.addEventListener('change', applySelection);
+        actionSelect.addEventListener('change', applySelection);
 
         selects.appendChild(moveSelect);
         selects.appendChild(targetSelect);
+        row.appendChild(actionSelect);
         row.appendChild(selects);
+        applySelection();
         els.doubleSlots.appendChild(row);
     }
 }
@@ -1233,6 +1265,10 @@ function doubleActionsFromSelection() {
         const pokemon = index === null || index === undefined ? null : state.player.party[index];
         if (!pokemon || pokemon.flags.fainted) continue;
         const selection = lab.doubleSelection[slot] || {};
+        if (Number.isInteger(selection.switchIndex)) {
+            actions.push({ slot, switch: selection.switchIndex });
+            continue;
+        }
         actions.push({
             slot,
             move: Number.isInteger(selection.moveIndex) ? selection.moveIndex : 0,

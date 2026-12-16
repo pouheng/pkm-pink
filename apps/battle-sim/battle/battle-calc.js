@@ -1473,6 +1473,12 @@ export function calcDamage(attacker, defender, move, options = {}) {
         totalDamage = Math.floor(totalDamage * move.clashDamageMultiplier);
         console.log(`[CLASH] 对冲伤害削减: ${originalDamage} × ${move.clashDamageMultiplier} = ${totalDamage}`);
     }
+
+    // 【雙打範圍招】多目標時 0.75×（由 doubles-engine 傳入，單打不會有此選項）
+    const spreadMultiplier = Number(options && options.damageMultiplier);
+    if (Number.isFinite(spreadMultiplier) && spreadMultiplier > 0 && spreadMultiplier !== 1 && totalDamage > 0) {
+        totalDamage = Math.max(1, Math.floor(totalDamage * spreadMultiplier));
+    }
     
     return { 
         damage: totalDamage, 

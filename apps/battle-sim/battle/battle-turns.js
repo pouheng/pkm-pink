@@ -183,7 +183,7 @@ export function onTurnStart() {
  * @param {MoveData} move 招式
  * @returns {Promise<SwitchFlowResult>} 包含 pivot 标记的结果
  */
-export async function executePlayerTurn(p, e, move) {
+export async function executePlayerTurn(p, e, move, options = {}) {
     const battle = window.battle;
     
     // === 【官方机制】同命/怨恨状态清除逻辑 ===
@@ -280,7 +280,7 @@ export async function executePlayerTurn(p, e, move) {
     log(`[${getBattleDisplayName(p)}] 使用了 <b>${move.cn}</b>!`);
     await wait(400);
 
-    const result = applyDamage(p, e, move, 'enemy-sprite');
+    const result = applyDamage(p, e, move, 'enemy-sprite', options);
     
     // 等待VFX动画播完（若击倒则额外等待倒下动画）
     if (e.currHp <= 0) {
@@ -399,7 +399,7 @@ export async function executePlayerTurn(p, e, move) {
  * @param {MoveData | null} move 招式
  * @returns {Promise<SwitchFlowResult>} 包含 pivot 标记的结果
  */
-export async function executeEnemyTurn(e, p, move) {
+export async function executeEnemyTurn(e, p, move, options = {}) {
     const battle = window.battle;
     
     console.log('[executeEnemyTurn] Starting:', { 
@@ -511,7 +511,7 @@ export async function executeEnemyTurn(e, p, move) {
     log(`[${getBattleDisplayName(e)}] 使出 <b>${moveName}</b>!`);
     await wait(400);
 
-    const result = applyDamage(e, p, move, 'player-sprite');
+    const result = applyDamage(e, p, move, 'player-sprite', options);
     
     // 等待VFX动画播完（若击倒则额外等待倒下动画）
     if (p.currHp <= 0) {

@@ -97,4 +97,21 @@ export function activePokemon(party, actives, slot) {
     return (party || [])[index] || null;
 }
 
+/**
+ * 驗證手動換人的目標。
+ * 回傳 { ok: true } 或 { ok: false, reason: 'missing' | 'fainted' | 'active' }。
+ */
+export function validateSwitchTarget(party, actives, partyIndex) {
+    const index = Number(partyIndex);
+    if (!Number.isInteger(index)) return { ok: false, reason: 'missing' };
+    const pokemon = (party || [])[index];
+    if (!pokemon) return { ok: false, reason: 'missing' };
+    const alive = typeof pokemon.isAlive === 'function'
+        ? pokemon.isAlive()
+        : pokemon.currHp > 0;
+    if (!alive) return { ok: false, reason: 'fainted' };
+    if ((actives || []).includes(index)) return { ok: false, reason: 'active' };
+    return { ok: true };
+}
+
 export const DOUBLE_FORMAT = 'double';

@@ -11,7 +11,8 @@ import {
     isSelfMove,
     isSpreadMove,
     resolveTargetSlot,
-    turnOrder
+    turnOrder,
+    validateSwitchTarget
 } from '../battle/doubles-rules.js';
 
 let passed = 0;
@@ -99,10 +100,24 @@ function testMoveTargets() {
     assert(!isSelfMove({ target: 'normal' }), 'normal is not self');
 }
 
+function testSwitchTargets() {
+    const party = [alive('A'), alive('B'), dead('C')];
+    const actives = [0, 1];
+    assertEqual(validateSwitchTarget(party, actives, 2), { ok: false, reason: 'fainted' }, 'cannot switch in a fainted pokemon');
+    assertEqual(validateSwitchTarget(party, actives, 0), { ok: false, reason: 'active' }, 'cannot switch in an already active pokemon');
+    assertEqual(validateSwitchTarget(party, actives, 9), { ok: false, reason: 'missing' }, 'missing party index is rejected');
+    assertEqual(validateSwitchTarget(party, actives, 'x'), { ok: false, reason: 'missing' }, 'non-numeric party index is rejected');
+
+    const benchParty = [alive('A'), alive('B'), alive('C')];
+    assertEqual(validateSwitchTarget(benchParty, actives, 2), { ok: true }, 'healthy bench pokemon can switch in');
+    assertEqual(validateSwitchTarget(benchParty, [0, null], 1), { ok: true }, 'empty second slot accepts a switch');
+}
+
 testTurnOrder();
 testActives();
 testTargetFallback();
 testMoveTargets();
+testSwitchTargets();
 
 console.log(`[${failed === 0 ? 'PASS' : 'FAIL'}] doubles-rules-test passed: ${passed}/${passed + failed}`);
 process.exit(failed === 0 ? 0 : 1);

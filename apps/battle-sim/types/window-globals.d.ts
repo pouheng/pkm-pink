@@ -22,7 +22,7 @@ declare global {
   function getMoveHandler(moveName: string): MoveHandler | null;
   function hasMoveHandler(moveName: string): boolean;
   function getChargeMoveConfig(moveName: string): Record<string, any> | null;
-  function applyDamage(attacker: PokemonLike, defender: PokemonLike, move: MoveData, spriteIdRef: string): DamageResult;
+  function applyDamage(attacker: PokemonLike, defender: PokemonLike, move: MoveData, spriteIdRef: string, options?: Record<string, any>): DamageResult;
   function applyMoveSecondaryEffects(user: PokemonLike, target: PokemonLike, move: MoveData, damageDealt?: number, battle?: BattleStateLike | null, isPlayer?: boolean): Record<string, any>;
   function checkInvulnerability(...args: any[]): Record<string, any> | null;
   function getTypeEffectiveness(atkType: string, defTypes: string[] | string, moveName?: string): number;
@@ -77,7 +77,7 @@ declare global {
     GAME_SETTINGS?: Record<string, any>;
     CHARGE_MOVES?: Record<string, any>;
     calcDamage?: (attacker: PokemonLike, defender: PokemonLike, move: MoveData, options?: Record<string, any>) => DamageResult;
-    applyDamage?: (attacker: PokemonLike, defender: PokemonLike, move: MoveData, spriteIdRef: string) => DamageResult;
+    applyDamage?: (attacker: PokemonLike, defender: PokemonLike, move: MoveData, spriteIdRef: string, options?: Record<string, any>) => DamageResult;
     applyMoveSecondaryEffects?: (user: PokemonLike, target: PokemonLike, move: MoveData, damageDealt?: number, battle?: BattleStateLike | null, isPlayer?: boolean) => Record<string, any>;
     getMoveHandler?: (moveName: string) => MoveHandler | null;
     hasMoveHandler?: (moveName: string) => boolean;

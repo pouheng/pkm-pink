@@ -25,7 +25,7 @@
  * @param {string} spriteIdRef 目标精灵图 ID ('player-sprite' 或 'enemy-sprite')
  * @returns {DamageResult}
  */
-export function applyDamage(attacker, defender, move, spriteIdRef) {
+export function applyDamage(attacker, defender, move, spriteIdRef, options = {}) {
   try {
     const battle = window.battle;
     
@@ -71,7 +71,7 @@ export function applyDamage(attacker, defender, move, spriteIdRef) {
             if (attackerAbility === 'prankster') {
                 bouncedMove._prankster = true;
             }
-            return applyDamage(defender, attacker, bouncedMove, bouncedSpriteId);
+            return applyDamage(defender, attacker, bouncedMove, bouncedSpriteId, options);
         }
     }
     
@@ -92,7 +92,7 @@ export function applyDamage(attacker, defender, move, spriteIdRef) {
     }
     
     // 使用 battle-engine 的伤害计算
-    const result = window.calcDamage(attacker, defender, move);
+    const result = window.calcDamage(attacker, defender, move, options);
     
     // 0. 处理招式失败（如食梦对未睡眠目标）
     if (result.failed) {

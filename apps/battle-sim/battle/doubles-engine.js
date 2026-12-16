@@ -20,14 +20,17 @@
 
 import { BattleState } from '../engine/battle-engine.js';
 import { executePlayerTurn, executeEnemyTurn, getEndTurnStatusLogs } from './battle-turns.js';
+import { applyDamage } from './battle-damage.js';
 import { getAiAction } from '../engine/ai-engine.js';
 import {
     DOUBLE_FORMAT,
     activePokemon,
     firstTwoAlive,
     isAllyTargetMove,
+    isSpreadMove,
     resolveTargetSlot,
-    turnOrder
+    turnOrder,
+    validateSwitchTarget
 } from './doubles-rules.js';
 
 const DEFAULT_UNLOCKS = {
@@ -182,6 +185,13 @@ export class DoublesBattle {
         if (battle.weather) {
             logLine(`<span style="color:#9b59b6">天氣：${battle.weather}</span>`);
         }
+
+        // 開場入場特性（威嚇會同時壓制兩名對手）
+        this.triggerEntry('player', 0);
+        this.triggerEntry('player', 1);
+        this.triggerEntry('enemy', 0);
+        this.triggerEntry('enemy', 1);
+
         if (typeof window !== 'undefined' && typeof window.updateAllVisuals === 'function') {
             try { window.updateAllVisuals(); } catch (error) { /* 畫面可選 */ }
         }
@@ -315,6 +325,33 @@ export class DoublesBattle {
         const battle = this.battle;
         const pokemon = activePokemon(battle.playerParty, battle.playerActives, slot);
         if (!pokemon || !pokemon.isAlive()) return null;
+
+        // 手動換人：換人優先度 +6，先於所有招式，該格這回合不再出招
+        if (request && request.switch !== undefined && request.switch !== null) {
+            const partyIndex = Number(request.switch);
+            const party = battle.playerParty || [];
+            const incoming = party[partyIndex];
+            const label = incoming ? (incoming.cnName || incoming.name) : request.switch;
+            const check = validateSwitchTarget(party, battle.playerActives, request.switch);
+            if (!check.ok) {
+                const reasons = {
+                    missing: `換人失敗：隊伍沒有第 ${request.switch} 隻寶可夢`,
+                    fainted: `換人失敗：${label} 已經倒下`,
+                    active: `換人失敗：${label} 已經在場上`
+                };
+                throw new Error(reasons[check.reason] || '換人失敗');
+            }
+            return {
+                type: 'switch',
+                side: 'player',
+                slot,
+                pokemon,
+                partyIndex,
+                priority: 6,
+                speed: this.speedOf(pokemon, 'player')
+            };
+        }
+
         const move = this.resolveMove(pokemon, request);
         if (!move) return null;
         const targetSlot = isAllyTargetMove(move)
@@ -405,6 +442,195 @@ export class DoublesBattle {
         }
     }
 
+    /** 把出戰指標指到某一隻（範圍招打隊友時用） */
+    focusOn(pokemon) {
+        const battle = this.battle;
+        const playerIndex = (battle.playerParty || []).indexOf(pokemon);
+        if (playerIndex !== -1) battle.playerActive = playerIndex;
+        const enemyIndex = (battle.enemyParty || []).indexOf(pokemon);
+        if (enemyIndex !== -1) battle.enemyActive = enemyIndex;
+    }
+
+    /** 入場特性（威嚇打兩隻，其他只觸發一次避免重複） */
+    triggerEntry(side, slot) {
+        if (typeof window === 'undefined' || typeof window.triggerEntryAbilities !== 'function') return;
+        const battle = this.battle;
+        const party = side === 'player' ? battle.playerParty : battle.enemyParty;
+        const actives = side === 'player' ? battle.playerActives : battle.enemyActives;
+        const pokemon = activePokemon(party, actives, slot);
+        if (!pokemon || !pokemon.isAlive()) return;
+
+        const foeParty = side === 'player' ? battle.enemyParty : battle.playerParty;
+        const foeActives = side === 'player' ? battle.enemyActives : battle.playerActives;
+        const foes = [0, 1]
+            .map((foeSlot) => activePokemon(foeParty, foeActives, foeSlot))
+            .filter((foe) => foe && foe.isAlive());
+        if (!foes.length) return;
+
+        if (side === 'player') battle.playerActive = actives[slot];
+        else battle.enemyActive = actives[slot];
+
+        const targets = pokemon.ability === 'Intimidate' ? foes : [foes[0]];
+        for (const foe of targets) {
+            try {
+                window.triggerEntryAbilities(pokemon, foe);
+            } catch (error) {
+                console.warn('[DOUBLES] entry ability failed', error);
+            }
+        }
+    }
+
+    /**
+     * 換人（手動換人或回合結束補位）。
+     * 會重設能力／揮發狀態、觸發退場特性、入場釘子與入場特性。
+     */
+    async switchIn(side, slot, partyIndex, events, options = {}) {
+        const battle = this.battle;
+        const party = side === 'player' ? battle.playerParty : battle.enemyParty;
+        const actives = side === 'player' ? battle.playerActives : battle.enemyActives;
+        const incoming = party[partyIndex];
+        if (!incoming || !incoming.isAlive()) return false;
+        if (actives[0] === partyIndex || actives[1] === partyIndex) return false;
+
+        const oldIndex = actives[slot];
+        const outgoing = oldIndex === null || oldIndex === undefined ? null : party[oldIndex];
+
+        if (outgoing && outgoing.isAlive()) {
+            logLine(side === 'player' ? `回來吧 ${outgoing.cnName}！` : `敵方收回了 ${outgoing.cnName}！`);
+            if (typeof outgoing.resetBoosts === 'function') outgoing.resetBoosts();
+            outgoing.volatile = {};
+            outgoing.turnsOnField = 0;
+            if (typeof window !== 'undefined' && window.AbilityHandlers && outgoing.ability) {
+                const handler = window.AbilityHandlers[outgoing.ability];
+                if (handler && typeof handler.onSwitchOut === 'function') {
+                    try { handler.onSwitchOut(outgoing); } catch (error) { console.warn('[DOUBLES] switch-out ability failed', error); }
+                }
+            }
+        }
+
+        actives[slot] = partyIndex;
+        if (side === 'player') battle.playerActive = partyIndex;
+        else battle.enemyActive = partyIndex;
+
+        logLine(side === 'player'
+            ? `去吧！${incoming.cnName}！`
+            : `敵方派出了 ${incoming.cnName}！`);
+
+        if (typeof window !== 'undefined' && window.MoveEffects && typeof window.MoveEffects.applyEntryHazards === 'function') {
+            try {
+                const hazardLogs = window.MoveEffects.applyEntryHazards(incoming, side === 'player', battle) || [];
+                hazardLogs.forEach((message) => logLine(message));
+            } catch (error) {
+                console.warn('[DOUBLES] entry hazards failed', error);
+            }
+        }
+
+        if (incoming.currHp <= 0) {
+            this.noteFaint(incoming, events);
+            return true;
+        }
+
+        this.triggerEntry(side, slot);
+        if (typeof window !== 'undefined' && typeof window.updateAllVisuals === 'function') {
+            try { window.updateAllVisuals(); } catch (error) { /* 畫面可選 */ }
+        }
+        events.push({
+            type: 'switch',
+            side,
+            slot,
+            from: outgoing ? (outgoing.cnName || outgoing.name) : null,
+            to: incoming.cnName || incoming.name,
+            faintedIn: !!options.faintedIn
+        });
+        return true;
+    }
+
+    /** 範圍招在雙打會打到的所有目標（不含自己） */
+    spreadTargets(action) {
+        const move = action.move;
+        if (!isSpreadMove(move)) return [];
+        const battle = this.battle;
+        const isPlayer = action.side === 'player';
+        const foeParty = isPlayer ? battle.enemyParty : battle.playerParty;
+        const foeActives = isPlayer ? battle.enemyActives : battle.playerActives;
+        const ownParty = isPlayer ? battle.playerParty : battle.enemyParty;
+        const ownActives = isPlayer ? battle.playerActives : battle.enemyActives;
+
+        const targets = [];
+        for (const slot of [0, 1]) {
+            const pokemon = activePokemon(foeParty, foeActives, slot);
+            if (pokemon && pokemon.isAlive()) targets.push({ slot, pokemon, ally: false });
+        }
+        if (move.target === 'allAdjacent' || move.target === 'all') {
+            const allySlot = action.slot === 0 ? 1 : 0;
+            const ally = activePokemon(ownParty, ownActives, allySlot);
+            if (ally && ally.isAlive()) targets.push({ slot: allySlot, pokemon: ally, ally: true });
+        }
+        return targets;
+    }
+
+    /** 執行單一行動（含範圍招的其餘目標） */
+    async executeAction(action, target, events) {
+        const battle = this.battle;
+        const isPlayer = action.side === 'player';
+        const spreadTargets = this.spreadTargets(action);
+        const primarySlot = target.slot;
+        const others = spreadTargets.filter((entry) => {
+            if (entry.pokemon === target.pokemon) return false;
+            return entry.slot !== primarySlot || entry.ally;
+        });
+        const multiplier = spreadTargets.length > 1 ? 0.75 : 1;
+
+        this.focus(action, target);
+        const move = this.deductPP(action.pokemon, action.move, target.pokemon);
+        const hpBefore = target.pokemon.currHp;
+
+        if (isPlayer) {
+            await executePlayerTurn(action.pokemon, target.pokemon, move, { damageMultiplier: multiplier });
+        } else {
+            await executeEnemyTurn(action.pokemon, target.pokemon, move, { damageMultiplier: multiplier });
+        }
+
+        events.push({
+            type: 'action',
+            side: action.side,
+            slot: action.slot,
+            actor: action.pokemon.cnName || action.pokemon.name,
+            move: move.cn || move.name,
+            target: target.pokemon.cnName || target.pokemon.name,
+            targetSlot: target.slot,
+            damage: Math.max(0, hpBefore - target.pokemon.currHp)
+        });
+        this.noteFaint(target.pokemon, events);
+
+        for (const extra of others) {
+            if (!extra.pokemon.isAlive()) continue;
+            this.focusOn(extra.pokemon);
+            logLine(`<span style="color:#9aa7ba">${extra.pokemon.cnName} 也受到了波及!</span>`);
+            const extraBefore = extra.pokemon.currHp;
+            const sprite = (battle.playerParty || []).includes(extra.pokemon) ? 'player-sprite' : 'enemy-sprite';
+            try {
+                applyDamage(action.pokemon, extra.pokemon, move, sprite, { damageMultiplier: 0.75 });
+            } catch (error) {
+                console.warn('[DOUBLES] spread damage failed', error);
+            }
+            events.push({
+                type: 'action',
+                side: action.side,
+                slot: action.slot,
+                actor: action.pokemon.cnName || action.pokemon.name,
+                move: move.cn || move.name,
+                target: extra.pokemon.cnName || extra.pokemon.name,
+                targetSlot: extra.slot,
+                damage: Math.max(0, extraBefore - extra.pokemon.currHp),
+                spread: true
+            });
+            this.noteFaint(extra.pokemon, events);
+        }
+
+        this.noteFaint(action.pokemon, events);
+    }
+
     noteFaint(pokemon, events) {
         if (!pokemon || pokemon.currHp > 0) return;
         if (this.faintedThisTurn.has(pokemon)) return;
@@ -476,32 +702,35 @@ export class DoublesBattle {
         }
     }
 
-    replaceFainted(events) {
+    async replaceFainted(events) {
         const battle = this.battle;
         const lanes = [
-            { side: 'player', actives: battle.playerActives, party: battle.playerParty, label: '去吧' },
-            { side: 'enemy', actives: battle.enemyActives, party: battle.enemyParty, label: '敵方派出了' }
+            { side: 'player', actives: battle.playerActives, party: battle.playerParty },
+            { side: 'enemy', actives: battle.enemyActives, party: battle.enemyParty }
         ];
 
         for (const lane of lanes) {
             for (const slot of [0, 1]) {
-                const current = activePokemon(lane.party, lane.actives, slot);
-                if (current && current.isAlive()) continue;
-                const used = new Set(lane.actives.filter((index) => index !== null && index !== undefined));
-                const replacementIndex = lane.party.findIndex((pokemon, index) => {
-                    if (used.has(index)) return false;
-                    return pokemon.isAlive();
-                });
-                if (replacementIndex === -1) {
-                    lane.actives[slot] = null;
-                    continue;
+                let guard = 0;
+                while (guard++ < 6) {
+                    const current = activePokemon(lane.party, lane.actives, slot);
+                    if (current && current.isAlive()) break;
+                    const used = new Set(lane.actives.filter((index) => index !== null && index !== undefined));
+                    const replacementIndex = lane.party.findIndex((pokemon, index) => {
+                        if (used.has(index)) return false;
+                        return pokemon.isAlive();
+                    });
+                    if (replacementIndex === -1) {
+                        lane.actives[slot] = null;
+                        break;
+                    }
+                    // 走正常換人流程，入場釘子／入場特性才會生效
+                    const switched = await this.switchIn(lane.side, slot, replacementIndex, events, { faintedIn: true });
+                    if (!switched) {
+                        lane.actives[slot] = null;
+                        break;
+                    }
                 }
-                lane.actives[slot] = replacementIndex;
-                const replacement = lane.party[replacementIndex];
-                logLine(lane.side === 'player'
-                    ? `去吧！${replacement.cnName || replacement.name}！`
-                    : `敵方派出了 ${replacement.cnName || replacement.name}！`);
-                events.push({ type: 'replace', side: lane.side, slot, name: replacement.cnName || replacement.name });
             }
         }
         if (battle.playerActives[0] !== null) battle.playerActive = battle.playerActives[0];
@@ -524,9 +753,6 @@ export class DoublesBattle {
         if (battle.locked) throw new Error('上一個回合還沒結束');
 
         battle.locked = true;
-        battle.doublesTurn = (battle.doublesTurn || 0) + 1;
-        this.turn = battle.doublesTurn;
-        this.faintedThisTurn = new Set();
         const events = [];
 
         try {
@@ -541,10 +767,23 @@ export class DoublesBattle {
                 if (action) actions.push(action);
             }
 
+            // 指令都合法才推進回合數，避免換人失敗也吃掉一回合
+            battle.doublesTurn = (battle.doublesTurn || 0) + 1;
+            this.turn = battle.doublesTurn;
+            this.faintedThisTurn = new Set();
+
             const ordered = turnOrder(actions, { trickRoom: (battle.field.trickRoom || 0) > 0 });
 
             for (const action of ordered) {
                 if (battle.phase === 'ended') break;
+                if (action.type === 'switch') {
+                    const switched = await this.switchIn('player', action.slot, action.partyIndex, events);
+                    if (!switched) {
+                        events.push({ type: 'skip', side: action.side, slot: action.slot, reason: 'switch-failed' });
+                    }
+                    this.checkEnd();
+                    continue;
+                }
                 if (!action.pokemon.isAlive()) {
                     events.push({ type: 'skip', side: action.side, slot: action.slot, reason: 'fainted' });
                     continue;
@@ -555,29 +794,7 @@ export class DoublesBattle {
                     continue;
                 }
 
-                this.focus(action, target);
-                const move = this.deductPP(action.pokemon, action.move, target.pokemon);
-                const hpBefore = target.pokemon.currHp;
-
-                if (action.side === 'player') {
-                    await executePlayerTurn(action.pokemon, target.pokemon, move);
-                } else {
-                    await executeEnemyTurn(action.pokemon, target.pokemon, move);
-                }
-
-                events.push({
-                    type: 'action',
-                    side: action.side,
-                    slot: action.slot,
-                    actor: action.pokemon.cnName || action.pokemon.name,
-                    move: move.cn || move.name,
-                    target: target.pokemon.cnName || target.pokemon.name,
-                    targetSlot: target.slot,
-                    damage: Math.max(0, hpBefore - target.pokemon.currHp)
-                });
-
-                this.noteFaint(target.pokemon, events);
-                this.noteFaint(action.pokemon, events);
+                await this.executeAction(action, target, events);
                 this.checkEnd();
             }
 
@@ -586,7 +803,8 @@ export class DoublesBattle {
                 this.checkEnd();
             }
             if (battle.phase !== 'ended') {
-                this.replaceFainted(events);
+                await this.replaceFainted(events);
+                this.checkEnd();
             }
         } finally {
             battle.locked = false;
