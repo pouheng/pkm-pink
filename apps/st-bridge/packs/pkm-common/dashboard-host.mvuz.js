@@ -28,6 +28,9 @@
     const BALL_COLLAPSED_STORAGE_KEY = config.ballCollapsedStorageKey || 'pkm.mvuz.ballCollapsed';
     const STYLE_ID = config.styleId || 'pkm-mvuz-style';
     const CREATIVE_FAB_ID = config.creativeFabId || 'pkm-creative-fab';
+    const CREATIVE_BALL_ID = config.creativeBallId || 'pkm-creative-ball';
+    const CREATIVE_OVERLAY_ID = config.creativeOverlayId || 'pkm-creative-overlay';
+    const CREATIVE_IFRAME_ID = config.creativeIframeId || 'pkm-creative-iframe';
     const defaultGreetingSource = config.defaultGreetingSource || `greeting-${PRODUCT}`;
 
     try {
@@ -41,8 +44,12 @@
     let iframeInitialized = false;
     let dashboardWindow = null;
     let disposed = false;
-    let creativePanelOpen = false;
     const dashboardChrome = {
+      iframe: null,
+      wrapper: null,
+      overlay: null
+    };
+    const creativeChrome = {
       iframe: null,
       wrapper: null,
       overlay: null
@@ -110,6 +117,19 @@
     }
 
     const PKM_URL = resolveDashboardUrl();
+
+    function resolveCreativeUrl() {
+      const appBase = trimTrailingSlash(ROOT.PKM_APP_BASE_URL || DEFAULT_APP_BASE_URL);
+      const rawUrl = appBase
+        ? `${appBase}/apps/creative/index.html`
+        : `${DEFAULT_APP_BASE_URL}/apps/creative/index.html`;
+      return appendQueryParams(rawUrl, {
+        bridge: '1',
+        v: VERSION
+      });
+    }
+
+    const CREATIVE_URL = resolveCreativeUrl();
 
     function waitForJQuery(callback) {
       if (disposed) return;
@@ -823,13 +843,16 @@
       const data = event?.data;
       if (!data || !data.type) return;
 
-      // 創造模式面板的開關狀態：用來停止重送開啟指令，並在關閉 overlay 時同步收起面板。
-      if (data.type === 'pkm-creative-opened') {
-        creativePanelOpen = true;
+      // 獨立創造視窗：面板按「關閉」時收起整個創造視窗（外框一起關）。
+      if (data.type === 'pkm-creative-closed') {
+        try {
+          if (creativeChrome.iframe && event && event.source === creativeChrome.iframe.contentWindow && creativeChrome.overlay) {
+            creativeChrome.overlay.style.display = 'none';
+          }
+        } catch (_) {}
         return;
       }
-      if (data.type === 'pkm-creative-closed') {
-        creativePanelOpen = false;
+      if (data.type === 'pkm-creative-opened') {
         return;
       }
 
@@ -960,7 +983,7 @@
         @keyframes pkm-mvuz-spin {
           100% { transform: rotate(360deg); }
         }
-        #${BALL_ID} {
+        #${BALL_ID}, #${CREATIVE_BALL_ID} {
           position: fixed;
           top: 80px;
           right: 20px;
@@ -983,7 +1006,7 @@
           transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
           animation: pkm-mvuz-float 3s ease-in-out infinite;
         }
-        #${BALL_ID}::before {
+        #${BALL_ID}::before, #${CREATIVE_BALL_ID}::before {
           content: '';
           position: absolute;
           inset: -2px;
@@ -996,7 +1019,7 @@
           opacity: 0.6;
           animation: pkm-mvuz-spin 4s linear infinite;
         }
-        #${BALL_ID}:hover {
+        #${BALL_ID}:hover, #${CREATIVE_BALL_ID}:hover {
           transform: scale(1.1);
           background: linear-gradient(135deg, rgba(255, 255, 255, 0.25) 0%, rgba(0, 140, 255, 0.3) 100%);
           border-color: rgba(255, 255, 255, 0.6);
@@ -1005,11 +1028,11 @@
             0 0 25px rgba(0, 180, 255, 0.4),
             inset 0 0 15px rgba(255, 255, 255, 0.6);
         }
-        #${BALL_ID}:hover::before {
+        #${BALL_ID}:hover::before, #${CREATIVE_BALL_ID}:hover::before {
           opacity: 1;
           animation: pkm-mvuz-spin 1.5s linear infinite;
         }
-        #${BALL_ID} .pkm-mvuz-ball-icon {
+        #${BALL_ID} .pkm-mvuz-ball-icon, #${CREATIVE_BALL_ID} .pkm-mvuz-ball-icon {
           display: flex;
           align-items: center;
           justify-content: center;
@@ -1018,17 +1041,33 @@
           transition: opacity 0.2s ease, transform 0.25s ease;
           z-index: 1;
         }
-        #${BALL_ID} .pkm-mvuz-ball-icon svg {
+        #${BALL_ID} .pkm-mvuz-ball-icon svg, #${CREATIVE_BALL_ID} .pkm-mvuz-ball-icon svg {
           width: 24px;
           height: 24px;
           color: #e0f2ff;
           filter: drop-shadow(0 0 4px rgba(0, 180, 255, 0.8));
           transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.3s ease, filter 0.3s ease;
         }
-        #${BALL_ID}:hover .pkm-mvuz-ball-icon svg {
+        #${CREATIVE_BALL_ID} {
+          top: 142px;
+          background: linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 196, 60, 0.14) 100%);
+          border-color: rgba(255, 233, 160, 0.35);
+          box-shadow:
+            0 8px 20px rgba(0, 0, 0, 0.4),
+            0 0 15px rgba(255, 196, 60, 0.22),
+            inset 0 0 12px rgba(255, 255, 255, 0.3);
+        }
+        #${CREATIVE_BALL_ID} .pkm-mvuz-ball-icon svg {
+          color: #ffe9a8;
+          filter: drop-shadow(0 0 4px rgba(255, 196, 60, 0.85));
+        }
+        #${BALL_ID}:hover .pkm-mvuz-ball-icon svg, #${CREATIVE_BALL_ID}:hover .pkm-mvuz-ball-icon svg {
           color: #ffffff;
           transform: rotate(90deg) scale(1.1);
           filter: drop-shadow(0 0 8px rgba(0, 212, 255, 1));
+        }
+        #${CREATIVE_BALL_ID}:hover .pkm-mvuz-ball-icon svg {
+          filter: drop-shadow(0 0 8px rgba(255, 209, 102, 1));
         }
         .pkm-mvuz-ball-fold-btn {
           position: absolute;
@@ -1061,100 +1100,6 @@
         }
         .pkm-mvuz-ball-fold-open {
           display: none;
-        }
-        .pkm-mvuz-creative-btn {
-          position: absolute;
-          top: -12px;
-          left: -12px;
-          appearance: none;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          width: 34px;
-          height: 34px;
-          border: 1px solid rgba(255, 255, 255, 0.2);
-          background: rgba(25, 25, 25, 0.35);
-          color: rgba(255, 255, 255, 0.6);
-          border-radius: 10px;
-          padding: 0;
-          cursor: pointer;
-          user-select: none;
-          transition: all 0.2s ease;
-          box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-          z-index: 2;
-        }
-        .pkm-mvuz-creative-btn:hover {
-          background: rgba(255, 209, 102, 0.9);
-          border-color: rgba(255, 209, 102, 1);
-          color: #1b1e2b;
-          transform: translateY(-2px);
-        }
-        .pkm-mvuz-creative-btn:active {
-          transform: translateY(0);
-        }
-        .pkm-mvuz-creative-btn svg {
-          width: 18px;
-          height: 18px;
-        }
-        #${CREATIVE_FAB_ID} {
-          position: fixed;
-          top: 148px;
-          right: 20px;
-          z-index: 2147483645;
-          display: flex;
-          align-items: center;
-          gap: 6px;
-          padding: 8px 8px 8px 12px;
-          border-radius: 12px;
-          border: 1px solid rgba(255, 209, 102, 0.55);
-          background: rgba(20, 26, 40, 0.86);
-          color: #ffd166;
-          font: 700 13px/1 'M+PLUS Rounded 1c', 'Rubik', sans-serif;
-          letter-spacing: 1px;
-          cursor: pointer;
-          box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42);
-          transition: background 0.2s ease, transform 0.2s ease;
-        }
-        #${CREATIVE_FAB_ID}:hover {
-          background: rgba(30, 40, 60, 0.96);
-        }
-        #${CREATIVE_FAB_ID} > svg {
-          width: 16px;
-          height: 16px;
-        }
-        #${CREATIVE_FAB_ID} .pkm-creative-fab-fold {
-          appearance: none;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          width: 20px;
-          height: 20px;
-          padding: 0;
-          border: 1px solid rgba(255, 255, 255, 0.28);
-          border-radius: 8px;
-          background: rgba(18, 26, 34, 0.7);
-          color: rgba(255, 255, 255, 0.85);
-          cursor: pointer;
-          transition: background 0.2s ease, transform 0.2s ease;
-        }
-        #${CREATIVE_FAB_ID} .pkm-creative-fab-fold:hover {
-          background: rgba(40, 52, 66, 0.95);
-        }
-        #${CREATIVE_FAB_ID} .pkm-creative-fab-fold svg {
-          width: 12px;
-          height: 12px;
-        }
-        #${CREATIVE_FAB_ID}.pkm-creative-fab-collapsed {
-          right: 0;
-          padding: 8px;
-          border-radius: 12px 0 0 12px;
-          opacity: 0.82;
-        }
-        #${CREATIVE_FAB_ID}.pkm-creative-fab-collapsed .pkm-creative-fab-label {
-          display: none;
-        }
-        #${CREATIVE_FAB_ID}.pkm-creative-fab-collapsed .pkm-creative-fab-fold {
-          transform: rotate(180deg);
         }
         #${BALL_ID}.${BALL_COLLAPSED_CLASS} {
           right: 0;
@@ -1239,7 +1184,7 @@
     }
 
     function injectUi($) {
-      $(`#${BALL_ID}, #${OVERLAY_ID}, #${STYLE_ID}, #${CREATIVE_FAB_ID}`).remove();
+      $(`#${BALL_ID}, #${OVERLAY_ID}, #${STYLE_ID}, #${CREATIVE_FAB_ID}, #${CREATIVE_BALL_ID}, #${CREATIVE_OVERLAY_ID}, #${CREATIVE_IFRAME_ID}`).remove();
       $('head').append(buildStyleTag());
 
       const ball = $('<div>')
@@ -1300,13 +1245,6 @@
         .addClass('pkm-mvuz-close-btn')
         .html('<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"></path></svg>');
 
-      const creativeBtn = $('<button>')
-        .attr('type', 'button')
-        .attr('title', '創造模式')
-        .attr('aria-label', '創造模式')
-        .addClass('pkm-mvuz-creative-btn')
-        .html('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>');
-
       const iframe = $('<iframe>')
         .attr('id', IFRAME_ID)
         .css({
@@ -1319,63 +1257,81 @@
           overflow: 'hidden'
         });
 
-      creativeBtn.on('click', (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        const send = () => {
-          let attempts = 0;
-          const trySend = () => {
-            if (creativePanelOpen) return;
-            attempts += 1;
-            const ok = postToIframe({ type: 'pkm-open-creative', product: PRODUCT });
-            console.log('[PKM Creative] open message sent:', ok, 'attempt', attempts);
-            if (attempts < 5 && !creativePanelOpen) setTimeout(trySend, 350);
-          };
-          trySend();
-        };
-        console.log('[PKM Creative] button clicked, iframeInitialized =', iframeInitialized);
-        if (!iframeInitialized) {
-          iframe.one('load', send);
-        } else {
-          send();
-        }
-      });
-
-      wrapper.append(iframe, creativeBtn, closeBtn);
+      wrapper.append(iframe, closeBtn);
       overlay.append(wrapper);
 
-      const CREATIVE_FAB_COLLAPSED_KEY = 'pkm.mvuz.creativeFabCollapsed';
-      const creativeFab = $('<div>')
-        .attr('id', CREATIVE_FAB_ID)
+      // ===== 第二顆球：創造模式（獨立視窗，不蓋住 dashboard） =====
+      const creativeBall = $('<div>')
+        .attr('id', CREATIVE_BALL_ID)
+        .attr('title', '創造模式')
         .attr('role', 'button')
         .attr('tabindex', '0')
-        .attr('title', '創造模式')
         .attr('aria-label', '創造模式')
-        .html('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg><span class="pkm-creative-fab-label">創造模式</span><button class="pkm-creative-fab-fold" type="button" title="收起到側邊" aria-label="收起到側邊"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button>');
-      creativeFab.on('click', () => {
-        openOverlay(() => postToIframe({ type: 'pkm-open-creative', product: PRODUCT }));
-      });
-      const fabFoldBtn = creativeFab.find('.pkm-creative-fab-fold');
-      const setFabCollapsed = (collapsed) => {
-        creativeFab.toggleClass('pkm-creative-fab-collapsed', collapsed);
-        fabFoldBtn
-          .attr('title', collapsed ? '展開' : '收起到側邊')
-          .attr('aria-label', collapsed ? '展開' : '收起到側邊');
-        try { ROOT.localStorage?.setItem(CREATIVE_FAB_COLLAPSED_KEY, collapsed ? '1' : '0'); } catch (_) {}
-      };
-      let fabCollapsed = false;
-      try { fabCollapsed = ROOT.localStorage?.getItem(CREATIVE_FAB_COLLAPSED_KEY) === '1'; } catch (_) {}
-      setFabCollapsed(fabCollapsed);
-      fabFoldBtn.on('click', (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        setFabCollapsed(!creativeFab.hasClass('pkm-creative-fab-collapsed'));
-      });
+        .html(`
+          <span class="pkm-mvuz-ball-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 20h9"></path>
+              <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+            </svg>
+          </span>
+        `);
 
-      $('body').append(ball, overlay, creativeFab);
+      const creativeOverlay = $('<div>')
+        .attr('id', CREATIVE_OVERLAY_ID)
+        .css({
+          position: 'fixed',
+          inset: 0,
+          width: '100vw',
+          height: '100vh',
+          background: 'rgba(0,0,0,0.48)',
+          backdropFilter: 'blur(4px)',
+          pointerEvents: 'auto',
+          display: 'none',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '4px',
+          zIndex: 2147483646,
+          overflow: 'hidden'
+        });
+
+      const creativeWrapper = $('<div>')
+        .css({
+          position: 'relative',
+          width: '100%',
+          maxWidth: '485px',
+          height: '95vh',
+          maxHeight: '850px',
+          display: 'flex'
+        });
+
+      const creativeCloseBtn = $('<button>')
+        .attr('type', 'button')
+        .attr('title', '关闭创造模式')
+        .addClass('pkm-mvuz-close-btn')
+        .html('<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"></path></svg>');
+
+      const creativeIframe = $('<iframe>')
+        .attr('id', CREATIVE_IFRAME_ID)
+        .css({
+          width: '100%',
+          height: '100%',
+          border: 'none',
+          borderRadius: '24px',
+          boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)',
+          background: '#0f1424',
+          overflow: 'hidden'
+        });
+
+      creativeWrapper.append(creativeIframe, creativeCloseBtn);
+      creativeOverlay.append(creativeWrapper);
+
+      $('body').append(ball, overlay, creativeBall, creativeOverlay);
       dashboardChrome.iframe = iframe[0] || null;
       dashboardChrome.wrapper = wrapper[0] || null;
       dashboardChrome.overlay = overlay[0] || null;
+      creativeChrome.iframe = creativeIframe[0] || null;
+      creativeChrome.wrapper = creativeWrapper[0] || null;
+      creativeChrome.overlay = creativeOverlay[0] || null;
 
       const setBallCollapsed = (collapsed) => {
         ball.toggleClass(BALL_COLLAPSED_CLASS, collapsed);
@@ -1436,32 +1392,63 @@
       const hideOverlay = () => {
         setFullscreen(false, { resize: false });
         postToIframe({ type: 'PKM_EXIT_MAP_FULLSCREEN', product: PRODUCT, resize: false });
-        // 收起 overlay 時一起收起創造模式，避免下次打開還停在創造模式、或面板卡在 iframe 裡。
-        if (creativePanelOpen) {
-          postToIframe({ type: 'pkm-close-creative', product: PRODUCT });
-          creativePanelOpen = false;
-        }
         overlay.css('display', 'none');
       };
+
+      let creativeInitialized = false;
+      const openCreativeOverlay = () => {
+        creativeOverlay.css('display', 'flex');
+        if (!creativeInitialized) {
+          creativeInitialized = true;
+          let src = CREATIVE_URL;
+          try {
+            const resolved = new URL(CREATIVE_URL, ROOT.location?.href || undefined);
+            resolved.searchParams.set('_pkmv', String(Date.now()));
+            src = resolved.href;
+          } catch (_) {}
+          creativeIframe.attr('src', src);
+        } else {
+          try {
+            creativeIframe[0]?.contentWindow?.postMessage({ type: 'pkm-open-creative', product: PRODUCT }, '*');
+          } catch (_) {}
+        }
+      };
+      const hideCreativeOverlay = () => {
+        creativeOverlay.css('display', 'none');
+      };
+
+      creativeBall.on('click', openCreativeOverlay);
+      creativeCloseBtn.on('click', hideCreativeOverlay);
+      creativeOverlay.on('click', (event) => {
+        if (event.target === creativeOverlay[0]) hideCreativeOverlay();
+      });
 
       closeBtn.on('click', hideOverlay);
       overlay.on('click', (event) => {
         if (event.target === overlay[0]) hideOverlay();
       });
       ROOT.jQuery(ROOT.document).on('keydown.pkmMvuz', (event) => {
-        if (event.key === 'Escape' && overlay.css('display') !== 'none') hideOverlay();
+        if (event.key !== 'Escape') return;
+        if (creativeOverlay.css('display') !== 'none') {
+          hideCreativeOverlay();
+          return;
+        }
+        if (overlay.css('display') !== 'none') hideOverlay();
       });
     }
 
     function unload() {
       disposed = true;
       try {
-        ROOT.jQuery?.(`#${BALL_ID}, #${OVERLAY_ID}, #${STYLE_ID}, #${CREATIVE_FAB_ID}`).remove();
+        ROOT.jQuery?.(`#${BALL_ID}, #${OVERLAY_ID}, #${STYLE_ID}, #${CREATIVE_FAB_ID}, #${CREATIVE_BALL_ID}, #${CREATIVE_OVERLAY_ID}, #${CREATIVE_IFRAME_ID}`).remove();
         ROOT.jQuery?.(ROOT.document).off('keydown.pkmMvuz');
       } catch (_) {}
       dashboardChrome.iframe = null;
       dashboardChrome.wrapper = null;
       dashboardChrome.overlay = null;
+      creativeChrome.iframe = null;
+      creativeChrome.wrapper = null;
+      creativeChrome.overlay = null;
       cancelTransferSequence();
       scheduler.disposeAll();
       ROOT.removeEventListener?.('message', handleWindowMessage);
@@ -1484,7 +1471,15 @@
       product: PRODUCT,
       version: VERSION,
       pluginName: PLUGIN_NAME,
-      ids: { IFRAME_ID, OVERLAY_ID, BALL_ID, STYLE_ID },
+      ids: {
+        IFRAME_ID,
+        OVERLAY_ID,
+        BALL_ID,
+        STYLE_ID,
+        CREATIVE_BALL_ID,
+        CREATIVE_OVERLAY_ID,
+        CREATIVE_IFRAME_ID
+      },
       clone,
       getPlainObject,
       toDashboardPokemon,
