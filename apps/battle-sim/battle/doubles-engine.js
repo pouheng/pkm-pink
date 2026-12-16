@@ -1,21 +1,23 @@
 /**
  * ===========================================
- * DOUBLES-ENGINE.JS - 雙打回合流程（實驗室用）
+ * DOUBLES-ENGINE.JS - 雙打回合流程
  * ===========================================
  *
- * 目標：在 Battle Lab 裡先跑真正的 2v2，卡片流程維持單打。
+ * 卡片與實驗室共用這一顆引擎：
+ * - 實驗室：PKMLab.boot({ battle_type: 'double' })
+ * - 卡片：<PKM_FRONTEND> 的 JSON 帶 battle_type: 'double'，由 battle-sim 的
+ *   doubles-card.js 接手畫面。
  *
  * 做法：
  * - 仍然使用同一顆 BattleState 與同一組招式執行函式
  *   （executePlayerTurn / executeEnemyTurn / applyDamage）。
  * - 每個行動前把 battle.playerActive / enemyActive 指到「出手者 / 目標」，
  *   讓既有招式邏輯（螢幕、特性、道具、天氣）不需要改寫就能運作。
- * - 雙打特有的部分（兩個出戰位、目標選擇、行動排序、倒下補位）由這一層負責。
+ * - 雙打特有的部分（兩個出戰位、目標選擇、行動排序、換人、補位）由這一層負責。
  *
- * v0 已知限制（下一階段再補）：
- * - 範圍招式目前只打選定的那一個目標，尚未 0.75× 全體結算。
- * - 換人只能等回合結束自動補位，還沒有人工換人／入場釘子。
- * - 天氣傷害、場地回合遞減之外的環境效果尚未逐項移植。
+ * 目前限制（下一階段再補）：
+ * - 範圍招的額外目標只結算直接傷害，不重跑附加效果。
+ * - 敵方 AI 不會主動換人，只在倒下後自動補位。
  */
 
 import { BattleState } from '../engine/battle-engine.js';
@@ -42,6 +44,21 @@ const DEFAULT_UNLOCKS = {
     enable_dynamax: false,
     enable_tera: false,
     enable_proficiency_cap: true
+};
+
+const WEATHER_LABELS = {
+    rain: '下雨',
+    heavyrain: '大雨',
+    sun: '晴天',
+    harshsun: '大晴天',
+    sandstorm: '沙暴',
+    snow: '下雪',
+    hail: '冰雹',
+    smog: '煙霾',
+    fog: '濃霧',
+    ashfall: '火山灰',
+    gale: '狂風',
+    deltastream: '亂流'
 };
 
 function logLine(message) {
@@ -183,7 +200,7 @@ export class DoublesBattle {
         const enemyNames = this.activeNames('enemy').join(' & ');
         logLine(`<b style="color:#4cc9f0">雙打對戰</b>：${playerNames} vs ${enemyNames}`);
         if (battle.weather) {
-            logLine(`<span style="color:#9b59b6">天氣：${battle.weather}</span>`);
+            logLine(`<span style="color:#9b59b6">天氣：${WEATHER_LABELS[battle.weather] || battle.weather}</span>`);
         }
 
         // 開場入場特性（威嚇會同時壓制兩名對手）

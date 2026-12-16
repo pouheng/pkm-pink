@@ -1055,8 +1055,10 @@
       );
       const enemyUnlocks = mergeUnlocks(aiEnemy.unlocks, detectUnlocksFromParty(enemyParty));
       const environment = resolveBattleEnvironment(state, battleData, settings);
+      const battleType = battleData.battle_type || battleData.battleType || battleData.format || null;
 
       return {
+        ...(battleType ? { battle_type: battleType } : {}),
         settings,
         difficulty,
         player: {

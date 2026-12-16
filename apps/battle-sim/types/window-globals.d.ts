@@ -36,6 +36,8 @@ declare global {
   function removeTeraCrown(side: 'player' | 'enemy' | string): void;
   function renderSwitchMenu(canCancel?: boolean): void;
   function battleEndSequence(result: 'win' | 'loss' | string): void;
+  function startDoublesCard(data: Record<string, any>): any;
+  function syncBattleState(state: any): void;
   function handleAttack(...args: any[]): Promise<any> | any;
   function executeEndPhase(player: PokemonLike, enemy: PokemonLike): Promise<any> | any;
   function markEnemySwitch(): void;
@@ -104,6 +106,10 @@ declare global {
     clearChargingState?: (pokemon: PokemonLike) => void;
     renderSwitchMenu?: (canCancel?: boolean) => void;
     battleEndSequence?: (result: 'win' | 'loss' | string) => void;
+    startDoublesCard?: (data: Record<string, any>) => any;
+    syncBattleState?: (state: any) => void;
+    DoublesBattle?: Record<string, any>;
+    DoublesCard?: Record<string, any>;
     handleAttack?: (...args: any[]) => Promise<any> | any;
     executeEndPhase?: (player: PokemonLike, enemy: PokemonLike) => Promise<any> | any;
     markEnemySwitch?: () => void;

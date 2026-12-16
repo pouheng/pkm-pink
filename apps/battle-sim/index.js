@@ -162,6 +162,43 @@ async function initGame() {
         window.initWeatherSystem();
     }
 
+    // ============================================
+    // 【雙打】卡片與實驗室共用同一顆 DoublesBattle
+    // ============================================
+    const doublesRequested = (typeof window.DoublesBattle !== 'undefined'
+        && window.DoublesBattle
+        && typeof window.DoublesBattle.isDoublesData === 'function')
+        ? window.DoublesBattle.isDoublesData(json)
+        : false;
+
+    if (doublesRequested && typeof window.startDoublesCard === 'function') {
+        try {
+            const instance = window.startDoublesCard(json);
+            battle = instance.battle;
+            window.battle = battle;
+
+            const envWeather = json.environment && json.environment.weather;
+            if (envWeather && envWeather !== 'none' && typeof window.setWeatherVisuals === 'function') {
+                window.setWeatherVisuals(envWeather);
+            }
+            if (typeof playBattleBgm === 'function') {
+                playBattleBgm();
+            }
+            return;
+        } catch (error) {
+            console.error('[DOUBLES] 啟動雙打失敗，改用單打流程:', error);
+            const gameView = document.getElementById('game-view');
+            if (gameView) gameView.classList.remove('doubles-mode');
+        }
+    }
+    const gameViewEl = document.getElementById('game-view');
+    if (gameViewEl) gameViewEl.classList.remove('doubles-mode');
+    const doublesLayerEl = document.getElementById('doubles-layer');
+    if (doublesLayerEl) {
+        doublesLayerEl.classList.add('hidden');
+        doublesLayerEl.innerHTML = '';
+    }
+
     let openingPoke = null;
     let openingEnemy = null;
 
@@ -4411,6 +4448,16 @@ window.executeEndPhase = executeEndPhase;
 window.checkPlayerDefeatOrForceSwitch = checkPlayerDefeatOrForceSwitch;
 window.performSwitch = performSwitch;
 window.battleEndSequence = battleEndSequence;
+
+/**
+ * 讓外部模式（例如雙打）把模組內的 battle 變數換成自己的 BattleState。
+ * 單打流程不需要呼叫；雙打介面會用它確保結算、日誌清洗讀到同一份狀態。
+ */
+window.syncBattleState = function(state) {
+    if (!state) return;
+    battle = state;
+    window.battle = state;
+};
 window.showCommanderMenu = showCommanderMenu;
 window.closeCommanderMenu = closeCommanderMenu;
 window.updateCommanderButtons = updateCommanderButtons;
@@ -4722,6 +4769,13 @@ window.restartBattle = function() {
     if (logBox) {
         logBox.innerHTML = '';
     }
+    const doublesLayer = document.getElementById('doubles-layer');
+    if (doublesLayer) {
+        doublesLayer.classList.add('hidden');
+        doublesLayer.innerHTML = '';
+    }
+    const gameView = document.getElementById('game-view');
+    if (gameView) gameView.classList.remove('doubles-mode');
     battle = new BattleState();
     window.battle = battle;  // 【修复】同步更新全局引用
     

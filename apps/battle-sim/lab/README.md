@@ -104,7 +104,14 @@ PKMLab.evaluate('window.battle.weather');   // 同源除錯用，回傳值需可
 - 敵方 AI 還不會主動換人，只會在倒下後自動補位。
 - 天氣傷害與部分場地效果尚未逐項接上；狀態傷害、寄生種子、能力等級已會結算。
 
-卡片流程仍然只跑單打；雙打先在實驗室驗證，穩定後才接進卡片。
+卡片流程與實驗室共用同一顆引擎：`<PKM_FRONTEND>` 的 JSON 帶 `battle_type: "double"` 時，battle-sim 會直接進入雙打介面（`battle/doubles-card.js`），打完一樣走原本的結算與 `<CORE_TASK>` 輸出。
+
+### 卡片內雙打
+
+- 觸發條件：frontend JSON 有 `battle_type: "double"`。`battle-frontend.mvuz.js` 會把 AI 的 `battle_type`（或 `p1`/`p2` 格式預設的 `double`）原樣帶進 battle-sim。
+- 畫面：`battle/doubles-card.js` 在 `.battle-stage` 疊一層四張卡（兩隻對手、兩隻我方），我方每隻可選招式、目標或換人，底部沿用原本的戰鬥日誌。
+- 結算：勝負出來後呼叫原本的 `battleEndSequence()`，所以「DATA ONLY / WRITE FULL LOG」與輸入欄寫入都不用另外接。
+- 單打完全不受影響；`restartBattle()` 會清掉雙打層再重新 `initGame()`。
 
 ### 回傳值
 
@@ -123,7 +130,7 @@ PKMLab.evaluate('window.battle.weather');   // 同源除錯用，回傳值需可
 
 ## 目前限制
 
-- 雙打已在實驗室可玩（見上），但仍有用量限制；卡片流程還是單打。
+- 雙打（實驗室與卡片共用）已可玩，限制見上；卡片端會在 `battle_type: "double"` 時自動切到雙打介面。
 - 道具／球目前走 UI 既有功能，還沒有「背包 → 裝備 → 戰鬥消耗 → 寫回 MVU」那條線。
 - `evaluate` 是除錯後門（同源），不要放進正式卡片流程。
 

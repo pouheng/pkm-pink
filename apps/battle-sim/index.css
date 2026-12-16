@@ -6700,3 +6700,320 @@ body {
 }
 
 /* ========================================================== END PORTRAIT BATTLE LAYOUT ========================================================== */
+
+/* ==========================================================
+   DOUBLES CARD MODE（卡片內 2v2）
+   ========================================================== */
+
+.doubles-mode .battle-stage > .hud,
+.doubles-mode .battle-stage > .sprite-wrapper,
+.doubles-mode #smart-bubble,
+.doubles-mode #commander-overlay,
+.doubles-mode #insight-bar,
+.doubles-mode #trainer-hud,
+.doubles-mode #main-menu,
+.doubles-mode #moves-menu {
+    display: none !important;
+}
+
+.doubles-mode .command-dashboard {
+    height: 190px;
+}
+
+.doubles-mode .msg-box-modern {
+    flex: 1 1 auto;
+    width: 100%;
+    margin-left: 0;
+}
+
+.doubles-layer {
+    position: absolute;
+    inset: 0 0 222px 0;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 14px;
+    box-sizing: border-box;
+    overflow-y: auto;
+    color: #e5edf7;
+    font-family: "M PLUS Rounded 1c", "Rubik", system-ui, sans-serif;
+    background:
+        radial-gradient(120% 90% at 50% 0%, rgba(30, 48, 78, 0.96), rgba(7, 11, 18, 0.98));
+}
+
+.doubles-layer.hidden {
+    display: none;
+}
+
+.battle-layout-portrait .doubles-layer {
+    inset: 0 0 455px 0;
+    padding: 8px;
+}
+
+.doubles-layer.is-busy .doubles-body {
+    opacity: 0.85;
+}
+
+.doubles-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+}
+
+.doubles-title {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 15px;
+}
+
+.doubles-tag {
+    font-size: 9px;
+    letter-spacing: 0.16em;
+    padding: 2px 6px;
+    border-radius: 999px;
+    border: 1px solid rgba(96, 165, 250, 0.5);
+    color: #93c5fd;
+}
+
+.doubles-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.doubles-chip {
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.16);
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    color: #cbd5e1;
+}
+
+.doubles-hint {
+    font-size: 10px;
+    color: #94a3b8;
+    margin-left: auto;
+}
+
+.doubles-body {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    flex: 1;
+    justify-content: center;
+}
+
+.doubles-side {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.doubles-side-label {
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    color: #94a3b8;
+}
+
+.doubles-side.is-enemy .doubles-side-label {
+    color: #fca5a5;
+}
+
+.doubles-side.is-player .doubles-side-label {
+    color: #93c5fd;
+}
+
+.doubles-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.doubles-card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: rgba(15, 24, 38, 0.92);
+    border: 1px solid rgba(120, 160, 220, 0.24);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    min-width: 0;
+}
+
+.doubles-card.is-enemy {
+    border-color: rgba(248, 113, 113, 0.35);
+}
+
+.doubles-card.is-player {
+    border-color: rgba(96, 165, 250, 0.4);
+}
+
+.doubles-card.is-empty {
+    opacity: 0.45;
+    align-items: center;
+    justify-content: center;
+    min-height: 74px;
+    font-size: 11px;
+    color: #94a3b8;
+}
+
+.doubles-card.is-fainted {
+    opacity: 0.5;
+    filter: grayscale(0.6);
+}
+
+.doubles-card-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.doubles-card-head b {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.doubles-lv {
+    font-size: 10px;
+    color: #94a3b8;
+    flex: 0 0 auto;
+}
+
+.doubles-hp {
+    height: 7px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.22);
+    overflow: hidden;
+}
+
+.doubles-hp-fill {
+    height: 100%;
+    border-radius: inherit;
+    transition: width 0.35s ease;
+    background: linear-gradient(90deg, #34d399, #6ee7b7);
+}
+
+.doubles-hp-fill.is-low {
+    background: linear-gradient(90deg, #fbbf24, #fcd34d);
+}
+
+.doubles-hp-fill.is-critical {
+    background: linear-gradient(90deg, #f87171, #fca5a5);
+}
+
+.doubles-hp-fill.is-dead {
+    background: #64748b;
+}
+
+.doubles-meta {
+    font-size: 10px;
+    color: #94a3b8;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.doubles-boost {
+    font-size: 10px;
+    color: #fcd34d;
+}
+
+.doubles-fainted-tag {
+    font-size: 10px;
+    color: #fca5a5;
+}
+
+.doubles-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 5px;
+    margin-top: 3px;
+}
+
+.doubles-controls select {
+    min-width: 0;
+    padding: 4px 6px;
+    border-radius: 7px;
+    border: 1px solid rgba(120, 160, 220, 0.3);
+    background: #0a101c;
+    color: #e5edf7;
+    font-family: inherit;
+    font-size: 10px;
+}
+
+.doubles-controls .doubles-switch {
+    grid-column: 1 / -1;
+}
+
+.doubles-controls select:disabled {
+    opacity: 0.5;
+}
+
+.doubles-footer {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.doubles-error {
+    flex: 1;
+    font-size: 11px;
+    color: #fca5a5;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+
+.doubles-error.is-visible {
+    opacity: 1;
+}
+
+.doubles-run {
+    flex: 0 0 auto;
+    margin-left: auto;
+    padding: 8px 26px;
+    border-radius: 999px;
+    border: 1px solid rgba(96, 165, 250, 0.7);
+    background: linear-gradient(180deg, rgba(37, 99, 235, 0.95), rgba(29, 78, 216, 0.95));
+    color: #fff;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(37, 99, 235, 0.35);
+}
+
+.doubles-run:disabled {
+    cursor: default;
+    opacity: 0.55;
+    box-shadow: none;
+}
+
+@media (max-width: 560px) {
+    .doubles-layer {
+        padding: 8px;
+        gap: 6px;
+    }
+    .doubles-hint {
+        display: none;
+    }
+    .doubles-card {
+        padding: 6px 7px;
+    }
+    .doubles-controls {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .doubles-controls .doubles-switch {
+        grid-column: auto;
+    }
+}
