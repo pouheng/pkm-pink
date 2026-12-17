@@ -21,7 +21,7 @@
 const STORAGE_KEY = 'pkm-creative-mode-v1';
 const PACK_FORMAT = 'pkm-creative-pack';
 const PACK_VERSION = 1;
-const DEFAULT_SEED_VERSION = 2;
+const DEFAULT_SEED_VERSION = 3;
 const RED_PIKACHU_NICKNAME = '赤紅的皮卡丘';
 
 export const STAT_KEYS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
@@ -94,7 +94,7 @@ export const DEFAULT_CREATIVE_DATA = {
         },
         pikapapow: {
             num: 732,
-            name: '皮卡皮卡必殺',
+            name: '皮卡皮卡必殺擊',
             type: 'Electric',
             category: 'Special',
             basePower: 120,
@@ -410,6 +410,9 @@ function mergeMissingDefaults() {
         if (!Object.prototype.hasOwnProperty.call(state.nicknameOverrides, normalized)) {
             state.nicknameOverrides[normalized] = clone(DEFAULT_CREATIVE_DATA.nicknameOverrides[key]);
         }
+    }
+    if (state.customMoves.pikapapow && state.customMoves.pikapapow.name === '皮卡皮卡必殺') {
+        state.customMoves.pikapapow.name = '皮卡皮卡必殺擊';
     }
     state.defaultSeedVersion = DEFAULT_SEED_VERSION;
 }

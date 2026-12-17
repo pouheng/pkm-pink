@@ -324,6 +324,7 @@ function testDefaultPack() {
     assertEqual(moves.rainbownebulanova.zBaseMove, 'lastresort', 'default rainbow nebula nova base move');
     assertEqual(overrides['搭檔伊布'].mechanic, 'zmove', 'default partner eevee is set to Z-move');
     assertEqual(overrides['搭檔伊布'].baseStats.atk, 75, 'default partner eevee stats');
+    assertEqual(moves.pikapapow.name, '皮卡皮卡必殺擊', 'default Pika Papow uses the full Chinese move name');
     assertEqual(moves.pikapapow.basePower, 120, 'default Pika Papow has 120 power');
     assertEqual(overrides['赤紅的皮卡丘'].overrideMoves, true, 'default Red Pikachu replaces battle moves');
     assertEqual(overrides['赤紅的皮卡丘'].baseStats.spe, 120, 'default Red Pikachu partner speed');
