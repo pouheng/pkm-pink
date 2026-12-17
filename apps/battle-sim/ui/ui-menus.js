@@ -485,7 +485,7 @@ function toggleMega() {
                     megaBtn.classList.add('armed');
                     
                     const formName = selectedFormId === 'garchompmega' ? 'Mega 1'
-                        : selectedFormId === 'garchompmegaz' ? 'Mega 2'
+                        : selectedFormId === 'garchompmegaz' ? 'Mega 2（Z 路線）'
                         : selectedFormId.includes('megax') ? 'Mega X'
                         : selectedFormId.includes('megay') ? 'Mega Y'
                         : selectedFormId.includes('megaz') ? 'Mega Z'

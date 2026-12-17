@@ -48,22 +48,35 @@ const garchomp = new Pokemon({
     stats_meta: { ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 }, ev_level: 0 }
 });
 window.autoDetectMegaEligibility(garchomp);
-assertEqual(garchomp.hasDualMega, true, 'Garchomp gets dual Mega in creative mode');
-assertEqual(garchomp.megaFormsAvailable, ['garchompmega', 'garchompmegaz'], 'both Mega forms are selectable');
-assertEqual(garchomp.megaTargetId, 'garchompmega', 'Mega 1 is the default target');
+assertEqual(garchomp.hasDualMega, undefined, 'normal Garchompite only gives Mega 1 route');
+assertEqual(garchomp.megaTargetId, 'garchompmega', 'Garchompite selects Mega 1');
+
+const garchompNoStone = new Pokemon({
+    name: 'Garchomp',
+    lv: 100,
+    item: null,
+    mechanic: 'mega',
+    moves: ['Earthquake'],
+    stats_meta: { ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 }, ev_level: 0 }
+});
+window.autoDetectMegaEligibility(garchompNoStone);
+assertEqual(garchompNoStone.hasDualMega, true, 'creative Garchomp without a Mega stone can choose both forms');
+assertEqual(garchompNoStone.megaFormsAvailable, ['garchompmega', 'garchompmegaz'], 'both Mega forms are selectable in creative mode');
+assertEqual(garchompNoStone.megaTargetId, 'garchompmega', 'Mega 1 is the default when no stone is set');
 
 const explicitMega2 = new Pokemon({
     name: 'Garchomp',
     lv: 100,
-    item: 'Garchompite',
+    item: 'Garchompite Z',
     mechanic: 'mega',
     mega_target: 'garchompmegaz',
     moves: ['Earthquake'],
     stats_meta: { ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 }, ev_level: 0 }
 });
 window.autoDetectMegaEligibility(explicitMega2);
-assertEqual(explicitMega2.megaTargetId, 'garchompmegaz', 'explicit mega_target selects Mega 2');
-assertEqual(window.performMegaEvolution(explicitMega2)?.newName, 'Garchomp-Mega-Z', 'Mega 2 evolution resolves');
+assertEqual(explicitMega2.megaTargetId, 'garchompmegaz', 'Garchompite Z selects the Mega 2 / Z route');
+assertEqual(window.performMegaEvolution(explicitMega2)?.newName, 'Garchomp-Mega-Z', 'Mega 2 / Z route evolution resolves');
+assertEqual(explicitMega2.types, ['Dragon'], 'Mega 2 / Z route becomes Dragon type');
 assertEqual(explicitMega2.baseStats, { hp: 108, atk: 165, def: 105, spa: 90, spd: 100, spe: 132 }, 'Mega 2 uses the creative allocation');
 
 CreativeMode.disable();

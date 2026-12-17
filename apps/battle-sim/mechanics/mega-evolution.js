@@ -146,12 +146,24 @@ function autoDetectFormChangeEligibility(pokemon, explicitFormFlag = null) {
     // 👉 场景 B: 明确想要 Mega (mechanic='mega')
     if (desiredMechanic === 'mega') {
         if (avail.mega.length > 0) {
-            const validMegaForms = avail.mega.filter(f => typeof POKEDEX !== 'undefined' && POKEDEX[f]);
+            const allValidMegaForms = avail.mega.filter(f => typeof POKEDEX !== 'undefined' && POKEDEX[f]);
+            // 烈咬陸鯊：Mega 1（Garchompite）與 Mega 2／Z 路線（Garchompite Z）
+            // 若持有明確對應的進化石，只允許該路線；未帶石頭時才提供兩型態選擇。
+            let validMegaForms = allValidMegaForms;
+            const garchompMegaForms = allValidMegaForms.filter(f => f === 'garchompmega' || f === 'garchompmegaz');
+            if (garchompMegaForms.length > 1) {
+                const itemId = (pokemon.item || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+                const matchedByItem = garchompMegaForms.filter(f => {
+                    const required = (POKEDEX[f]?.requiredItem || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+                    return itemId && required && itemId === required;
+                });
+                if (matchedByItem.length) validMegaForms = matchedByItem;
+            }
             if (validMegaForms.length > 0) {
                 if (hasDualMega && validMegaForms.length >= 2) {
                     pokemon.hasDualMega = true;
                     pokemon.megaFormsAvailable = validMegaForms;
-                    // 【修复】优先使用 JSON 中指定的 mega_target，否则默认 X 形态
+                    // 【修复】优先使用 JSON 中指定的 mega_target，否则默认 X / Mega 1 形态
                     const specifiedTarget = pokemon.mega_target || pokemon.megaTarget;
                     if (specifiedTarget && validMegaForms.includes(specifiedTarget)) {
                         pokemon.megaTargetId = specifiedTarget;

@@ -439,7 +439,7 @@ function showMegaFormSelectionDialog(pokemon, callback) {
         const isGarchompMegaZ = formKey === 'garchompmegaz';
         
         let labelLarge = isGarchompMega ? '1' : isGarchompMegaZ ? '2' : isX ? 'X' : isY ? 'Y' : '∞';
-        let subText = isGarchompMega ? '沙暴重戰車／雙刀重裝' : isGarchompMegaZ ? '音速戰機／極致高速' : isX ? 'ATTACK' : isY ? 'SPECIAL' : 'POWER';
+        let subText = isGarchompMega ? '沙暴重戰車／雙刀重裝' : isGarchompMegaZ ? 'Z 路線／音速戰機' : isX ? 'ATTACK' : isY ? 'SPECIAL' : 'POWER';
         let themeColor = isGarchompMega ? '#3b82f6' : isGarchompMegaZ ? '#22c55e' : isX ? '#3b82f6' : isY ? '#ef4444' : '#a855f7';
 
         const btn = document.createElement('div');
