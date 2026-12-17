@@ -106,3 +106,41 @@ test('an explicit battle_type double is forwarded', async () => {
   assert.equal(result.changed, true);
   assert.equal(result.battleJson.battle_type, 'double');
 });
+
+const trainerSingleBattle = {
+  difficulty: 'easy',
+  p1: { entrants: [{ name: 'player' }] },
+  p2: {
+    entrants: [
+      {
+        name: 'Rain Challenger',
+        type: 'trainer',
+        party: [
+          { name: 'Luxray', lv: 34, ability: 'Intimidate', moves: ['Crunch', 'Spark'] },
+          { name: 'Mismagius', lv: 33, ability: 'Levitate', moves: ['Shadow Ball'] },
+          { name: 'Honchkrow', lv: 35, ability: 'Super Luck', moves: ['Night Slash'] }
+        ]
+      }
+    ],
+    lines: { start: 'hi', win: 'win', lose: 'lose' }
+  }
+};
+
+test('a 3v3 trainer PKM_BATTLE without battle_type stays single', async () => {
+  const battle = await createBattleFrontend();
+  const result = await battle.processBattleContent(battleMessage(trainerSingleBattle));
+  assert.equal(result.changed, true);
+  assert.equal(result.battleJson.battle_type, undefined);
+  assert.equal(result.battleJson.enemy.type, 'trainer');
+  assert.equal(result.battleJson.party.length, 3);
+});
+
+test('reprocessing repairs a legacy injected double battle frontend', async () => {
+  const battle = await createBattleFrontend();
+  const stale = `${battleMessage(trainerSingleBattle)}\n\n<PKM_FRONTEND>\n${JSON.stringify({ battle_type: 'double' })}\n</PKM_FRONTEND>`;
+  const result = await battle.processBattleContent(stale);
+  assert.equal(result.changed, true);
+  assert.equal(result.battleJson.battle_type, undefined);
+  assert.match(result.content, /<PKM_FRONTEND>\n/);
+  assert.doesNotMatch(result.content, /"battle_type":"double"/);
+});

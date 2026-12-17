@@ -587,7 +587,8 @@
       manifestUrl,
       packId,
       bridgeProfile.env,
-      bridgeProfile.appBaseUrl
+      bridgeProfile.appBaseUrl,
+      cacheBust || ''
     ].join('::');
 
     if (registry[registryKey] && !forceReload) {
