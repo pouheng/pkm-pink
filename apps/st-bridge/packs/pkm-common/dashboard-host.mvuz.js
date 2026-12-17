@@ -26,6 +26,7 @@
     const BALL_ID = config.ballId || 'pkm-mvuz-ball';
     const BALL_COLLAPSED_CLASS = config.ballCollapsedClass || 'pkm-mvuz-ball-collapsed';
     const BALL_COLLAPSED_STORAGE_KEY = config.ballCollapsedStorageKey || 'pkm.mvuz.ballCollapsed';
+    const CREATIVE_BALL_COLLAPSED_STORAGE_KEY = config.creativeBallCollapsedStorageKey || 'pkm.mvuz.creativeBallCollapsed';
     const STYLE_ID = config.styleId || 'pkm-mvuz-style';
     const CREATIVE_FAB_ID = config.creativeFabId || 'pkm-creative-fab';
     const CREATIVE_BALL_ID = config.creativeBallId || 'pkm-creative-ball';
@@ -1101,7 +1102,7 @@
         .pkm-mvuz-ball-fold-open {
           display: none;
         }
-        #${BALL_ID}.${BALL_COLLAPSED_CLASS} {
+        #${BALL_ID}.${BALL_COLLAPSED_CLASS}, #${CREATIVE_BALL_ID}.${BALL_COLLAPSED_CLASS} {
           right: 0;
           width: 30px;
           height: 62px;
@@ -1113,28 +1114,38 @@
             0 6px 16px rgba(0, 0, 0, 0.32),
             inset 0 0 10px rgba(255, 255, 255, 0.18);
         }
-        #${BALL_ID}.${BALL_COLLAPSED_CLASS}::before {
+        #${CREATIVE_BALL_ID}.${BALL_COLLAPSED_CLASS} {
+          background: rgba(40, 34, 21, 0.78);
+          border-color: rgba(255, 233, 160, 0.28);
+          box-shadow:
+            0 6px 16px rgba(0, 0, 0, 0.32),
+            inset 0 0 10px rgba(255, 224, 150, 0.16);
+        }
+        #${BALL_ID}.${BALL_COLLAPSED_CLASS}::before, #${CREATIVE_BALL_ID}.${BALL_COLLAPSED_CLASS}::before {
           display: none;
         }
-        #${BALL_ID}.${BALL_COLLAPSED_CLASS}:hover {
+        #${BALL_ID}.${BALL_COLLAPSED_CLASS}:hover, #${CREATIVE_BALL_ID}.${BALL_COLLAPSED_CLASS}:hover {
           transform: none;
           opacity: 0.95;
           background: rgba(25, 42, 54, 0.92);
         }
-        #${BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-icon {
+        #${CREATIVE_BALL_ID}.${BALL_COLLAPSED_CLASS}:hover {
+          background: rgba(54, 44, 25, 0.94);
+        }
+        #${BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-icon, #${CREATIVE_BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-icon {
           width: 20px;
           height: 20px;
           transform: translateY(-10px);
           opacity: 0.88;
         }
-        #${BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-icon svg {
+        #${BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-icon svg, #${CREATIVE_BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-icon svg {
           width: 18px;
           height: 18px;
         }
-        #${BALL_ID}.${BALL_COLLAPSED_CLASS}:hover .pkm-mvuz-ball-icon svg {
+        #${BALL_ID}.${BALL_COLLAPSED_CLASS}:hover .pkm-mvuz-ball-icon svg, #${CREATIVE_BALL_ID}.${BALL_COLLAPSED_CLASS}:hover .pkm-mvuz-ball-icon svg {
           transform: none;
         }
-        #${BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-fold-btn {
+        #${BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-fold-btn, #${CREATIVE_BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-fold-btn {
           right: 3px;
           bottom: 5px;
           width: 24px;
@@ -1143,10 +1154,10 @@
           background: transparent;
           box-shadow: none;
         }
-        #${BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-fold-close {
+        #${BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-fold-close, #${CREATIVE_BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-fold-close {
           display: none;
         }
-        #${BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-fold-open {
+        #${BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-fold-open, #${CREATIVE_BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-fold-open {
           display: block;
         }
         .pkm-mvuz-close-btn {
@@ -1274,7 +1285,16 @@
               <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
             </svg>
           </span>
+          <button class="pkm-mvuz-ball-fold-btn" type="button" title="收起悬浮球" aria-label="收起悬浮球">
+            <svg class="pkm-mvuz-ball-fold-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m15 18-6-6 6-6" />
+            </svg>
+            <svg class="pkm-mvuz-ball-fold-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m9 18 6-6-6-6" />
+            </svg>
+          </button>
         `);
+      const creativeBallFoldBtn = creativeBall.find('.pkm-mvuz-ball-fold-btn');
 
       const creativeOverlay = $('<div>')
         .attr('id', CREATIVE_OVERLAY_ID)
@@ -1344,11 +1364,28 @@
         } catch (_) {}
       };
 
+      const setCreativeBallCollapsed = (collapsed) => {
+        creativeBall.toggleClass(BALL_COLLAPSED_CLASS, collapsed);
+        creativeBall.attr('title', collapsed ? '創造模式（点击打开，箭头展开）' : '創造模式');
+        creativeBallFoldBtn
+          .attr('title', collapsed ? '展开悬浮球' : '收起悬浮球')
+          .attr('aria-label', collapsed ? '展开悬浮球' : '收起悬浮球');
+        try {
+          ROOT.localStorage?.setItem(CREATIVE_BALL_COLLAPSED_STORAGE_KEY, collapsed ? '1' : '0');
+        } catch (_) {}
+      };
+
       let initialBallCollapsed = true;
       try {
         initialBallCollapsed = ROOT.localStorage?.getItem(BALL_COLLAPSED_STORAGE_KEY) !== '0';
       } catch (_) {}
       setBallCollapsed(initialBallCollapsed);
+
+      let initialCreativeBallCollapsed = true;
+      try {
+        initialCreativeBallCollapsed = ROOT.localStorage?.getItem(CREATIVE_BALL_COLLAPSED_STORAGE_KEY) !== '0';
+      } catch (_) {}
+      setCreativeBallCollapsed(initialCreativeBallCollapsed);
 
       const openOverlay = (afterReady) => {
         overlay.css('display', 'flex');
@@ -1418,6 +1455,11 @@
       };
 
       creativeBall.on('click', openCreativeOverlay);
+      creativeBallFoldBtn.on('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        setCreativeBallCollapsed(!creativeBall.hasClass(BALL_COLLAPSED_CLASS));
+      });
       creativeCloseBtn.on('click', hideCreativeOverlay);
       creativeOverlay.on('click', (event) => {
         if (event.target === creativeOverlay[0]) hideCreativeOverlay();
