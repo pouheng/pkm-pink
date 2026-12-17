@@ -189,6 +189,15 @@ const BGM_TRACK_LIST = [
         accent: '#4ade80'
     },
     {
+        key: 'BLUEBERRY_ELITE_FOUR',
+        filename: 'opp_blueberry_elite_four.mp3',
+        title: '蓝莓四天王 · 决战',
+        subtitle: 'Blueberry Elite Four (SV)',
+        group: 'opponent',
+        groupLabel: '对手主题',
+        accent: '#a855f7'
+    },
+    {
         key: 'WILD_LOW',
         filename: 'wild_01_low_unova.mp3',
         title: '旷野 · 初阶',
@@ -347,7 +356,8 @@ const OPPONENT_THEMES = [
     { track: 'TIER_3_MAIN', title: '彩豆 · 馆主战', aliases: ['bea', 'saito', '彩豆', 'サイトウ'] },
     { track: 'TIER_3_MAIN', title: '风露 · 馆主战', aliases: ['skyla', '风露', '風露', 'フウロ'] },
     { track: 'TIER_3_MAIN', title: '阿塞萝拉 · 馆主战', aliases: ['acerola', '阿塞萝拉', '阿塞蘿拉', 'アセロラ'] },
-    { track: 'LACEY_BLUEBERRY', title: '紫竽 · 蓝莓学园战', aliases: ['lacey', '紫竽', '紫芋', '紫玉', 'nerine', 'ネリネ', 'タロ'] },
+    { track: 'BLUEBERRY_ELITE_FOUR', title: '蓝莓四天王 · 决战', aliases: ['blueberry elite four', 'blueberryelitefour', '蓝莓四天王', '藍莓四天王'] },
+    { tracks: ['LACEY_BLUEBERRY'], tierTracks: { 4: ['BLUEBERRY_ELITE_FOUR'] }, title: '紫竽 · 蓝莓学园战', tierTitles: { 4: '紫竽 · 四天王决战' }, aliases: ['lacey', '紫竽', '紫芋', '紫玉', 'nerine', 'ネリネ', 'タロ'] },
     { track: 'TIER_3_MAIN', title: '小霞 · 馆主战', aliases: ['misty', '小霞', 'カスミ'] },
     { track: 'TIER_3_MAIN', title: '小遥 · 协调战', aliases: ['may', '小遥', '小遙', 'ハルカ'] },
     { track: 'TIER_3_MAIN', title: '珠贝 · 场长战', aliases: ['irida', '珠贝', '珠貝', 'カイ'] },

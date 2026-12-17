@@ -56,15 +56,15 @@ function makeBattle(overrides = {}) {
     };
 }
 
-// Playlist catalog (11 original + 17 opponent theme tracks)
+// Playlist catalog (11 original + 18 opponent theme tracks)
 const playlist = BgmPlayer.getPlaylist();
-assert.equal(playlist.length, 28);
-assert.equal(new Set(playlist.map((track) => track.key)).size, 28);
+assert.equal(playlist.length, 29);
+assert.equal(new Set(playlist.map((track) => track.key)).size, 29);
 assert.ok(playlist.every((track) => track.title && track.filename && track.group));
-for (const key of ['LUSAMINE', 'CYNTHIA_BW', 'CYNTHIA_DP', 'RED_GSC', 'RED_HGSS', 'BLUE_FRLG', 'STEVEN_ORAS', 'LEON_SWSH', 'MARNIE', 'MARNIE_FINAL', 'DIANTHA', 'NEMONA', 'NEMONA_FINAL', 'IONO', 'KIERAN', 'LACEY_BLUEBERRY', 'N_BW']) {
+for (const key of ['LUSAMINE', 'CYNTHIA_BW', 'CYNTHIA_DP', 'RED_GSC', 'RED_HGSS', 'BLUE_FRLG', 'STEVEN_ORAS', 'LEON_SWSH', 'MARNIE', 'MARNIE_FINAL', 'DIANTHA', 'NEMONA', 'NEMONA_FINAL', 'IONO', 'KIERAN', 'LACEY_BLUEBERRY', 'N_BW', 'BLUEBERRY_ELITE_FOUR']) {
     assert.ok(sandbox.BGM_TRACK_BY_KEY[key], `missing track ${key}`);
 }
-assert.equal(Object.keys(sandbox.BGM_VOLUME_CONFIG).length, 28);
+assert.equal(Object.keys(sandbox.BGM_VOLUME_CONFIG).length, 29);
 assert.ok(Object.values(sandbox.BGM_VOLUME_CONFIG).every((volume) => volume === 0.55));
 
 // Level based fallback
@@ -117,6 +117,13 @@ assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: '乌栗', id: 
 assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: 'Lacey', id: 'lacey' } })).key, 'LACEY_BLUEBERRY');
 assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: '紫芋', id: 'generated_enemy' } })).key, 'LACEY_BLUEBERRY');
 assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: '紫竽', id: 'generated_enemy' } })).key, 'LACEY_BLUEBERRY');
+const laceyFinal = resolveBattleSelection(makeBattle({
+    trainer: { name: '紫竽', id: 'lacey', tier: 4 },
+    party: [{ name: 'Whimsicott', lv: 92 }]
+}));
+assert.equal(laceyFinal.key, 'BLUEBERRY_ELITE_FOUR');
+assert.equal(laceyFinal.themeTitle, '紫竽 · 四天王决战');
+assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: '蓝莓四天王', id: 'generated_enemy' } })).key, 'BLUEBERRY_ELITE_FOUR');
 assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: 'N', id: 'generated_enemy' } })).key, 'N_BW');
 assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: 'Natural Harmonia Gropius', id: 'generated_enemy' } })).key, 'N_BW');
 
