@@ -1,0 +1,784 @@
+/* ============================================
+   BGM PLAYLIST UI - 战斗歌单
+   与主战斗界面一致的白色斜切面板 + 粉/蓝点缀
+   ============================================ */
+
+.bgm-fab {
+    position: absolute;
+    top: 18px;
+    left: 50%;
+    margin-left: -72px;
+    width: 144px;
+    height: 48px;
+    padding: 0;
+    border: 2px solid rgba(255, 255, 255, 0.95);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.94);
+    color: #1e293b;
+    cursor: pointer;
+    z-index: 880;
+    transform: skewX(-15deg);
+    box-shadow:
+        0 16px 28px rgba(15, 23, 42, 0.14),
+        0 8px 0 rgba(15, 23, 42, 0.08),
+        4px 4px 0 rgba(15, 23, 42, 0.08);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s, background 0.2s;
+    font-family: var(--font-main, 'M PLUS Rounded 1c', sans-serif);
+    outline: none;
+}
+
+.bgm-fab::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 7px;
+    bottom: 7px;
+    width: 5px;
+    border-radius: 0 4px 4px 0;
+    background: var(--primary-pink, #fa709a);
+    box-shadow: 0 0 0 1px rgba(250, 112, 154, 0.12);
+}
+
+.bgm-fab::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 34px;
+    height: 4px;
+    border-radius: 4px 0 0 0;
+    background: var(--accent-blue, #00f2fe);
+    opacity: 0.85;
+}
+
+.bgm-fab:hover {
+    transform: translateY(-2px) skewX(-15deg) scale(1.03);
+    background: #ffffff;
+    box-shadow:
+        0 20px 32px rgba(15, 23, 42, 0.18),
+        0 10px 0 rgba(15, 23, 42, 0.08),
+        4px 4px 0 rgba(15, 23, 42, 0.08);
+}
+
+.bgm-fab:active {
+    transform: translateY(1px) skewX(-15deg) scale(0.98);
+}
+
+.bgm-fab.is-open {
+    background: linear-gradient(100deg, #fff4f7 0%, #ffffff 55%, #effcff 100%);
+    border-color: #ffffff;
+}
+
+.bgm-fab-inner {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    padding: 0 10px 0 12px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    transform: skewX(15deg);
+}
+
+.bgm-fab-icon {
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+    display: grid;
+    place-items: center;
+    border-radius: 9px;
+    background: #1e293b;
+    color: #ffd166;
+    box-shadow: 0 3px 0 rgba(15, 23, 42, 0.16);
+}
+
+.bgm-fab-icon svg {
+    width: 18px;
+    height: 18px;
+    display: block;
+}
+
+.bgm-fab-text {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    line-height: 1.05;
+    gap: 2px;
+}
+
+.bgm-fab-label {
+    font-size: 0.78rem;
+    font-weight: 900;
+    color: #1e293b;
+    letter-spacing: 0.04em;
+}
+
+.bgm-fab-sub {
+    font-family: 'Exo 2', var(--font-number, monospace);
+    font-size: 0.56rem;
+    font-weight: 800;
+    font-style: italic;
+    letter-spacing: 0.08em;
+    color: #94a3b8;
+}
+
+.bgm-fab.is-manual .bgm-fab-sub {
+    color: var(--primary-pink, #fa709a);
+}
+
+.bgm-fab-eq {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 16px;
+    flex: 0 0 auto;
+}
+
+.bgm-fab-eq i {
+    display: block;
+    width: 2.5px;
+    border-radius: 2px;
+    background: var(--primary-pink, #fa709a);
+    animation: bgm-eq-bounce 0.75s ease-in-out infinite;
+    transform-origin: bottom;
+}
+
+.bgm-fab-eq i:nth-child(1) { height: 7px; animation-delay: -0.2s; }
+.bgm-fab-eq i:nth-child(2) { height: 14px; animation-delay: -0.45s; background: var(--accent-blue, #00f2fe); }
+.bgm-fab-eq i:nth-child(3) { height: 10px; animation-delay: -0.05s; }
+
+.bgm-fab.is-paused .bgm-fab-eq i {
+    animation-play-state: paused;
+    opacity: 0.35;
+}
+
+@keyframes bgm-eq-bounce {
+    0%, 100% { transform: scaleY(0.45); }
+    50% { transform: scaleY(1); }
+}
+
+/* ============================================
+   歌单覆盖层与面板
+   ============================================ */
+
+.bgm-playlist-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 940;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    box-sizing: border-box;
+    background:
+        radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.15), transparent 55%),
+        rgba(15, 23, 42, 0.56);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    font-family: var(--font-main, 'M PLUS Rounded 1c', sans-serif);
+}
+
+.bgm-playlist-panel {
+    position: relative;
+    width: min(720px, 94%);
+    max-height: 90%;
+    box-sizing: border-box;
+    padding: 16px 18px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    overflow: hidden;
+    color: #1e293b;
+    background: linear-gradient(135deg, #ffffff 0%, #f8fbff 100%);
+    border: 3px solid #ffffff;
+    border-radius: 24px;
+    box-shadow:
+        12px 12px 0 rgba(15, 23, 42, 0.18),
+        0 28px 64px rgba(15, 23, 42, 0.3);
+    animation: bgm-panel-in 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes bgm-panel-in {
+    from { opacity: 0; transform: translateY(12px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.bgm-playlist-panel::before {
+    content: '';
+    position: absolute;
+    left: 26px;
+    right: 26px;
+    top: 0;
+    height: 4px;
+    border-radius: 0 0 5px 5px;
+    background: linear-gradient(90deg, var(--primary-pink, #fa709a), var(--accent-blue, #00f2fe));
+    opacity: 0.9;
+}
+
+.bgm-panel-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 2px 2px 0 14px;
+    position: relative;
+    flex: 0 0 auto;
+}
+
+.bgm-panel-header::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 5px;
+    bottom: 4px;
+    width: 6px;
+    border-radius: 4px;
+    background: var(--primary-pink, #fa709a);
+    transform: skewX(-12deg);
+}
+
+.bgm-panel-kicker {
+    display: block;
+    font-family: 'Exo 2', 'Rubik', sans-serif;
+    font-size: 0.62rem;
+    font-weight: 900;
+    font-style: italic;
+    letter-spacing: 0.18em;
+    color: var(--primary-pink, #fa709a);
+    line-height: 1;
+    margin-bottom: 3px;
+}
+
+.bgm-panel-title {
+    margin: 0;
+    font-size: 1.45rem;
+    font-weight: 900;
+    letter-spacing: 0.03em;
+    color: #1e293b;
+    line-height: 1.1;
+}
+
+.bgm-panel-close {
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    border: 2px solid #e2e8f0;
+    border-radius: 12px;
+    background: #ffffff;
+    color: #475569;
+    font-family: 'Exo 2', sans-serif;
+    font-size: 1.3rem;
+    font-weight: 900;
+    line-height: 1;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    box-shadow: 3px 3px 0 rgba(15, 23, 42, 0.08);
+    transition: transform 0.15s, color 0.15s, border-color 0.15s, background 0.15s;
+    padding: 0;
+}
+
+.bgm-panel-close:hover {
+    color: #ffffff;
+    border-color: var(--primary-pink, #fa709a);
+    background: var(--primary-pink, #fa709a);
+    transform: translateY(-1px) rotate(4deg);
+}
+
+/* 正在播放卡片 */
+.bgm-now-card {
+    position: relative;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 12px 11px 20px;
+    color: #f8fafc;
+    background: linear-gradient(100deg, #1e293b 0%, #2f3145 58%, #4b2e42 100%);
+    border-radius: 16px;
+    transform: skewX(-4deg);
+    box-shadow: 5px 5px 0 rgba(15, 23, 42, 0.12);
+    overflow: hidden;
+}
+
+.bgm-now-card::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 6px;
+    background: linear-gradient(180deg, var(--primary-pink, #fa709a), var(--accent-blue, #00f2fe));
+}
+
+.bgm-now-card > * {
+    position: relative;
+    z-index: 1;
+    transform: skewX(4deg);
+}
+
+.bgm-now-left {
+    min-width: 0;
+    flex: 1;
+}
+
+.bgm-now-topline {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 2px;
+}
+
+.bgm-now-label {
+    font-family: 'Exo 2', sans-serif;
+    font-size: 0.58rem;
+    font-weight: 900;
+    font-style: italic;
+    letter-spacing: 0.16em;
+    color: #ff9eb5;
+}
+
+.bgm-now-mode {
+    display: inline-block;
+    padding: 1px 7px;
+    border: 1px solid rgba(0, 242, 254, 0.6);
+    border-radius: 999px;
+    color: #67e8f9;
+    background: rgba(0, 242, 254, 0.1);
+    font-family: 'Exo 2', sans-serif;
+    font-size: 0.52rem;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    line-height: 1.35;
+}
+
+.bgm-now-mode.is-manual {
+    border-color: rgba(255, 158, 181, 0.7);
+    color: #ffb3c5;
+    background: rgba(250, 112, 154, 0.16);
+}
+
+.bgm-now-title {
+    font-size: 1.06rem;
+    font-weight: 900;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.2;
+}
+
+.bgm-now-sub {
+    font-size: 0.67rem;
+    font-weight: 700;
+    color: rgba(226, 232, 240, 0.68);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 2px;
+}
+
+.bgm-now-controls {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex: 0 0 auto;
+}
+
+.bgm-ctrl-btn {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.1);
+    color: #f8fafc;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    transition: transform 0.15s, background 0.15s, border-color 0.15s;
+}
+
+.bgm-ctrl-btn svg {
+    width: 17px;
+    height: 17px;
+    display: block;
+}
+
+.bgm-ctrl-btn:hover {
+    background: rgba(255, 255, 255, 0.2);
+    border-color: rgba(255, 255, 255, 0.55);
+    transform: translateY(-1px) scale(1.06);
+}
+
+.bgm-ctrl-btn:active {
+    transform: translateY(0) scale(0.96);
+}
+
+.bgm-ctrl-btn.primary {
+    width: 42px;
+    height: 42px;
+    border-color: rgba(255, 255, 255, 0.55);
+    background: linear-gradient(135deg, var(--primary-pink, #fa709a), #ff9eb5);
+    box-shadow: 0 0 0 3px rgba(250, 112, 154, 0.18);
+}
+
+.bgm-ctrl-btn.primary svg {
+    width: 20px;
+    height: 20px;
+}
+
+.bgm-ctrl-btn.primary.is-playing {
+    background: linear-gradient(135deg, #38bdf8, #22d3ee);
+    box-shadow: 0 0 0 3px rgba(0, 242, 254, 0.18);
+}
+
+/* 自动选曲卡片 */
+.bgm-auto-card {
+    flex: 0 0 auto;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 9px 12px;
+    border: 2px solid #dbe4f0;
+    border-radius: 14px;
+    background: #f8fbff;
+    color: #1e293b;
+    text-align: left;
+    cursor: pointer;
+    font-family: inherit;
+    transform: skewX(-3deg);
+    transition: transform 0.18s, border-color 0.18s, box-shadow 0.18s, background 0.18s;
+}
+
+.bgm-auto-card > * {
+    position: relative;
+    z-index: 1;
+    transform: skewX(3deg);
+}
+
+.bgm-auto-card:hover {
+    transform: translateY(-1px) skewX(-3deg);
+    border-color: #f6a6bb;
+}
+
+.bgm-auto-card.is-active {
+    border-color: var(--primary-pink, #fa709a);
+    background: linear-gradient(90deg, #fff2f6 0%, #ffffff 48%, #eefcff 100%);
+    box-shadow: 4px 4px 0 rgba(250, 112, 154, 0.16);
+}
+
+.bgm-auto-badge {
+    flex: 0 0 auto;
+    padding: 5px 9px;
+    border-radius: 9px;
+    background: #1e293b;
+    color: #67e8f9;
+    font-family: 'Exo 2', sans-serif;
+    font-size: 0.66rem;
+    font-weight: 900;
+    font-style: italic;
+    letter-spacing: 0.08em;
+    line-height: 1;
+    box-shadow: 0 3px 0 rgba(15, 23, 42, 0.14);
+}
+
+.bgm-auto-card.is-active .bgm-auto-badge {
+    color: #ffd166;
+}
+
+.bgm-auto-text {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.bgm-auto-title {
+    font-size: 0.84rem;
+    font-weight: 900;
+    color: #1e293b;
+    line-height: 1.15;
+}
+
+.bgm-auto-desc {
+    font-size: 0.67rem;
+    font-weight: 700;
+    color: #64748b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.3;
+}
+
+.bgm-auto-state {
+    flex: 0 0 auto;
+    min-width: 38px;
+    text-align: center;
+    padding: 2px 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 999px;
+    font-family: 'Exo 2', sans-serif;
+    font-size: 0.62rem;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    color: #94a3b8;
+    background: #ffffff;
+}
+
+.bgm-auto-card.is-active .bgm-auto-state {
+    color: #059669;
+    border-color: rgba(5, 150, 105, 0.45);
+    background: rgba(16, 185, 129, 0.1);
+}
+
+/* 曲目列表 */
+.bgm-track-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: 7px 9px;
+    padding: 2px 4px 4px 2px;
+    scrollbar-width: thin;
+    scrollbar-color: #f6a6bb transparent;
+}
+
+.bgm-track-list::-webkit-scrollbar {
+    width: 7px;
+}
+
+.bgm-track-list::-webkit-scrollbar-thumb {
+    background: #f6a6bb;
+    border-radius: 999px;
+}
+
+.bgm-track-group-title {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 3px 0 0;
+    color: #64748b;
+    font-size: 0.68rem;
+    font-weight: 900;
+    letter-spacing: 0.12em;
+    line-height: 1.2;
+}
+
+.bgm-track-group-title::before {
+    content: '';
+    width: 4px;
+    height: 12px;
+    border-radius: 2px;
+    background: var(--group-accent, #fa709a);
+    transform: skewX(-12deg);
+}
+
+.bgm-track-group-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, rgba(148, 163, 184, 0.35), transparent);
+}
+
+.bgm-track-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    min-height: 43px;
+    padding: 5px 8px 5px 10px;
+    box-sizing: border-box;
+    border: 2px solid #e7edf5;
+    border-radius: 12px;
+    background: #ffffff;
+    color: #1e293b;
+    text-align: left;
+    cursor: pointer;
+    font-family: inherit;
+    overflow: hidden;
+    transition: transform 0.16s, border-color 0.16s, box-shadow 0.16s, background 0.16s;
+}
+
+.bgm-track-row:hover {
+    transform: translateY(-1px);
+    border-color: #cbd5e1;
+    box-shadow: 3px 3px 0 rgba(15, 23, 42, 0.08);
+}
+
+.bgm-track-row:active {
+    transform: translateY(0);
+}
+
+.bgm-track-row.is-auto {
+    border-color: rgba(0, 210, 255, 0.55);
+    background: linear-gradient(90deg, #f4fdff 0%, #ffffff 70%);
+}
+
+.bgm-track-row.is-current {
+    border-color: var(--primary-pink, #fa709a);
+    background: linear-gradient(90deg, #fff2f6 0%, #ffffff 68%, #f0fcff 100%);
+    box-shadow: 4px 4px 0 rgba(250, 112, 154, 0.16);
+}
+
+.bgm-track-accent {
+    position: absolute;
+    left: 0;
+    top: 6px;
+    bottom: 6px;
+    width: 4px;
+    border-radius: 0 3px 3px 0;
+    background: var(--track-accent, #fa709a);
+    opacity: 0.85;
+}
+
+.bgm-track-text {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    line-height: 1.15;
+}
+
+.bgm-track-title {
+    font-size: 0.79rem;
+    font-weight: 900;
+    color: #1e293b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.bgm-track-sub {
+    font-family: 'Rubik', 'Exo 2', sans-serif;
+    font-size: 0.58rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #94a3b8;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.bgm-track-status {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 16px;
+    font-family: 'Exo 2', sans-serif;
+    font-size: 0.56rem;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    color: #94a3b8;
+    white-space: nowrap;
+}
+
+.bgm-track-row.is-current .bgm-track-status {
+    color: var(--primary-pink, #fa709a);
+}
+
+.bgm-track-row.is-auto:not(.is-current) .bgm-track-status {
+    color: #0891b2;
+}
+
+.bgm-mini-eq {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 1.5px;
+    height: 11px;
+}
+
+.bgm-mini-eq i {
+    display: block;
+    width: 2px;
+    border-radius: 1px;
+    background: currentColor;
+    animation: bgm-eq-bounce 0.75s ease-in-out infinite;
+    transform-origin: bottom;
+}
+
+.bgm-mini-eq i:nth-child(1) { height: 5px; animation-delay: -0.15s; }
+.bgm-mini-eq i:nth-child(2) { height: 10px; animation-delay: -0.4s; }
+.bgm-mini-eq i:nth-child(3) { height: 7px; animation-delay: -0.05s; }
+
+.bgm-track-row.is-current:not(.is-playing) .bgm-mini-eq i {
+    animation-play-state: paused;
+    opacity: 0.4;
+}
+
+/* ============================================
+   竖屏布局适配
+   ============================================ */
+
+.battle-layout-portrait .bgm-fab {
+    top: 86px;
+    left: auto;
+    right: 12px;
+    margin-left: 0;
+}
+
+.battle-layout-portrait .bgm-playlist-panel {
+    width: 95%;
+    max-height: 90%;
+    padding: 14px 14px 14px;
+    gap: 10px;
+}
+
+.battle-layout-portrait .bgm-panel-title {
+    font-size: 1.35rem;
+}
+
+.battle-layout-portrait .bgm-track-list {
+    grid-template-columns: 1fr;
+}
+
+.battle-layout-portrait .bgm-now-card {
+    padding: 10px 10px 10px 18px;
+}
+
+.battle-layout-portrait .bgm-now-title {
+    font-size: 0.98rem;
+}
+
+/* 极窄画面下的兜底 */
+@media (max-width: 520px) {
+    .bgm-playlist-panel {
+        padding: 12px;
+        border-radius: 20px;
+    }
+
+    .bgm-track-list {
+        grid-template-columns: 1fr;
+    }
+
+    .bgm-now-controls {
+        gap: 5px;
+    }
+
+    .bgm-ctrl-btn {
+        width: 32px;
+        height: 32px;
+    }
+
+    .bgm-ctrl-btn.primary {
+        width: 38px;
+        height: 38px;
+    }
+}

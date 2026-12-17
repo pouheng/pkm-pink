@@ -1935,6 +1935,7 @@ export class BattleState {
             name: displayName,
             title: typeLabel || '',
             id: imgId,
+            bgm: enemyObj.bgm || enemyObj.music || enemyObj.theme || enemyObj.bgmKey || null,
             lines: {
                 start: lines.start || enemyObj.line || "",
                 win: lines.win || "",

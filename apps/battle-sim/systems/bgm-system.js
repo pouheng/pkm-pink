@@ -1,14 +1,16 @@
 /**
  * ===========================================
- * BGM-SYSTEM.JS - 背景音乐系统
+ * BGM-SYSTEM.JS - 背景音乐 / 战斗歌单系统
  * ===========================================
- * 
+ *
  * 洛迪亚特区 BGM 管理系统
- * 
+ *
  * 职责:
- * - 战斗 BGM 选择 (根据等级/训练家类型)
+ * - 战斗 BGM 选择 (根据对手主题 / 等级 / 训练家类型)
+ * - 玩家手动切歌 (上一首 / 下一首 / 点击歌单 / 暂停)
+ * - 自动模式与手动模式切换
  * - 胜利音乐播放 (野生/训练家)
- * - 动态切歌 (馆主战危机时刻)
+ * - 动态切歌 (危机时刻)
  * - 音频淡入淡出
  */
 
@@ -30,47 +32,121 @@ function getBgmBasePath() {
     return './';
 }
 
-// BGM 文件名配置（不包含路径，路径在播放时动态获取）
-const BGM_FILES = {
-    WILD_LOW:     'wild_01_low_unova.mp3',
-    WILD_MID:     'wild_02_mid_sinnoh.mp3',
-    WILD_HIGH:    'wild_03_ex_areazero.mp3',
-    TIER_1:       'battle_01_raw.mp3',
-    TIER_2:       'battle_02_standard.mp3',
-    TIER_3_MAIN:  'battle_03_gym_main.mp3',
-    TIER_3_LAST:  'battle_03_gym_crisis.mp3',
-    TIER_4:       'battle_04_elite.mp3',
-    TIER_5_BOSS:  'battle_05_legend.mp3',
-    WIN_WILD:     'win_01_wild.mp3',
-    WIN_TRAINER:  'win_02_trainer.mp3'
-};
+// 歌单目录（顺序即歌单显示顺序，也是上一首/下一首的顺序）
+const BGM_TRACK_LIST = [
+    {
+        key: 'WILD_LOW',
+        filename: 'wild_01_low_unova.mp3',
+        title: '旷野 · 初阶',
+        subtitle: 'Unova Wild',
+        group: 'wild',
+        groupLabel: '野外战',
+        accent: '#4ade80'
+    },
+    {
+        key: 'WILD_MID',
+        filename: 'wild_02_mid_sinnoh.mp3',
+        title: '旷野 · 中阶',
+        subtitle: 'Sinnoh Wild',
+        group: 'wild',
+        groupLabel: '野外战',
+        accent: '#38bdf8'
+    },
+    {
+        key: 'WILD_HIGH',
+        filename: 'wild_03_ex_areazero.mp3',
+        title: '旷野 · 高阶',
+        subtitle: 'Area Zero Wild',
+        group: 'wild',
+        groupLabel: '野外战',
+        accent: '#a78bfa'
+    },
+    {
+        key: 'TIER_1',
+        filename: 'battle_01_raw.mp3',
+        title: '训练家战 · 初阶',
+        subtitle: 'Raw Battle',
+        group: 'trainer',
+        groupLabel: '训练家战',
+        accent: '#fbbf24'
+    },
+    {
+        key: 'TIER_2',
+        filename: 'battle_02_standard.mp3',
+        title: '训练家战 · 标准',
+        subtitle: 'Standard Battle',
+        group: 'trainer',
+        groupLabel: '训练家战',
+        accent: '#fb923c'
+    },
+    {
+        key: 'TIER_3_MAIN',
+        filename: 'battle_03_gym_main.mp3',
+        title: '馆主战 · 主旋律',
+        subtitle: 'Gym Leader',
+        group: 'trainer',
+        groupLabel: '训练家战',
+        accent: '#ff5e78'
+    },
+    {
+        key: 'TIER_3_LAST',
+        filename: 'battle_03_gym_crisis.mp3',
+        title: '馆主战 · 绝境',
+        subtitle: 'Gym Crisis',
+        group: 'trainer',
+        groupLabel: '训练家战',
+        accent: '#f43f5e'
+    },
+    {
+        key: 'TIER_4',
+        filename: 'battle_04_elite.mp3',
+        title: '四天王战 · 高阶层',
+        subtitle: 'Elite Four',
+        group: 'trainer',
+        groupLabel: '训练家战',
+        accent: '#818cf8'
+    },
+    {
+        key: 'TIER_5_BOSS',
+        filename: 'battle_05_legend.mp3',
+        title: '冠军战 · 传说',
+        subtitle: 'Champion / Legend',
+        group: 'trainer',
+        groupLabel: '训练家战',
+        accent: '#facc15'
+    },
+    {
+        key: 'WIN_WILD',
+        filename: 'win_01_wild.mp3',
+        title: '胜利 · 野外',
+        subtitle: 'Victory Wild',
+        group: 'victory',
+        groupLabel: '胜利曲',
+        accent: '#4ade80'
+    },
+    {
+        key: 'WIN_TRAINER',
+        filename: 'win_02_trainer.mp3',
+        title: '胜利 · 训练家',
+        subtitle: 'Victory Trainer',
+        group: 'victory',
+        groupLabel: '胜利曲',
+        accent: '#facc15'
+    }
+];
 
-// 动态获取 BGM 完整路径
-function getBgmPath(key) {
-    const basePath = getBgmBasePath();
-    const filename = BGM_FILES[key];
-    return filename ? `${basePath}data/bgm/${filename}` : null;
-}
+// 兼容旧代码：BGM_FILES / BGM_INDEX / BGM_VOLUME_CONFIG
+const BGM_FILES = {};
+const BGM_INDEX = {};
+const BGM_TRACK_BY_KEY = {};
 
-// BGM_INDEX 现在存储 key 而不是完整 URL，实际路径通过 getBgmPath() 动态获取
-const BGM_INDEX = {
-    WILD_LOW:     'WILD_LOW',
-    WILD_MID:     'WILD_MID',
-    WILD_HIGH:    'WILD_HIGH',
-    TIER_1:       'TIER_1',
-    TIER_2:       'TIER_2',
-    TIER_3_MAIN:  'TIER_3_MAIN',
-    TIER_3_LAST:  'TIER_3_LAST',
-    TIER_4:       'TIER_4',
-    TIER_5_BOSS:  'TIER_5_BOSS',
-    WIN_WILD:     'WIN_WILD',
-    WIN_TRAINER:  'WIN_TRAINER'
-};
+BGM_TRACK_LIST.forEach((track) => {
+    BGM_FILES[track.key] = track.filename;
+    BGM_INDEX[track.key] = track.key;
+    BGM_TRACK_BY_KEY[track.key] = track;
+});
 
-// ============================================
-// BGM 音量配置表 (0.0 - 1.0) - 使用 key 作为索引
-// ============================================
-
+// BGM 音量配置表 (0.0 - 1.0)
 const BGM_VOLUME_CONFIG = {
     'WILD_LOW':     0.25,
     'WILD_MID':     0.28,
@@ -86,6 +162,147 @@ const BGM_VOLUME_CONFIG = {
 };
 
 // ============================================
+// 对手主题曲配置
+// ============================================
+// 命中时系统会优先播放对手专属主题（按名字 / 别名匹配）。
+// 以后要新增真正的独立曲目，只要把 mp3 放进 data/bgm、登记进
+// BGM_TRACK_LIST，再把这里的 track 改成新 key 即可。
+
+const OPPONENT_THEMES = [
+    { track: 'TIER_5_BOSS', title: '赤红 · 塔顶最终试炼', aliases: ['red', '赤红', '赤紅', 'redchampion'] },
+    { track: 'TIER_5_BOSS', title: '青绿 · 宿敌决战', aliases: ['blue', 'green', '青绿', '青綠', 'oakrival'] },
+    { track: 'TIER_5_BOSS', title: '竹兰 · 冠军战', aliases: ['cynthia', 'shirona', '竹兰', '竹蘭', '希罗娜', '希羅娜', '辛西娅'] },
+    { track: 'TIER_5_BOSS', title: '大吾 · 冠军战', aliases: ['steven', 'stevenstone', '大吾', 'daigo'] },
+    { track: 'TIER_5_BOSS', title: '丹帝 · 冠军战', aliases: ['leon', '丹帝'] },
+    { track: 'TIER_5_BOSS', title: '小优 · 冠军战', aliases: ['gloria', '小优', '小優', 'yuuri'] },
+    { track: 'TIER_5_BOSS', title: '妮莫 · 三皇战', aliases: ['nemona', '妮莫', 'ネモ'] },
+    { track: 'TIER_5_BOSS', title: '乌栗 · 蓝之圆盘', aliases: ['kieran', '乌栗', '烏栗'] },
+    { track: 'TIER_4', title: '阿渡 · 龙之冠军', aliases: ['lance', '阿渡', 'wataru'] },
+    { track: 'TIER_4', title: '卡露妮 · 冠军战', aliases: ['diantha', '卡露妮', '卡露乃', 'carnet'] },
+    { track: 'TIER_4', title: '艾莉丝 · 三皇战', aliases: ['iris', '艾莉丝', '艾莉絲', '爱丽丝', '愛麗絲'] },
+    { track: 'TIER_4', title: '露莎米奈 · 理事长战', aliases: ['lusamine', '露莎米奈', '露莎米那', '露莎米恩', '卢莎米奈', 'ルザミーネ'] },
+    { track: 'TIER_4', title: '奇巴纳 · 塔顶守关', aliases: ['raihan', '奇巴纳', '奇巴納', 'kibana'] },
+    { track: 'TIER_4', title: '梨花 · 四天王战', aliases: ['karen', '梨花'] },
+    { track: 'TIER_4', title: '小光 · 神奥冠军', aliases: ['dawn', '小光', 'ヒカリ'] },
+    { track: 'TIER_4', title: '瑟蕾娜 · 卡洛斯冠军', aliases: ['serena', '瑟蕾娜', '莎莉娜', 'セレナ'] },
+    { track: 'TIER_4', title: '美月 · 阿罗拉冠军', aliases: ['selene', '美月', 'ミヅキ'] },
+    { track: 'TIER_4', title: '小青 · 帕底亚冠军', aliases: ['juliana', '小青', 'アオイ'] },
+    { track: 'TIER_4', title: '小照 · 洗翠战', aliases: ['akari', '小照', 'ショウ'] },
+    { track: 'TIER_4', title: '鸣依 · 合众冠军', aliases: ['rosa', '鸣依', '鳴依', 'mei', 'メイ'] },
+    { track: 'TIER_3_MAIN', title: '莉佳 · 馆主战', aliases: ['erika', '莉佳', '艾莉嘉', 'エリカ'] },
+    { track: 'TIER_3_MAIN', title: '奇树 · 馆主战', aliases: ['iono', '奇树', '奇樹', 'ナンジャモ'] },
+    { track: 'TIER_3_MAIN', title: '霍米加 · 馆主战', aliases: ['roxie', 'homika', '霍米加', '霍米卡', 'ホミカ'] },
+    { track: 'TIER_3_MAIN', title: '露璃娜 · 馆主战', aliases: ['nessa', '露璃娜', 'ルリナ'] },
+    { track: 'TIER_3_MAIN', title: '玛俐 · 馆主战', aliases: ['marnie', '玛俐', '瑪俐', '真俐', 'マリィ'] },
+    { track: 'TIER_3_MAIN', title: '彩豆 · 馆主战', aliases: ['bea', 'saito', '彩豆', 'サイトウ'] },
+    { track: 'TIER_3_MAIN', title: '风露 · 馆主战', aliases: ['skyla', '风露', '風露', 'フウロ'] },
+    { track: 'TIER_3_MAIN', title: '阿塞萝拉 · 馆主战', aliases: ['acerola', '阿塞萝拉', '阿塞蘿拉', 'アセロラ'] },
+    { track: 'TIER_3_MAIN', title: '紫竽 · 馆主战', aliases: ['lacey', '紫竽', 'タロ'] },
+    { track: 'TIER_3_MAIN', title: '小霞 · 馆主战', aliases: ['misty', '小霞', 'カスミ'] },
+    { track: 'TIER_3_MAIN', title: '小遥 · 协调战', aliases: ['may', '小遥', '小遙', 'ハルカ'] },
+    { track: 'TIER_3_MAIN', title: '珠贝 · 场长战', aliases: ['irida', '珠贝', '珠貝', 'カイ'] },
+    { track: 'TIER_3_MAIN', title: '玛奥 · 场长战', aliases: ['mallow', '玛奥', '瑪奧', 'マオ'] },
+    { track: 'TIER_3_MAIN', title: '水莲 · 场长战', aliases: ['lana', '水莲', '水蓮', 'スイレン'] },
+    { track: 'TIER_3_MAIN', title: '满充 · 宿命战', aliases: ['wally', '满充', '滿充'] },
+    { track: 'TIER_2', title: '索妮亚 · 研究员战', aliases: ['sonia', '索妮亚', '索妮亞', 'ソニア'] },
+    { track: 'TIER_2', title: '莉莉艾 · 同行战', aliases: ['lillie', '莉莉艾', '莉莉安', '莉莉爱', 'リーリエ'] },
+    { track: 'TIER_2', title: '灵异迷 · 幽灵战', aliases: ['hex', 'hexmaniac', '灵异迷', '靈異迷', '海可丝', 'オカルトマニア'] }
+];
+
+// 玩家/旧代码里可能使用的显式主题名或 track key
+function resolveExplicitTrack(value) {
+    if (!value) return null;
+    const raw = String(value).trim();
+    if (!raw) return null;
+    const upper = raw.toUpperCase().replace(/[\s-]+/g, '_');
+    // 直接 key 或常见别名
+    const keyAliases = {
+        WILD: 'WILD_LOW',
+        WILD_LOW: 'WILD_LOW',
+        WILD_MID: 'WILD_MID',
+        WILD_HIGH: 'WILD_HIGH',
+        TIER_1: 'TIER_1',
+        TIER_2: 'TIER_2',
+        TIER_3: 'TIER_3_MAIN',
+        TIER_3_MAIN: 'TIER_3_MAIN',
+        TIER_3_LAST: 'TIER_3_LAST',
+        CRISIS: 'TIER_3_LAST',
+        TIER_4: 'TIER_4',
+        ELITE: 'TIER_4',
+        TIER_5: 'TIER_5_BOSS',
+        TIER_5_BOSS: 'TIER_5_BOSS',
+        BOSS: 'TIER_5_BOSS',
+        CHAMPION: 'TIER_5_BOSS',
+        LEGEND: 'TIER_5_BOSS',
+        WIN_WILD: 'WIN_WILD',
+        WIN_TRAINER: 'WIN_TRAINER'
+    };
+    if (keyAliases[upper] && BGM_TRACK_BY_KEY[keyAliases[upper]]) return keyAliases[upper];
+    const lower = raw.toLowerCase();
+    for (const theme of OPPONENT_THEMES) {
+        if (opponentMatchesAlias(lower, raw, theme.aliases)) return theme.track;
+    }
+    return null;
+}
+
+function normalizeSourceForms(text) {
+    const raw = String(text || '').trim().toLowerCase();
+    const keep = '[^a-z0-9\\u3040-\\u30ff\\u3400-\\u9fff]';
+    return {
+        raw,
+        compact: raw.replace(new RegExp(keep, 'g'), ''),
+        tokens: raw.split(new RegExp(`${keep}+`)).filter(Boolean)
+    };
+}
+
+function opponentMatchesAlias(lowerRaw, original, aliases) {
+    const forms = normalizeSourceForms(lowerRaw || original);
+    if (!forms.raw) return false;
+    const keep = '[^a-z0-9\\u3040-\\u30ff\\u3400-\\u9fff]';
+    for (const alias of aliases || []) {
+        const normalizedAlias = String(alias || '').trim().toLowerCase();
+        if (!normalizedAlias) continue;
+        if (/^[a-z0-9]+$/.test(normalizedAlias)) {
+            if (forms.tokens.includes(normalizedAlias)) return true;
+        } else {
+            const compactAlias = normalizedAlias.replace(new RegExp(keep, 'g'), '');
+            if (compactAlias && forms.compact.includes(compactAlias)) return true;
+        }
+    }
+    return false;
+}
+
+function findOpponentTheme(...sources) {
+    for (const source of sources) {
+        if (!source) continue;
+        const text = String(source);
+        for (const theme of OPPONENT_THEMES) {
+            if (opponentMatchesAlias(text, text, theme.aliases)) return theme;
+        }
+    }
+    return null;
+}
+
+// 动态获取 BGM 完整路径
+function getBgmPath(key) {
+    const basePath = getBgmBasePath();
+    const filename = BGM_FILES[key];
+    return filename ? `${basePath}data/bgm/${filename}` : null;
+}
+
+function getTrackMeta(key) {
+    const meta = BGM_TRACK_BY_KEY[key];
+    return meta ? {
+        ...meta,
+        volume: BGM_VOLUME_CONFIG[key] ?? 0.25
+    } : null;
+}
+
+function getPlaylistTracks() {
+    return BGM_TRACK_LIST.map((track) => ({ ...track }));
+}
+
+// ============================================
 // BGM 播放器状态
 // ============================================
 
@@ -93,160 +310,397 @@ const BgmPlayer = {
     currentAudio: null,
     currentKey: null,
     defaultVolume: 0.25,
-    
-    // key: BGM_INDEX 中的 key (如 'WILD_LOW', 'TIER_1')
-    play(key, loop = true, fadeInDuration = 500) {
-        // 【全局开关】BGM 系统关闭时不播放
-        if (typeof window !== 'undefined' && window.GAME_SETTINGS && !window.GAME_SETTINGS.enableBGM) {
+    paused: false,
+    loop: true,
+    autoMode: true,
+    manualKey: null,
+    autoSelection: null,
+    victoryPlaying: false,
+    autoplayBlocked: false,
+
+    play(key, loop = true, fadeInDuration = 500, options = {}) {
+        const force = options.force === true;
+        // 【全局开关】BGM 系统关闭时不自动播放；玩家手动点歌可强制播放
+        if (!force && typeof window !== 'undefined' && window.GAME_SETTINGS && !window.GAME_SETTINGS.enableBGM) {
             console.log('[BGM] Disabled by GAME_SETTINGS');
-            return;
+            return false;
         }
-        
-        // 如果正在播放相同的 BGM 且未暂停，跳过
-        if (this.currentAudio && this.currentKey === key && !this.currentAudio.paused) {
-            console.log('[BGM] Already playing:', key);
-            return;
-        }
-        
-        // 动态获取完整路径
+
         const url = getBgmPath(key);
         if (!url) {
             console.warn('[BGM] Unknown key:', key);
-            return;
+            return false;
         }
-        
-        // 停止当前播放的 BGM
-        this.stop(0);
-        
+
+        // 如果正在播放相同的 BGM 且未暂停，跳过
+        if (this.currentAudio && this.currentKey === key && !this.currentAudio.paused && !options.restart) {
+            console.log('[BGM] Already playing:', key);
+            return true;
+        }
+
+        // 停止当前播放的 BGM (立即停止旧 audio，避免淡出误停新曲)
+        this._disposeCurrentAudio(0);
+
         console.log('[BGM] Starting playback:', key, '->', url);
-        
+
         try {
-            this.currentAudio = new Audio(url);
+            const audio = new Audio(url);
+            audio.loop = loop;
+            audio.volume = 0;
+            audio.preload = 'auto';
+            this.currentAudio = audio;
             this.currentKey = key;
-            this.currentAudio.loop = loop;
-            this.currentAudio.volume = 0;
-            
-            const playPromise = this.currentAudio.play();
+            this.paused = false;
+            this.loop = loop;
+            this.autoplayBlocked = false;
+
+            audio.addEventListener('ended', () => {
+                if (this.currentAudio !== audio) return;
+                this.paused = true;
+                this._notify();
+            });
+
+            const playPromise = audio.play();
             if (playPromise !== undefined) {
                 playPromise.then(() => {
+                    if (this.currentAudio === audio) {
+                        this.autoplayBlocked = false;
+                        this.paused = false;
+                        this._notify();
+                    }
                     console.log('[BGM] Playback started successfully');
-                }).catch(err => {
+                }).catch((err) => {
+                    if (this.currentAudio === audio) {
+                        this.paused = true;
+                        this.autoplayBlocked = true;
+                        this._notify();
+                    }
                     console.warn('[BGM] Autoplay blocked:', err);
                 });
             }
-            
-            // 使用配置表中的音量，如果没有配置则使用默认值
-            const targetVolume = BGM_VOLUME_CONFIG[key] || this.defaultVolume;
+
+            const targetVolume = options.volume ?? BGM_VOLUME_CONFIG[key] ?? this.defaultVolume;
             this._fadeIn(fadeInDuration, targetVolume);
+            this._notify();
+            return true;
         } catch (err) {
             console.error('[BGM] Play error:', err);
+            return false;
         }
     },
-    
+
     stop(fadeOutDuration = 300) {
-        if (!this.currentAudio) return;
-        
-        if (fadeOutDuration > 0) {
-            this._fadeOut(fadeOutDuration, () => {
-                if (this.currentAudio) {
-                    this.currentAudio.pause();
-                    this.currentAudio = null;
-                    this.currentKey = null;
-                }
+        this._disposeCurrentAudio(fadeOutDuration);
+        this.paused = false;
+        this.victoryPlaying = false;
+        this._notify();
+    },
+
+    _disposeCurrentAudio(fadeOutDuration = 0) {
+        const audio = this.currentAudio;
+        this.currentAudio = null;
+        this.currentKey = null;
+        this.paused = false;
+        if (!audio) return;
+        if (fadeOutDuration > 0 && typeof requestAnimationFrame === 'function') {
+            this._fadeOutAudio(audio, fadeOutDuration, () => {
+                try { audio.pause(); } catch (_) {}
             });
         } else {
-            this.currentAudio.pause();
-            this.currentAudio = null;
-            this.currentKey = null;
+            try { audio.pause(); } catch (_) {}
         }
     },
-    
-    // key: BGM_INDEX 中的 key
+
     crossFade(key, loop = true) {
-        if (this.currentKey === key) return;
-        
+        if (this.currentKey === key && this.currentAudio && !this.currentAudio.paused) return true;
+
         const url = getBgmPath(key);
         if (!url) {
             console.warn('[BGM] Unknown key for crossFade:', key);
-            return;
+            return false;
         }
-        
+        if (typeof window !== 'undefined' && window.GAME_SETTINGS && !window.GAME_SETTINGS.enableBGM) {
+            return false;
+        }
+
         const oldAudio = this.currentAudio;
-        
         try {
             const newAudio = new Audio(url);
             newAudio.loop = loop;
             newAudio.volume = 0;
-            
+            newAudio.preload = 'auto';
+
+            this.currentAudio = newAudio;
+            this.currentKey = key;
+            this.paused = false;
+            this.loop = loop;
+            this.autoplayBlocked = false;
+
+            newAudio.addEventListener('ended', () => {
+                if (this.currentAudio !== newAudio) return;
+                this.paused = true;
+                this._notify();
+            });
+
+            const targetVolume = BGM_VOLUME_CONFIG[key] ?? this.defaultVolume;
             newAudio.play().then(() => {
-                if (oldAudio) {
+                if (this.currentAudio === newAudio) {
+                    this.paused = false;
+                    this.autoplayBlocked = false;
+                    this._notify();
+                }
+                if (oldAudio && oldAudio !== newAudio) {
                     this._fadeOutAudio(oldAudio, 800, () => {
-                        oldAudio.pause();
+                        try { oldAudio.pause(); } catch (_) {}
                     });
                 }
-                this.currentAudio = newAudio;
-                this.currentKey = key;
-                const targetVolume = BGM_VOLUME_CONFIG[key] || this.defaultVolume;
-                this._fadeIn(800, targetVolume);
-            }).catch(err => {
-                console.warn('[BGM] 切换失败:', err.message);
+                this._fadeInAudio(newAudio, 800, targetVolume);
+                this._notify();
+            }).catch((err) => {
+                if (this.currentAudio === newAudio) {
+                    this.paused = true;
+                    this.autoplayBlocked = true;
+                    this._notify();
+                }
+                console.warn('[BGM] 切换失败:', err && err.message ? err.message : err);
             });
+            return true;
         } catch (e) {
-            console.warn('[BGM] 切换音频失败:', e.message);
+            console.warn('[BGM] 切换音频失败:', e && e.message ? e.message : e);
+            return false;
         }
     },
-    
+
+    pause() {
+        if (!this.currentAudio) return;
+        try { this.currentAudio.pause(); } catch (_) {}
+        this.paused = true;
+        this._notify();
+    },
+
+    resume() {
+        if (!this.currentAudio) return false;
+        try {
+            this.paused = false;
+            this.autoplayBlocked = false;
+            const result = this.currentAudio.play();
+            if (result && typeof result.then === 'function') {
+                result.then(() => {
+                    this.paused = false;
+                    this.autoplayBlocked = false;
+                    this._notify();
+                }).catch((err) => {
+                    this.paused = true;
+                    console.warn('[BGM] Resume blocked:', err);
+                    this._notify();
+                });
+            }
+            this._notify();
+            return true;
+        } catch (err) {
+            this.paused = true;
+            console.warn('[BGM] Resume error:', err);
+            return false;
+        }
+    },
+
+    togglePause() {
+        if (!this.currentAudio) {
+            const fallbackKey = this.manualKey
+                || (this.autoSelection && this.autoSelection.key)
+                || 'TIER_1';
+            const played = this.play(fallbackKey, true, 250, { force: true });
+            if (played && this.autoMode) {
+                this.victoryPlaying = false;
+            }
+            this._notify();
+            return played;
+        }
+        if (this.currentAudio.paused) return this.resume();
+        this.pause();
+        return true;
+    },
+
+    isPlaying() {
+        return Boolean(this.currentAudio && !this.currentAudio.paused);
+    },
+
+    /** 玩家点选歌单：进入手动模式并播放该曲 */
+    selectTrack(key) {
+        if (!BGM_TRACK_BY_KEY[key]) {
+            console.warn('[BGM] Unknown playlist key:', key);
+            return false;
+        }
+        this.autoMode = false;
+        this.manualKey = key;
+        this.victoryPlaying = false;
+
+        if (this.currentKey === key && this.currentAudio) {
+            if (this.currentAudio.paused) this.resume();
+            else this._notify();
+            return true;
+        }
+        return this.play(key, true, 250, { force: true, restart: true });
+    },
+
+    selectAdjacent(step) {
+        const keys = BGM_TRACK_LIST.map((track) => track.key);
+        if (!keys.length) return false;
+        const anchor = this.currentKey
+            || this.manualKey
+            || (this.autoSelection && this.autoSelection.key)
+            || keys[0];
+        let index = keys.indexOf(anchor);
+        if (index < 0) index = 0;
+        const nextIndex = (index + step + keys.length) % keys.length;
+        return this.selectTrack(keys[nextIndex]);
+    },
+
+    previousTrack() {
+        return this.selectAdjacent(-1);
+    },
+
+    nextTrack() {
+        return this.selectAdjacent(1);
+    },
+
+    /** 回到系统自动选曲 */
+    setAutoMode(enabled = true) {
+        if (!enabled) {
+            this.autoMode = false;
+            this.manualKey = this.currentKey;
+            this._notify();
+            return;
+        }
+        this.autoMode = true;
+        this.manualKey = null;
+        this.victoryPlaying = false;
+        if (typeof window !== 'undefined' && window.GAME_SETTINGS && !window.GAME_SETTINGS.enableBGM) {
+            this._disposeCurrentAudio(200);
+            this._notify();
+            return;
+        }
+        const battleObj = getBattleObject();
+        if (battleObj) {
+            const wasCrisis = Boolean(this.autoSelection && this.autoSelection.isCrisis);
+            this.autoSelection = resolveBattleSelection(battleObj, { isCrisis: wasCrisis });
+            this.play(this.autoSelection.key, true, 400);
+        } else if (this.currentAudio && !this.isPlaying()) {
+            this.resume();
+        }
+        this._notify();
+    },
+
     setVolume(vol) {
         this.defaultVolume = Math.max(0, Math.min(1, vol));
         if (this.currentAudio) {
             this.currentAudio.volume = this.defaultVolume;
         }
+        this._notify();
     },
-    
+
+    setAutoSelection(selection) {
+        this.autoSelection = selection || null;
+        this._notify();
+    },
+
     _fadeIn(duration, targetVolume = null) {
         if (!this.currentAudio) return;
-        const startTime = Date.now();
         const volume = targetVolume !== null ? targetVolume : this.defaultVolume;
-        
+        this._fadeInAudio(this.currentAudio, duration, volume);
+    },
+
+    _fadeInAudio(audio, duration, targetVolume = null) {
+        if (!audio) return;
+        const volume = targetVolume !== null ? targetVolume : this.defaultVolume;
+        if (typeof requestAnimationFrame !== 'function' || !(duration > 0)) {
+            audio.volume = volume;
+            return;
+        }
+        const startTime = Date.now();
         const fade = () => {
-            if (!this.currentAudio) return;
+            if (!audio || (this.currentAudio !== audio && audio.paused)) return;
             const elapsed = Date.now() - startTime;
             const progress = Math.min(1, elapsed / duration);
-            this.currentAudio.volume = volume * progress;
+            audio.volume = volume * progress;
             if (progress < 1) requestAnimationFrame(fade);
         };
         requestAnimationFrame(fade);
     },
-    
+
     _fadeOut(duration, callback) {
-        if (!this.currentAudio) {
+        const audio = this.currentAudio;
+        if (!audio) {
             if (callback) callback();
             return;
         }
-        this._fadeOutAudio(this.currentAudio, duration, callback);
+        this._fadeOutAudio(audio, duration, callback);
     },
-    
+
     _fadeOutAudio(audio, duration, callback) {
+        if (!audio) {
+            if (callback) callback();
+            return;
+        }
+        if (typeof requestAnimationFrame !== 'function' || !(duration > 0)) {
+            if (callback) callback();
+            return;
+        }
         const startTime = Date.now();
         const startVolume = audio.volume;
-        
         const fade = () => {
             const elapsed = Date.now() - startTime;
             const progress = Math.min(1, elapsed / duration);
             audio.volume = startVolume * (1 - progress);
-            if (progress < 1) {
-                requestAnimationFrame(fade);
-            } else {
-                if (callback) callback();
-            }
+            if (progress < 1) requestAnimationFrame(fade);
+            else if (callback) callback();
         };
         requestAnimationFrame(fade);
+    },
+
+    getPlaylist() {
+        return getPlaylistTracks();
+    },
+
+    getState() {
+        return {
+            currentKey: this.currentKey,
+            currentTrack: getTrackMeta(this.currentKey),
+            playing: this.isPlaying(),
+            paused: Boolean(this.paused || (this.currentAudio && this.currentAudio.paused)),
+            mode: this.autoMode ? 'auto' : 'manual',
+            autoMode: this.autoMode,
+            manualKey: this.manualKey,
+            autoSelection: this.autoSelection,
+            victoryPlaying: this.victoryPlaying,
+            autoplayBlocked: this.autoplayBlocked
+        };
+    },
+
+    _notify() {
+        if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') return;
+        try {
+            const detail = this.getState();
+            if (typeof CustomEvent === 'function') {
+                window.dispatchEvent(new CustomEvent('pkm-bgm-change', { detail }));
+            } else {
+                const event = document.createEvent('CustomEvent');
+                event.initCustomEvent('pkm-bgm-change', false, false, detail);
+                window.dispatchEvent(event);
+            }
+        } catch (_) {}
     }
 };
 
 // ============================================
 // BGM 选择逻辑
 // ============================================
+
+function getBattleObject() {
+    if (typeof window !== 'undefined' && window.battle) return window.battle;
+    if (typeof battle !== 'undefined' && battle) return battle;
+    return null;
+}
 
 function getBattleBgm(avgLevel, isTrainer, isCrisis = false) {
     if (!isTrainer) {
@@ -270,70 +724,178 @@ function getPartyAvgLevel(party) {
     return Math.round(total / party.length);
 }
 
+function isCrisisMoment(battleObj, trainer, enemyParty) {
+    if (!battleObj || !trainer || trainer.id === 'wild') return false;
+    if (!Array.isArray(enemyParty) || enemyParty.length === 0) return false;
+    const totalEnemies = enemyParty.length;
+    const aliveCount = enemyParty.filter((p) => (p.currHp ?? p.hp ?? 1) > 0).length;
+    if (totalEnemies <= 2) return false;
+    if (totalEnemies >= 3 && totalEnemies <= 5) return aliveCount === 1;
+    if (totalEnemies === 6) return aliveCount <= 2;
+    return false;
+}
+
+/**
+ * 依当前战斗情况决定自动播放的曲目。
+ * 判定顺序：对手主题 -> 显式指定 bgm -> 等级 / 训练家类型 -> 危机时刻
+ */
+function resolveBattleSelection(battleObj, options = {}) {
+    const trainer = battleObj && battleObj.trainer ? battleObj.trainer : {};
+    const enemyParty = Array.isArray(battleObj?.enemyParty) ? battleObj.enemyParty : [];
+    const avgLevel = getPartyAvgLevel(enemyParty);
+    const trainerTitle = String(trainer.title || '').toLowerCase();
+    const isWild = !battleObj || !trainer.id || trainer.id === 'wild' || trainerTitle === 'wild';
+    const opponentName = trainer.name || trainer.title || 'Unknown';
+
+    if (isWild) {
+        const key = getBattleBgm(avgLevel, false, false);
+        const meta = getTrackMeta(key);
+        return {
+            key,
+            title: meta ? meta.title : key,
+            label: `野外遭遇 · 平均 Lv.${avgLevel}`,
+            themeTitle: null,
+            reason: 'wild',
+            isWild: true,
+            isCrisis: false,
+            opponentName,
+            avgLevel
+        };
+    }
+
+    const explicitKey = resolveExplicitTrack(trainer.bgm || trainer.music || trainer.theme || trainer.bgmKey);
+    const matchedTheme = findOpponentTheme(trainer.name, trainer.id);
+    let key;
+    let themeTitle = null;
+    let reason = 'level';
+
+    if (explicitKey) {
+        key = explicitKey;
+        reason = 'explicit';
+    } else if (matchedTheme) {
+        key = matchedTheme.track;
+        themeTitle = matchedTheme.title;
+        reason = 'theme';
+    } else {
+        key = getBattleBgm(avgLevel, true, false);
+        reason = 'level';
+    }
+
+    let isCrisis = options.isCrisis === true;
+    let label;
+    if (themeTitle) {
+        label = `对手主题：${themeTitle}`;
+    } else if (reason === 'explicit') {
+        const meta = getTrackMeta(key);
+        label = `指定曲目：${meta ? meta.title : key}`;
+    } else if (avgLevel >= 85) {
+        label = `冠军级对手 · 平均 Lv.${avgLevel}`;
+    } else if (avgLevel >= 70) {
+        label = `高阶层对手 · 平均 Lv.${avgLevel}`;
+    } else if (avgLevel >= 50) {
+        label = `馆主级对手 · 平均 Lv.${avgLevel}`;
+    } else if (avgLevel >= 25) {
+        label = `标准训练家战 · 平均 Lv.${avgLevel}`;
+    } else {
+        label = `初阶训练家战 · 平均 Lv.${avgLevel}`;
+    }
+
+    if (isCrisis && (key === 'TIER_3_MAIN' || key === 'TIER_4')) {
+        key = 'TIER_3_LAST';
+        isCrisis = true;
+        label = `${label} · 绝境反击`;
+    } else {
+        isCrisis = false;
+    }
+
+    const meta = getTrackMeta(key);
+    return {
+        key,
+        title: meta ? meta.title : key,
+        label,
+        themeTitle,
+        reason,
+        isWild: false,
+        isCrisis,
+        opponentName,
+        avgLevel
+    };
+}
+
 function playBattleBgm() {
-    if (typeof battle === 'undefined' || !battle) {
+    const battleObj = getBattleObject();
+    if (!battleObj) {
         console.warn('[BGM] battle 对象未定义');
         return;
     }
-    
-    const enemyParty = battle.enemyParty || [];
+
+    const enemyParty = battleObj.enemyParty || [];
     if (enemyParty.length === 0) {
         console.warn('[BGM] 敌方队伍为空，延迟 100ms 重试');
         setTimeout(playBattleBgm, 100);
         return;
     }
-    
-    const avgLevel = getPartyAvgLevel(enemyParty);
-    const isTrainer = battle.trainer && battle.trainer.id !== 'wild';
-    
-    const bgmUrl = getBattleBgm(avgLevel, isTrainer, false);
-    console.log(`[BGM] 战斗开始 - 平均等级: ${avgLevel}, 训练家: ${isTrainer}, 队伍数: ${enemyParty.length}`);
-    console.log(`[BGM] 播放: ${bgmUrl}`);
-    
-    BgmPlayer.play(bgmUrl, true);
+
+    BgmPlayer.autoMode = true;
+    BgmPlayer.manualKey = null;
+    BgmPlayer.victoryPlaying = false;
+    const selection = resolveBattleSelection(battleObj, { isCrisis: false });
+    BgmPlayer.autoSelection = selection;
+
+    const isTrainer = !selection.isWild;
+    console.log(`[BGM] 战斗开始 - 平均等级: ${selection.avgLevel}, 训练家: ${isTrainer}, 队伍数: ${enemyParty.length}, 选中: ${selection.key} (${selection.label})`);
+    BgmPlayer.play(selection.key, true, 500);
 }
 
 function checkCrisisBgm() {
-    if (typeof battle === 'undefined' || !battle) return;
-    
-    const enemyParty = battle.enemyParty || [];
-    const avgLevel = getPartyAvgLevel(enemyParty);
-    const isTrainer = battle.trainer && battle.trainer.id !== 'wild';
-    
-    // 只在 Tier 3 (50-69级) 和 Tier 4 (70-84级) 触发危机 BGM
-    if (!isTrainer || avgLevel < 50 || avgLevel >= 85) return;
-    
-    const totalEnemies = enemyParty.length;
-    const aliveEnemies = enemyParty.filter(p => p.currHp > 0);
-    const aliveCount = aliveEnemies.length;
-    
-    // 根据队伍总数决定触发时机
-    let shouldTriggerCrisis = false;
-    
-    if (totalEnemies <= 2) {
-        // 1-2只: 不播放危机 BGM
-        shouldTriggerCrisis = false;
-    } else if (totalEnemies >= 3 && totalEnemies <= 5) {
-        // 3-5只: 最后一只时播放
-        shouldTriggerCrisis = (aliveCount === 1);
-    } else if (totalEnemies === 6) {
-        // 6只: 最后两只时播放
-        shouldTriggerCrisis = (aliveCount <= 2);
-    }
-    
-    if (shouldTriggerCrisis) {
-        const crisisBgm = BGM_INDEX.TIER_3_LAST;
-        if (BgmPlayer.currentKey !== crisisBgm) {
-            console.log(`[BGM] 危机时刻！队伍: ${totalEnemies}只, 剩余: ${aliveCount}只, 切换BGM`);
-            BgmPlayer.crossFade(crisisBgm, true);
+    const battleObj = getBattleObject();
+    if (!battleObj) return;
+    if (battleObj.phase === 'ended') return;
+    if (BgmPlayer.victoryPlaying) return;
+
+    const trainer = battleObj.trainer;
+    const enemyParty = battleObj.enemyParty || [];
+    if (!trainer || trainer.id === 'wild') return;
+
+    const shouldTriggerCrisis = isCrisisMoment(battleObj, trainer, enemyParty);
+    if (!shouldTriggerCrisis) return;
+
+    const selection = resolveBattleSelection(battleObj, { isCrisis: true });
+    if (!selection.isCrisis) return;
+    BgmPlayer.autoSelection = selection;
+    if (BgmPlayer.autoMode) {
+        if (BgmPlayer.currentKey !== selection.key) {
+            console.log(`[BGM] 危机时刻！切换BGM -> ${selection.key}`);
+            BgmPlayer.crossFade(selection.key, true);
+        } else {
+            BgmPlayer._notify();
         }
+    } else {
+        BgmPlayer._notify();
     }
 }
 
 function playVictoryBgm(isTrainerBattle) {
-    const bgmUrl = isTrainerBattle ? BGM_INDEX.WIN_TRAINER : BGM_INDEX.WIN_WILD;
-    console.log(`[BGM] 胜利音乐 - 训练家: ${isTrainerBattle}`);
-    BgmPlayer.play(bgmUrl, false, 300);
+    const key = isTrainerBattle ? BGM_INDEX.WIN_TRAINER : BGM_INDEX.WIN_WILD;
+    const meta = getTrackMeta(key);
+    if (!BgmPlayer.autoMode) {
+        // 手动选曲时尊重玩家选择，只记录推荐胜利曲
+        BgmPlayer._notify();
+        return;
+    }
+    BgmPlayer.victoryPlaying = true;
+    if (BgmPlayer.autoSelection) {
+        BgmPlayer.autoSelection = {
+            ...BgmPlayer.autoSelection,
+            key,
+            title: meta ? meta.title : key,
+            label: '战斗胜利',
+            isCrisis: false,
+            victory: true
+        };
+    }
+    BgmPlayer.play(key, false, 300);
+    BgmPlayer._notify();
 }
 
 function stopBgm(fadeOut = 500) {
@@ -346,9 +908,14 @@ function stopBgm(fadeOut = 500) {
 
 if (typeof window !== 'undefined') {
     window.BGM_INDEX = BGM_INDEX;
+    window.BGM_TRACK_LIST = BGM_TRACK_LIST;
+    window.BGM_TRACK_BY_KEY = BGM_TRACK_BY_KEY;
     window.BgmPlayer = BgmPlayer;
     window.getBattleBgm = getBattleBgm;
     window.getPartyAvgLevel = getPartyAvgLevel;
+    window.resolveBattleSelection = resolveBattleSelection;
+    window.resolveExplicitTrack = resolveExplicitTrack;
+    window.findOpponentTheme = findOpponentTheme;
     window.playBattleBgm = playBattleBgm;
     window.checkCrisisBgm = checkCrisisBgm;
     window.playVictoryBgm = playVictoryBgm;

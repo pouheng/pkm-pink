@@ -9,8 +9,9 @@
     <!-- Commander System V2 Styles -->
     <link rel="stylesheet" href="./cmd/styles.css">
     <link rel="stylesheet" href="./cmd/theme-update.css">
+    <link rel="stylesheet" href="./bgm-playlist.css?v=20261217-playlist">
     <!-- Vite ES Module 入口 -->
-    <script type="module" src="./src/main.js"></script>
+    <script type="module" src="./src/main.js?v=20261217-playlist"></script>
 </head>
 <body>
     <!-- Hidden defs for global gradients (Commander System) -->
@@ -145,6 +146,60 @@
                         </div>
 
                         <div class="party-track player-side" id="ui-player-dots"></div>
+                    </div>
+                </div>
+
+                <!-- 战斗歌单入口 -->
+                <button class="bgm-fab" id="btn-bgm-playlist" type="button" aria-label="打开战斗歌单" title="战斗歌单">
+                    <span class="bgm-fab-inner">
+                        <span class="bgm-fab-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M9 5.2v9.1a3.2 3.2 0 1 0 1.8 2.9V9.1l7.2-1.8v5.2a3.2 3.2 0 1 0 1.8 2.9V4.2a1 1 0 0 0-1.2-.98L10 4.4A1 1 0 0 0 9 5.2z" fill="currentColor"/></svg>
+                        </span>
+                        <span class="bgm-fab-text">
+                            <span class="bgm-fab-label">战斗歌单</span>
+                            <span class="bgm-fab-sub" id="bgm-fab-track">AUTO</span>
+                        </span>
+                        <span class="bgm-fab-eq" aria-hidden="true"><i></i><i></i><i></i></span>
+                    </span>
+                </button>
+
+                <!-- 战斗歌单面板 -->
+                <div id="bgm-playlist-layer" class="bgm-playlist-layer hidden" role="dialog" aria-modal="true" aria-label="战斗歌单">
+                    <div class="bgm-playlist-panel">
+                        <div class="bgm-panel-header">
+                            <div class="bgm-panel-title-wrap">
+                                <span class="bgm-panel-kicker">BATTLE PLAYLIST</span>
+                                <h2 class="bgm-panel-title">战斗歌单</h2>
+                            </div>
+                            <button class="bgm-panel-close" id="bgm-panel-close" type="button" aria-label="关闭歌单">×</button>
+                        </div>
+
+                        <div class="bgm-now-card">
+                            <div class="bgm-now-left">
+                                <div class="bgm-now-topline">
+                                    <span class="bgm-now-label">NOW PLAYING</span>
+                                    <span class="bgm-now-mode" id="bgm-now-mode">AUTO</span>
+                                </div>
+                                <div class="bgm-now-title" id="bgm-now-title">待机中</div>
+                                <div class="bgm-now-sub" id="bgm-now-sub">点击下方曲目，或交给系统自动选曲</div>
+                            </div>
+                            <div class="bgm-now-controls">
+                                <button class="bgm-ctrl-btn" id="bgm-prev" type="button" aria-label="上一首" title="上一首"></button>
+                                <button class="bgm-ctrl-btn primary" id="bgm-toggle" type="button" aria-label="播放" title="播放"></button>
+                                <button class="bgm-ctrl-btn" id="bgm-next" type="button" aria-label="下一首" title="下一首"></button>
+                            </div>
+                        </div>
+
+                        <button class="bgm-auto-card is-active" id="bgm-auto-btn" type="button" aria-pressed="true">
+                            <span class="bgm-auto-badge">AUTO</span>
+                            <span class="bgm-auto-text">
+                                <span class="bgm-auto-title">系统自动选曲</span>
+                                <span class="bgm-auto-desc" id="bgm-auto-desc">进入战斗后，系统会依对手与战况自动切歌</span>
+                            </span>
+                            <span class="bgm-auto-state" id="bgm-auto-state">ON</span>
+                        </button>
+
+                        <div class="bgm-track-list" id="bgm-track-list"></div>
                     </div>
                 </div>
 

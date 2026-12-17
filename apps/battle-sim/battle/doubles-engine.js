@@ -740,6 +740,9 @@ export class DoublesBattle {
         }
 
         this.noteFaint(action.pokemon, events);
+        if (typeof window !== 'undefined' && typeof window.checkCrisisBgm === 'function') {
+            try { window.checkCrisisBgm(); } catch (error) { /* BGM 为可选功能 */ }
+        }
         return {
             pivot: !!(turnResult && turnResult.pivot),
             passBoosts: !!(turnResult && turnResult.passBoosts),
