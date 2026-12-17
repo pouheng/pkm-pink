@@ -149,12 +149,231 @@
     return ivs;
   }
 
-  function randomIvQuality() {
-    const roll = Math.random();
+  function randomIvQuality(rng = Math.random) {
+    const roll = rng();
     if (roll < 0.30) return 'low';
     if (roll < 0.70) return 'medium';
     if (roll < 0.95) return 'high';
     return 'perfect';
+  }
+
+  const POKEMON_NATURES = [
+    'Hardy', 'Lonely', 'Brave', 'Adamant', 'Naughty',
+    'Bold', 'Docile', 'Relaxed', 'Impish', 'Lax',
+    'Timid', 'Hasty', 'Serious', 'Jolly', 'Naive',
+    'Modest', 'Mild', 'Quiet', 'Bashful', 'Rash',
+    'Calm', 'Gentle', 'Sassy', 'Careful', 'Quirky'
+  ];
+  const POKEMON_QUALITIES = ['low', 'medium', 'high', 'perfect'];
+  const RANDOM_ITEM_POOL = [
+    'Leftovers', 'Life Orb', 'Focus Sash', 'Choice Band', 'Choice Scarf',
+    'Choice Specs', 'Assault Vest', 'Eviolite', 'Expert Belt', 'Rocky Helmet',
+    'Weakness Policy', 'Air Balloon', 'Safety Goggles', 'Heavy-Duty Boots',
+    'Sitrus Berry', 'Lum Berry', 'Figy Berry', 'Wiki Berry', 'Mago Berry',
+    'Aguav Berry', 'Iapapa Berry', 'Cheri Berry', 'Chesto Berry', 'Pecha Berry',
+    'Rawst Berry', 'Aspear Berry', 'Flame Orb', 'Toxic Orb', 'White Herb',
+    'Light Clay', 'Black Sludge', 'Silk Scarf', 'Charcoal', 'Mystic Water',
+    'Miracle Seed', 'Magnet', 'Never-Melt Ice', 'Black Belt', 'Poison Barb',
+    'Soft Sand', 'Sharp Beak', 'Twisted Spoon', 'Silver Powder', 'Hard Stone',
+    'Spell Tag', 'Dragon Fang', 'Black Glasses', 'Metal Coat'
+  ];
+  const FALLBACK_ABILITY_POOL = [
+    'Intimidate', 'Levitate', 'Sturdy', 'Inner Focus', 'Synchronize',
+    'Technician', 'Swift Swim', 'Chlorophyll', 'Flash Fire', 'Water Absorb',
+    'Volt Absorb', 'Natural Cure', 'Serene Grace', 'Shed Skin'
+  ];
+  const FALLBACK_MOVE_POOLS = {
+    Normal: ['Body Slam', 'Hyper Voice', 'Take Down', 'Quick Attack', 'Headbutt', 'Facade'],
+    Fire: ['Flamethrower', 'Fire Blast', 'Heat Wave', 'Flare Blitz', 'Fire Punch'],
+    Water: ['Surf', 'Hydro Pump', 'Scald', 'Waterfall', 'Aqua Tail'],
+    Electric: ['Thunderbolt', 'Thunder', 'Discharge', 'Thunder Punch', 'Wild Charge'],
+    Grass: ['Energy Ball', 'Giga Drain', 'Leaf Blade', 'Seed Bomb', 'Petal Blizzard'],
+    Ice: ['Ice Beam', 'Blizzard', 'Ice Punch', 'Ice Fang', 'Icicle Crash'],
+    Fighting: ['Close Combat', 'Aura Sphere', 'Drain Punch', 'Brick Break', 'Superpower'],
+    Poison: ['Sludge Bomb', 'Poison Jab', 'Sludge Wave', 'Gunk Shot', 'Cross Poison'],
+    Ground: ['Earthquake', 'Earth Power', 'Dig', 'Bulldoze', 'Drill Run'],
+    Flying: ['Air Slash', 'Hurricane', 'Brave Bird', 'Aerial Ace', 'Wing Attack'],
+    Psychic: ['Psychic', 'Psyshock', 'Zen Headbutt', 'Extrasensory', 'Future Sight'],
+    Bug: ['Bug Buzz', 'X-Scissor', 'Bug Bite', 'Leech Life', 'U-turn'],
+    Rock: ['Rock Slide', 'Stone Edge', 'Power Gem', 'Rock Blast', 'Rock Tomb'],
+    Ghost: ['Shadow Ball', 'Shadow Claw', 'Phantom Force', 'Hex', 'Poltergeist'],
+    Dragon: ['Dragon Pulse', 'Dragon Claw', 'Outrage', 'Dragon Rush', 'Breaking Swipe'],
+    Dark: ['Dark Pulse', 'Crunch', 'Night Slash', 'Knock Off', 'Foul Play'],
+    Steel: ['Flash Cannon', 'Iron Head', 'Meteor Mash', 'Iron Tail', 'Steel Wing'],
+    Fairy: ['Dazzling Gleam', 'Moonblast', 'Play Rough', 'Draining Kiss', 'Fairy Wind']
+  };
+  const FALLBACK_UTILITY_MOVES = [
+    'Protect', 'Swords Dance', 'Calm Mind', 'Dragon Dance', 'Nasty Plot',
+    'Bulk Up', 'Agility', 'Iron Defense', 'Thunder Wave', 'Will-O-Wisp',
+    'Toxic', 'Spore', 'Stealth Rock', 'Substitute', 'Recover', 'Roost',
+    'Rest', 'Taunt', 'Encore', 'Haze', 'Light Screen', 'Reflect', 'Tailwind'
+  ];
+
+  function getPokemonAutofillData() {
+    return isObject(ROOT.PKM_POKEMON_DATA) ? ROOT.PKM_POKEMON_DATA : null;
+  }
+
+  function normalizeSpeciesLookupKey(value) {
+    return normalizeString(value, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+  }
+
+  function lookupSpeciesData(name) {
+    const data = getPokemonAutofillData();
+    const species = isObject(data?.species) ? data.species : null;
+    if (!species) return null;
+    const key = normalizeSpeciesLookupKey(name);
+    if (!key) return null;
+    if (species[key]) return species[key];
+    const prefixMap = [
+      [/^(?:alolan|alola)/, 'alola'],
+      [/^(?:galarian|galar)/, 'galar'],
+      [/^(?:hisuian|hisui)/, 'hisui'],
+      [/^(?:paldean|paldea)/, 'paldea']
+    ];
+    for (const [pattern, suffix] of prefixMap) {
+      if (!pattern.test(key)) continue;
+      const base = key.replace(pattern, '');
+      if (species[`${base}${suffix}`]) return species[`${base}${suffix}`];
+    }
+    return null;
+  }
+
+  function randomPick(list, rng = Math.random) {
+    if (!Array.isArray(list) || !list.length) return null;
+    const roll = Number(rng());
+    const index = Math.floor((Number.isFinite(roll) ? Math.min(Math.max(roll, 0), 0.999999) : 0) * list.length);
+    return list[index];
+  }
+
+  function isBlankValue(value) {
+    return value === undefined || value === null || (typeof value === 'string' && !value.trim());
+  }
+
+  function hasAnyMoveValue(moves) {
+    return normalizeMovesArray(moves).some((move) => typeof move === 'string' && move.trim());
+  }
+
+  function getSpeciesTypes(name) {
+    const info = lookupSpeciesData(name);
+    const types = Array.isArray(info?.[2]) ? info[2].filter(Boolean) : [];
+    return types.length ? types : ['Normal'];
+  }
+
+  function pickGenderForSpecies(name, rng = Math.random) {
+    const info = lookupSpeciesData(name);
+    const genderData = info?.[1];
+    if (genderData === 'N' || genderData === 'M' || genderData === 'F') return genderData;
+    if (isObject(genderData)) {
+      const m = Number(genderData.M);
+      const f = Number(genderData.F);
+      if (Number.isFinite(m) && Number.isFinite(f) && m + f > 0) {
+        return rng() * (m + f) < m ? 'M' : 'F';
+      }
+    }
+    return rng() < 0.5 ? 'M' : 'F';
+  }
+
+  function pickAbilityForSpecies(name, rng = Math.random) {
+    const info = lookupSpeciesData(name);
+    const abilities = Array.isArray(info?.[0]) ? info[0].filter(Boolean) : [];
+    return randomPick(abilities, rng) || randomPick(FALLBACK_ABILITY_POOL, rng) || 'Inner Focus';
+  }
+
+  function generateRandomMoves(name, level = 5, rng = Math.random) {
+    const data = getPokemonAutofillData();
+    const pools = isObject(data?.moves) && Object.keys(data.moves).length
+      ? data.moves
+      : FALLBACK_MOVE_POOLS;
+    const utility = Array.isArray(data?.utilityMoves) && data.utilityMoves.length
+      ? data.utilityMoves
+      : FALLBACK_UTILITY_MOVES;
+    const types = getSpeciesTypes(name);
+    const primary = types[0] || 'Normal';
+    const secondary = types[1] || primary;
+    const picked = [];
+
+    const addFrom = (pool) => {
+      if (!Array.isArray(pool) || !pool.length) return false;
+      const available = pool.filter((move) => typeof move === 'string' && move && !picked.includes(move));
+      if (!available.length) return false;
+      picked.push(randomPick(available, rng));
+      return true;
+    };
+
+    addFrom(pools[primary]);
+    addFrom(pools[secondary]);
+    const otherTypes = Object.keys(pools).filter((type) => type !== primary && type !== secondary);
+    if (otherTypes.length) {
+      addFrom(pools[randomPick(otherTypes, rng)]);
+    } else {
+      addFrom(pools.Normal);
+    }
+    addFrom(utility);
+
+    const allPools = Object.values(pools).filter(Array.isArray);
+    let guard = 0;
+    while (picked.length < 4 && guard < 40) {
+      guard += 1;
+      const pool = randomPick(allPools, rng);
+      if (!addFrom(pool) && pool === allPools[0] && guard > 10) {
+        picked.push(randomPick(FALLBACK_UTILITY_MOVES, rng) || 'Tackle');
+      }
+    }
+    const fallback = ['Tackle', 'Quick Attack', 'Ember', 'Water Gun'];
+    while (picked.length < 4) {
+      const candidate = fallback[picked.length % fallback.length];
+      if (!picked.includes(candidate)) picked.push(candidate);
+      else picked.push(`Move ${picked.length + 1}`);
+    }
+    return picked.slice(0, 4);
+  }
+
+  function needsLazyPokemonCompletion(raw) {
+    if (!isObject(raw)) return false;
+    const name = normalizeString(raw.name || raw.species || raw.nickname, '');
+    if (!name) return false;
+    return ['gender', 'quality', 'nature', 'ability'].some((key) => isBlankValue(raw[key]));
+  }
+
+  function completeLazyPokemon(raw, options = {}) {
+    if (!isObject(raw)) return raw;
+    const name = normalizeString(raw.name || raw.species || raw.nickname, '');
+    if (!name) return raw;
+    if (!needsLazyPokemonCompletion(raw)) return raw;
+
+    const rng = typeof options.rng === 'function' ? options.rng : Math.random;
+    const rngValue = () => {
+      const value = Number(rng());
+      return Number.isFinite(value) ? Math.min(Math.max(value, 0), 0.999999) : 0;
+    };
+    const next = clone(raw, {});
+
+    if (isBlankValue(next.name)) next.name = name;
+    if (isBlankValue(next.species)) next.species = name;
+
+    const gender = normalizeString(next.gender, '').toUpperCase();
+    next.gender = ['M', 'F', 'N'].includes(gender) ? gender : pickGenderForSpecies(name, rngValue);
+
+    const quality = normalizeString(next.quality, '').toLowerCase();
+    next.quality = POKEMON_QUALITIES.includes(quality) ? quality : randomIvQuality(rngValue);
+
+    if (isBlankValue(next.nature)) {
+      next.nature = randomPick(POKEMON_NATURES, rngValue);
+    }
+    if (isBlankValue(next.ability)) {
+      next.ability = pickAbilityForSpecies(name, rngValue);
+    }
+    if (isBlankValue(next.item)) {
+      next.item = randomPick(RANDOM_ITEM_POOL, rngValue);
+    }
+    if (typeof next.shiny !== 'boolean') {
+      next.shiny = rngValue() < (1 / 64);
+    }
+    if (!hasAnyMoveValue(next.moves)) {
+      next.moves = generateRandomMoves(name, next.lv ?? next.level, rngValue);
+    }
+
+    return next;
   }
 
   function normalizeStatsMeta(statsMeta, pokemon) {
@@ -397,6 +616,13 @@
     isValidIvs,
     generateIvsByQuality,
     randomIvQuality,
+    POKEMON_NATURES,
+    POKEMON_QUALITIES,
+    RANDOM_ITEM_POOL,
+    lookupSpeciesData,
+    generateRandomMoves,
+    needsLazyPokemonCompletion,
+    completeLazyPokemon,
     normalizeStatsMeta,
     autofillPokemonStatsPatches,
     autofillPokemonStatsInText,

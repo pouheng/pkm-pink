@@ -356,29 +356,33 @@ function makeEmptySlot(slot) {
 
 function normalizePokemon(raw, slot = null) {
   if (!isObject(raw)) return makeEmptySlot(slot || 0);
-  const name = normalizeString(raw.name || raw.species || raw.nickname, '');
-  if (!name) return makeEmptySlot(slot || clampNumber(raw.slot, 1, 999, 0) || 0);
+  const rawName = normalizeString(raw.name || raw.species || raw.nickname, '');
+  if (!rawName) return makeEmptySlot(slot || clampNumber(raw.slot, 1, 999, 0) || 0);
+  const completed = typeof CORE.completeLazyPokemon === 'function'
+    ? CORE.completeLazyPokemon(raw)
+    : raw;
+  const name = normalizeString(completed.name || completed.species || completed.nickname, rawName);
   const next = {
-    ...clone(raw, {}),
-    slot: slot || clampNumber(raw.slot, 1, 999, 0) || null,
+    ...clone(completed, {}),
+    slot: slot || clampNumber(completed.slot, 1, 999, 0) || null,
     name,
-    nickname: raw.nickname || null,
-    species: normalizeString(raw.species, name),
-    gender: raw.gender || null,
-    lv: clampNumber(raw.lv ?? raw.level, 1, 100, 5),
-    quality: raw.quality || null,
-    nature: raw.nature || null,
-    ability: raw.ability || null,
-    shiny: raw.shiny === true,
-    item: raw.item || null,
-    mechanic: raw.mechanic || null,
-    teraType: raw.teraType || null,
+    nickname: completed.nickname || null,
+    species: normalizeString(completed.species, name),
+    gender: completed.gender || null,
+    lv: clampNumber(completed.lv ?? completed.level, 1, 100, 5),
+    quality: completed.quality || null,
+    nature: completed.nature || null,
+    ability: completed.ability || null,
+    shiny: completed.shiny === true,
+    item: completed.item || null,
+    mechanic: completed.mechanic || null,
+    teraType: completed.teraType || null,
     isAce: true,
     isLead: raw.isLead === true,
-    friendship: normalizeFriendship(raw.friendship || raw.avs),
-    moves: normalizeMoves(raw.moves),
-    stats_meta: CORE.normalizeStatsMeta(raw.stats_meta, raw),
-    notes: raw.notes || null
+    friendship: normalizeFriendship(completed.friendship || completed.avs),
+    moves: normalizeMoves(completed.moves),
+    stats_meta: CORE.normalizeStatsMeta(completed.stats_meta, completed),
+    notes: completed.notes || null
   };
   delete next.bonds;
   return next;
@@ -418,8 +422,9 @@ function normalizeParty(value) {
 }
 
 function normalizeTransferBuffer(value) {
-  if (!isObject(value) || !value.name) return null;
+  if (!isObject(value) || !(value.name || value.species || value.nickname)) return null;
   const normalized = normalizePokemon(value, null);
+  if (!normalized?.name) return null;
   delete normalized.slot;
   normalized.isLead = false;
   return normalized;
@@ -446,7 +451,7 @@ function normalizeBox(value) {
     };
   }
   const slots = Object.entries(src)
-    .filter(([key, pokemon]) => key.startsWith('storage_') && isObject(pokemon) && pokemon.name)
+    .filter(([key, pokemon]) => key.startsWith('storage_') && isObject(pokemon) && (pokemon.name || pokemon.species || pokemon.nickname))
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([, pokemon]) => normalizeTransferBuffer(pokemon))
     .filter(Boolean);

@@ -16,10 +16,30 @@
       return ctx.CORE.autofillPokemonStatsInText(content);
     }
 
+    function normalizeEventVariables(event) {
+      const variables = event?.variables;
+      const statData = variables?.stat_data;
+      if (!statData || typeof statData !== 'object' || !statData.pkm || typeof statData.pkm !== 'object') {
+        return { changed: false };
+      }
+      if (typeof ctx?.util?.normalizePkmState !== 'function') return { changed: false };
+      try {
+        const current = statData.pkm;
+        const normalized = ctx.util.normalizePkmState(current);
+        if (JSON.stringify(normalized) === JSON.stringify(current)) return { changed: false };
+        statData.pkm = normalized;
+        return { changed: true };
+      } catch (error) {
+        console.warn(`${ctx?.PLUGIN_NAME || '[PKM]'} failed to normalize MVU variables:`, error);
+        return { changed: false };
+      }
+    }
+
     async function handleBeforeMessageUpdate(event) {
       const result = autofillText(event?.message_content || '');
       if (result.changed) event.message_content = result.content;
-      return result;
+      const stateResult = normalizeEventVariables(event);
+      return { ...result, stateChanged: stateResult.changed };
     }
 
     async function handleMessageRendered(messageId) {

@@ -124,7 +124,7 @@ E.【语言协议锁】
    - 判定: **务必检查当前队伍数量** (参照 pkm_team_summary)。
      * [分支 A: 入队]: 队伍 (Slot1-6) **未满** 且 剧情未指定传送 -> 锁定目标为最早的空 `slotX`。
      * [分支 B: 缓冲]: 队伍 **已满 (6只)** 或 剧情明确描述 **“传送到盒子/发给博士”** -> 锁定目标为 `transferBuffer`。
-   - 基本构建：填入空 对象，完整构建必要的 name/lv/gender(F/M/N)/quality/moves, 以及nature, ability选填。
+   - 基本构建：只需写 name/lv；gender、quality、nature、ability、item、shiny、moves、stats_meta 等缺失字段由系统自动随机补全，不要自己编造；剧情明确指定则照写。
    - 机制审查：`mechanic` 字段，是否有机制
 
 2. [地点变化检查]

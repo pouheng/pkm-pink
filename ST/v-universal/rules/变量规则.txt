@@ -19,6 +19,7 @@
 - `/pkm/party/slots/<0-5>/bonds`
 - `/pkm/party/transferBuffer`
 - `/pkm/box/boxes/0/slots/-`
+- `/pkm/box/boxes/0/slots`
 - `/pkm/world/location/region`
 - `/pkm/world/location/location`
 - `/pkm/world/time/day_advance`
@@ -37,6 +38,9 @@
 - 槽位索引使用 0~5，对应玩家看到的 slot1~slot6。
 - 新增宝可梦时，选择最早的空槽位，`replace` 该槽位完整对象。
 - 若队伍已满，或剧情明确“传送到盒子/发送给博士/进入电脑”，写入 `/pkm/party/transferBuffer`；后台会把它转入盒子并清空。
+- 单只存入云端：`insert` 或 `add` 到 `/pkm/box/boxes/0/slots/-`；批量存入（如全随机挑战）：`replace` `/pkm/box/boxes/0/slots` 为宝可梦数组（上限 30 只）。
+- 新获得的宝可梦（捕获、NPC 赠送、蛋孵化、全随机挑战等）可只写 `name` 和 `lv`；`gender`、`quality`、`nature`、`ability`、`item`、`shiny`、`moves`、`stats_meta` 省略或写 `null` 时由系统自动随机补全，不要自己编造。若剧情明确指定某字段，照常写入即可，系统只补全缺失字段。
+- 云端统一用 `<UpdateVariable>` 与 `/pkm/box/...` 路径；不要写旧的 `/pkm/player/box/storage_XX` 或 `storage_XX` 映射。
 - 不能把已有槽位直接替换为 `null`。离队/放生需要明确剧情，并优先移动到 box。
 - 同一时间只能有一个 `isLead: true`；切换首发时，把目标槽位设为 true，其他有宝可梦槽位设为 false。
 - 玩家队伍宝可梦会由 schema 自动设为 `isAce: true`
@@ -45,15 +49,17 @@
 - 必填:
   - `name`: 官方英文种族名，例如 `"Pikachu"`
   - `lv`: 等级，整数 1~100。
+- 可由系统随机补全（新获得时可省略或写 `null`；已有明确设定则保留）:
   - `gender`: `"M"` | `"F"` | `"N"`
   - `quality`: `"low"` | `"medium"` | `"high"` | `"perfect"`
   - `moves`: 长度 4 数组，例如 `["Thunderbolt", "Iron Tail", "Quick Attack", "Protect"]`
-- 常用选填:
-  - `nickname`
-  - `shiny`
   - `nature`
   - `ability`
   - `item`
+  - `shiny`
+  - `stats_meta`
+- 常用选填:
+  - `nickname`
   - `notes`
 - 机制字段:
   - `mechanic`: `"mega"` | `"dynamax"` | `"zmove"` | `"tera"` | `null`

@@ -8,6 +8,11 @@
       "product": "universal",
       "scripts": [
         {
+          "id": "pkm-common-pokemon-data",
+          "type": "script",
+          "url": "./packs/pkm-common/pokemon-data.js"
+        },
+        {
           "id": "pkm-core",
           "type": "script",
           "url": "./packs/pkm-core.js"
@@ -76,6 +81,11 @@
         "PKM_MVUZ_PRODUCT": "main"
       },
       "scripts": [
+        {
+          "id": "pkm-common-pokemon-data",
+          "type": "script",
+          "url": "./packs/pkm-common/pokemon-data.js"
+        },
         {
           "id": "pkm-core",
           "type": "script",

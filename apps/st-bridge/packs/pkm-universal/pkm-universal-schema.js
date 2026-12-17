@@ -258,21 +258,31 @@ function normalizeNpcs(value) {
 }
 
 function normalizePokemon(raw, slot = null) {
-  if (!isObject(raw) || !raw.name) return makeEmptySlot(slot || 0);
+  if (!isObject(raw)) return makeEmptySlot(slot || 0);
+  const rawName = normalizeString(raw.name || raw.species || raw.nickname, '');
+  if (!rawName) return makeEmptySlot(slot || 0);
+  const completed = typeof CORE.completeLazyPokemon === 'function'
+    ? CORE.completeLazyPokemon(raw)
+    : raw;
+  const name = normalizeString(completed.name || completed.species || completed.nickname, rawName);
   const next = {
-    ...clone(raw, {}),
-    slot: slot || clampNumber(raw.slot, 1, 999, 0) || null,
-    name: raw.name || null,
-    nickname: raw.nickname || null,
-    species: raw.species || raw.name || null,
-    gender: raw.gender || null,
-    lv: raw.lv ?? raw.level ?? null,
-    shiny: raw.shiny === true,
+    ...clone(completed, {}),
+    slot: slot || clampNumber(completed.slot, 1, 999, 0) || null,
+    name,
+    nickname: completed.nickname || null,
+    species: completed.species || name,
+    gender: completed.gender || null,
+    lv: completed.lv ?? completed.level ?? null,
+    quality: completed.quality || null,
+    nature: completed.nature || null,
+    ability: completed.ability || null,
+    shiny: completed.shiny === true,
+    item: completed.item || null,
     isAce: true,
-    isLead: raw.isLead === true,
-    bonds: clampNumber(raw.bonds, 0, 255, 0),
-    moves: normalizeMoves(raw.moves),
-    stats_meta: CORE.normalizeStatsMeta(raw.stats_meta, raw)
+    isLead: completed.isLead === true,
+    bonds: clampNumber(completed.bonds, 0, 255, 0),
+    moves: normalizeMoves(completed.moves),
+    stats_meta: CORE.normalizeStatsMeta(completed.stats_meta, completed)
   };
   if (next.lv !== null) next.lv = clampNumber(next.lv, 1, 100, 5);
   return next;
@@ -296,8 +306,9 @@ function normalizePartySlots(value) {
 }
 
 function normalizeTransferBuffer(value) {
-  if (!isObject(value) || !value.name) return null;
+  if (!isObject(value) || !(value.name || value.species || value.nickname)) return null;
   const normalized = normalizePokemon(value, null);
+  if (!normalized?.name) return null;
   delete normalized.slot;
   normalized.isLead = false;
   return normalized;
@@ -309,17 +320,26 @@ function pickTransferBuffer(src) {
 }
 
 function normalizeBox(value) {
-  return {
-    boxes: Array.isArray(value?.boxes)
-      ? value.boxes.map((box, index) => ({
-          id: normalizeString(box.id, `box_${String(index + 1).padStart(2, '0')}`),
-          name: normalizeString(box.name, `Box ${index + 1}`),
-          slots: Array.isArray(box.slots)
-            ? box.slots.filter((pokemon) => pokemon && pokemon.name).map((pokemon) => normalizePokemon(pokemon, null))
-            : []
-        }))
-      : [{ id: 'box_01', name: 'Box 1', slots: [] }]
-  };
+  const src = isObject(value) ? value : {};
+  if (Array.isArray(src.boxes)) {
+    return {
+      boxes: src.boxes.map((box, index) => ({
+        id: normalizeString(box?.id, `box_${String(index + 1).padStart(2, '0')}`),
+        name: normalizeString(box?.name, `Box ${index + 1}`),
+        slots: Array.isArray(box?.slots)
+          ? box.slots
+            .filter((pokemon) => pokemon && (pokemon.name || pokemon.species || pokemon.nickname))
+            .map((pokemon) => normalizePokemon(pokemon, null))
+          : []
+      }))
+    };
+  }
+  const slots = Object.entries(src)
+    .filter(([key, pokemon]) => key.startsWith('storage_') && isObject(pokemon) && (pokemon.name || pokemon.species || pokemon.nickname))
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([, pokemon]) => normalizePokemon(pokemon, null))
+    .filter((pokemon) => pokemon?.name);
+  return { boxes: [{ id: 'box_01', name: 'Box 1', slots }] };
 }
 
 function normalizeFinalNumbers(pkm) {
@@ -374,7 +394,7 @@ export function normalizePkmState(value = {}) {
       transferBuffer: pickTransferBuffer(party),
       previousLead
     },
-    box: normalizeBox(source.box),
+    box: normalizeBox(source.box || player.box),
     world: normalizeWorld(source.world),
     npcs: normalizeNpcs(source.npcs),
     settings: { ...DEFAULT_SETTINGS, ...(isObject(source.settings) ? source.settings : {}) }
