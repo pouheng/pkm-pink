@@ -421,7 +421,8 @@ function onEnemyClick(slot) {
     commitAction({ moveIndex: ui.turn.moveIndex, target: slot });
 }
 
-function openSwitchOverlay(actor) {
+function renderPartyOverlay(options) {
+    const { subtitle, selectableIndexes, onSelect, onCancel } = options || {};
     const layer = document.getElementById('switch-menu-layer');
     if (!layer) return;
     layer.className = 'overlay-modal modern-layer';
@@ -438,7 +439,7 @@ function openSwitchOverlay(actor) {
         <div style="width:6px; height:40px; background:var(--accent-blue); border-radius:10px;"></div>
         <div>
             <h2>pokémon</h2>
-            <div class="switch-header-subtitle">替 ${actor.pokemon.cn} 選擇要換上場的夥伴</div>
+            <div class="switch-header-subtitle">${subtitle || ''}</div>
         </div>
     `;
 
@@ -447,6 +448,7 @@ function openSwitchOverlay(actor) {
 
     const party = ui.state.player.party || [];
     const actives = ui.state.player.actives || [];
+    const selectable = new Set(Array.isArray(selectableIndexes) ? selectableIndexes : []);
     party.forEach((pokemon, index) => {
         const isCurrent = actives.includes(index);
         const isDead = !!pokemon.flags.fainted || pokemon.hp <= 0;
@@ -460,7 +462,8 @@ function openSwitchOverlay(actor) {
         card.style.animationDelay = `${index * 0.05}s`;
         if (isCurrent) card.classList.add('current');
         if (isDead) card.classList.add('dead');
-        if (isCurrent || isDead) card.classList.add('disabled');
+        const canPick = selectable.has(index) && !isDead;
+        if (!canPick) card.classList.add('disabled');
 
         card.innerHTML = `
             <div class="card-icon-modern">
@@ -481,22 +484,42 @@ function openSwitchOverlay(actor) {
             ${isDead ? '<div class="status-tag">FANT</div>' : ''}
         `;
 
-        if (!isCurrent && !isDead) {
-            card.addEventListener('click', () => chooseSwitch(index));
+        if (canPick && typeof onSelect === 'function') {
+            card.addEventListener('click', () => onSelect(index));
         }
         grid.appendChild(card);
     });
 
-    const footer = document.createElement('div');
-    footer.className = 'switch-footer';
-    const cancel = document.createElement('button');
-    cancel.className = 'btn-close-modern';
-    cancel.innerHTML = '<span class="key-hint">×</span> CANCEL';
-    cancel.addEventListener('click', () => goBack());
-    footer.appendChild(cancel);
-
-    container.append(header, grid, footer);
+    container.append(header, grid);
+    if (typeof onCancel === 'function') {
+        const footer = document.createElement('div');
+        footer.className = 'switch-footer';
+        const cancel = document.createElement('button');
+        cancel.className = 'btn-close-modern';
+        cancel.innerHTML = '<span class="key-hint">×</span> CANCEL';
+        cancel.addEventListener('click', () => onCancel());
+        footer.appendChild(cancel);
+        container.appendChild(footer);
+    }
     layer.appendChild(container);
+}
+
+function benchIndexesForSwitch(state) {
+    const party = state.player.party || [];
+    const actives = state.player.actives || [];
+    return party
+        .map((pokemon, index) => ({ pokemon, index }))
+        .filter(({ pokemon, index }) => !pokemon.flags.fainted && pokemon.hp > 0 && !actives.includes(index))
+        .map(({ index }) => index);
+}
+
+function openSwitchOverlay(actor) {
+    renderPartyOverlay({
+        subtitle: `替 ${actor.pokemon.cn} 選擇要換上場的夥伴`,
+        selectableIndexes: benchIndexesForSwitch(ui.state),
+        onSelect: (index) => chooseSwitch(index),
+        onCancel: () => goBack()
+    });
 }
 
 function closeSwitchOverlay() {
@@ -703,6 +726,51 @@ function render(state) {
     setBusy(ui.busy);
 }
 
+function promptReplacementChoice(slot, candidates, state) {
+    return new Promise((resolve) => {
+        const fainted = activeOf(state, 'player', slot);
+        const faintedName = fainted ? fainted.cn : `第 ${slot + 1} 位`;
+        renderPartyOverlay({
+            subtitle: `${faintedName} 倒下了，選擇接著上場的寶可夢`,
+            selectableIndexes: candidates,
+            onSelect: (index) => {
+                closeSwitchOverlay();
+                resolve(index);
+            }
+        });
+    });
+}
+
+async function resolvePlayerReplacements(initial) {
+    let current = initial;
+    while (current && current.awaitingReplacement && ui && !ui.ended) {
+        const state = current.state || ui.battle.snapshot();
+        render(state);
+        const pending = current.pendingSlots || [];
+        const chosen = [];
+        const used = new Set();
+        for (const slot of pending) {
+            const candidates = benchIndexesForSwitch(state).filter((index) => !used.has(index));
+            if (!candidates.length) {
+                chosen.push(null);
+                continue;
+            }
+            const picked = await promptReplacementChoice(slot, candidates, state);
+            used.add(picked);
+            chosen.push(picked);
+        }
+        closeSwitchOverlay();
+        current = await ui.battle.applyPlayerReplacements(chosen);
+        render(current.state || ui.battle.snapshot());
+        if (current.awaitingReplacement) continue;
+        if (current.ended) {
+            finish(current.result);
+            return;
+        }
+    }
+    if (ui && !ui.ended) beginTurn();
+}
+
 async function runTurn() {
     if (!ui || ui.busy || ui.ended) return;
     const actions = [];
@@ -730,6 +798,11 @@ async function runTurn() {
     setBusy(true);
     try {
         const result = await ui.battle.takeTurn(actions);
+        if (result.awaitingReplacement) {
+            render(result.state);
+            await resolvePlayerReplacements(result);
+            return;
+        }
         if (result.ended) {
             render(result.state);
             finish(result.result);

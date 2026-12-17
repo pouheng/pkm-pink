@@ -709,7 +709,22 @@ async function act(action) {
             const doubles = doublesBattle();
             if (!doubles) throw new Error('目前不是雙打戰鬥，請用 move / switch');
             lab.history.push({ type: 'turn', actions: normalized.actions || [] });
-            const report = await doubles.takeTurn(normalized.actions || []);
+            let report = await doubles.takeTurn(normalized.actions || []);
+            let replaceGuard = 0;
+            while (report && report.awaitingReplacement && replaceGuard++ < 4) {
+                const pending = report.pendingSlots || [];
+                const bench = typeof doubles.aliveBenchIndexes === 'function'
+                    ? doubles.aliveBenchIndexes('player')
+                    : [];
+                const usedIndexes = new Set();
+                const choices = pending.map(() => {
+                    const pick = bench.find((index) => !usedIndexes.has(index));
+                    if (pick === undefined) return null;
+                    usedIndexes.add(pick);
+                    return pick;
+                });
+                report = await doubles.applyPlayerReplacements(choices);
+            }
             lab.busy = false;
             return {
                 ok: true,

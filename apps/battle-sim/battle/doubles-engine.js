@@ -236,6 +236,10 @@ export class DoublesBattle {
             phase: battle.phase,
             locked: !!battle.locked,
             awaitingInput: false,
+            awaitingReplacement: !!battle.doublesPendingReplacements,
+            pendingReplacementSlots: battle.doublesPendingReplacements
+                ? [...battle.doublesPendingReplacements.slots]
+                : [],
             turn: battle.doublesTurn || 0,
             trainer: battle.trainer
                 ? { name: battle.trainer.name, id: battle.trainer.id, aiDifficulty: battle.aiDifficulty }
@@ -725,40 +729,131 @@ export class DoublesBattle {
     }
 
     async replaceFainted(events) {
-        const battle = this.battle;
-        const lanes = [
-            { side: 'player', actives: battle.playerActives, party: battle.playerParty },
-            { side: 'enemy', actives: battle.enemyActives, party: battle.enemyParty }
-        ];
+        await this.autoReplaceSide('player', events);
+        await this.autoReplaceSide('enemy', events);
+    }
 
-        for (const lane of lanes) {
-            for (const slot of [0, 1]) {
-                let guard = 0;
-                while (guard++ < 6) {
-                    const current = activePokemon(lane.party, lane.actives, slot);
-                    if (current && current.isAlive()) break;
-                    const used = new Set(lane.actives.filter((index) => index !== null && index !== undefined));
-                    const replacementIndex = lane.party.findIndex((pokemon, index) => {
-                        if (used.has(index)) return false;
-                        return pokemon.isAlive();
-                    });
-                    if (replacementIndex === -1) {
-                        lane.actives[slot] = null;
-                        break;
-                    }
-                    // 走正常換人流程，入場釘子／入場特性才會生效
-                    const switched = await this.switchIn(lane.side, slot, replacementIndex, events, { faintedIn: true });
-                    if (!switched) {
-                        lane.actives[slot] = null;
-                        break;
-                    }
+    aliveBenchIndexes(side) {
+        const battle = this.battle;
+        const party = side === 'player' ? battle.playerParty : battle.enemyParty;
+        const actives = side === 'player' ? battle.playerActives : battle.enemyActives;
+        const used = new Set((actives || []).filter((index) => index !== null && index !== undefined));
+        return (party || [])
+            .map((pokemon, index) => ({ pokemon, index }))
+            .filter(({ pokemon, index }) => pokemon && pokemon.isAlive() && !used.has(index))
+            .map(({ index }) => index);
+    }
+
+    /** 該方有哪些出戰位需要補位（且真的還有可上場的替補） */
+    pendingReplacementSlots(side) {
+        const battle = this.battle;
+        const party = side === 'player' ? battle.playerParty : battle.enemyParty;
+        const actives = side === 'player' ? battle.playerActives : battle.enemyActives;
+        if (!this.aliveBenchIndexes(side).length) return [];
+        const slots = [];
+        for (const slot of [0, 1]) {
+            const current = activePokemon(party, actives, slot);
+            if (current && current.isAlive()) continue;
+            slots.push(slot);
+        }
+        return slots;
+    }
+
+    /** 敵方或無需玩家選擇時的自動補位（取隊伍順序第一隻還活著的替補） */
+    async autoReplaceSide(side, events) {
+        const battle = this.battle;
+        const actives = side === 'player' ? battle.playerActives : battle.enemyActives;
+        const party = side === 'player' ? battle.playerParty : battle.enemyParty;
+        for (const slot of [0, 1]) {
+            let guard = 0;
+            while (guard++ < 6) {
+                const current = activePokemon(party, actives, slot);
+                if (current && current.isAlive()) break;
+                const candidates = this.aliveBenchIndexes(side);
+                if (!candidates.length) {
+                    actives[slot] = null;
+                    break;
+                }
+                // 走正常換人流程，入場釘子／入場特性才會生效
+                const switched = await this.switchIn(side, slot, candidates[0], events, { faintedIn: true });
+                if (!switched) {
+                    actives[slot] = null;
+                    break;
                 }
             }
         }
-        if (battle.playerActives[0] !== null) battle.playerActive = battle.playerActives[0];
-        if (battle.enemyActives[0] !== null) battle.enemyActive = battle.enemyActives[0];
+        if (side === 'player' && battle.playerActives[0] !== null) battle.playerActive = battle.playerActives[0];
+        if (side === 'enemy' && battle.enemyActives[0] !== null) battle.enemyActive = battle.enemyActives[0];
         if (typeof window !== 'undefined' && typeof window.updateAllVisuals === 'function') {
             try { window.updateAllVisuals(); } catch (error) { /* 畫面可選 */ }
+        }
+    }
+
+    /**
+     * 玩家替補上場：choices 與 pendingReplacementSlots 對齊，值為隊伍索引（或 null 表示該位無替補）。
+     * 全部補完（或仍有下一個空位）後回傳新的結果狀態。
+     */
+    async applyPlayerReplacements(choices) {
+        const battle = this.battle;
+        const pending = battle.doublesPendingReplacements;
+        if (!pending) {
+            return {
+                ok: true,
+                ended: battle.phase === 'ended',
+                result: battle.doublesResult || null,
+                turn: battle.doublesTurn,
+                awaitingReplacement: false,
+                events: [],
+                state: this.snapshot()
+            };
+        }
+        const events = [];
+        battle.locked = true;
+        battle.doublesPendingReplacements = null;
+        try {
+            const list = Array.isArray(choices) ? choices : [];
+            for (let i = 0; i < pending.slots.length; i += 1) {
+                const slot = pending.slots[i];
+                const raw = list[i];
+                let partyIndex = NaN;
+                if (typeof raw === 'number' && Number.isInteger(raw)) partyIndex = raw;
+                else if (raw && typeof raw === 'object' && raw.partyIndex !== null && raw.partyIndex !== undefined && Number.isInteger(Number(raw.partyIndex))) partyIndex = Number(raw.partyIndex);
+                if (!Number.isInteger(partyIndex)) continue;
+                const switched = await this.switchIn('player', slot, partyIndex, events, { faintedIn: true });
+                if (!switched) {
+                    const incoming = battle.playerParty[partyIndex];
+                    const label = incoming ? (incoming.cnName || incoming.name) : partyIndex;
+                    throw new Error(`無法派出 ${label}`);
+                }
+            }
+            const remaining = this.pendingReplacementSlots('player');
+            if (remaining.length) {
+                battle.doublesPendingReplacements = { slots: remaining };
+                return {
+                    ok: true,
+                    ended: false,
+                    awaitingReplacement: true,
+                    pendingSlots: remaining,
+                    turn: battle.doublesTurn,
+                    events,
+                    state: this.snapshot()
+                };
+            }
+            this.checkEnd();
+            return {
+                ok: true,
+                ended: battle.phase === 'ended',
+                result: battle.doublesResult || null,
+                awaitingReplacement: false,
+                turn: battle.doublesTurn,
+                events,
+                state: this.snapshot()
+            };
+        } finally {
+            battle.locked = false;
+            if (typeof window !== 'undefined' && typeof window.updateAllVisuals === 'function') {
+                try { window.updateAllVisuals(); } catch (error) { /* 畫面可選 */ }
+            }
         }
     }
 
@@ -771,6 +866,9 @@ export class DoublesBattle {
         const battle = this.battle;
         if (battle.doublesResult) {
             return { ok: true, ended: true, result: battle.doublesResult, events: [], state: this.snapshot() };
+        }
+        if (battle.doublesPendingReplacements) {
+            throw new Error('請先選擇要上場的寶可夢');
         }
         if (battle.locked) throw new Error('上一個回合還沒結束');
 
@@ -825,8 +923,23 @@ export class DoublesBattle {
                 this.checkEnd();
             }
             if (battle.phase !== 'ended') {
-                await this.replaceFainted(events);
+                await this.autoReplaceSide('enemy', events);
                 this.checkEnd();
+            }
+            if (battle.phase !== 'ended') {
+                const pendingSlots = this.pendingReplacementSlots('player');
+                if (pendingSlots.length) {
+                    battle.doublesPendingReplacements = { slots: pendingSlots };
+                    return {
+                        ok: true,
+                        ended: false,
+                        awaitingReplacement: true,
+                        pendingSlots,
+                        turn: battle.doublesTurn,
+                        events,
+                        state: this.snapshot()
+                    };
+                }
             }
         } finally {
             battle.locked = false;
