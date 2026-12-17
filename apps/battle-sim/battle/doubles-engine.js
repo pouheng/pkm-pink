@@ -30,6 +30,7 @@ import {
     firstTwoAlive,
     isAllyTargetMove,
     isSpreadMove,
+    pickDoublesStarters,
     resolveTargetSlot,
     turnOrder,
     validateSwitchTarget
@@ -173,7 +174,7 @@ export class DoublesBattle {
 
         battle.loadFromJSON(data);
 
-        const playerActives = firstTwoAlive(battle.playerParty);
+        const playerActives = pickDoublesStarters(battle.playerParty);
         const enemyActives = firstTwoAlive(battle.enemyParty);
         battle.playerActives = playerActives.map((pokemon) => {
             const index = battle.playerParty.indexOf(pokemon);

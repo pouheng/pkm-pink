@@ -202,6 +202,18 @@ export function normalizePkmState(value = {}) {
   const player = isObject(source.player) ? source.player : {};
   const party = isObject(source.party) ? source.party : {};
 
+  const partySlots = normalizePartySlots(party.slots);
+  const leadIndex = partySlots.findIndex((pokemon) => pokemon.name && pokemon.isLead);
+  const leadSlot = leadIndex >= 0 ? leadIndex + 1 : null;
+  let previousLead = clampNumber(party.previousLead ?? party.previous_lead, 0, MAX_PARTY_SIZE, 0) || null;
+  if (previousLead && (previousLead === leadSlot || !partySlots[previousLead - 1]?.name)) {
+    previousLead = null;
+  }
+  if (!previousLead) {
+    const fallback = partySlots.findIndex((pokemon, index) => pokemon.name && index !== leadIndex);
+    previousLead = fallback >= 0 ? fallback + 1 : null;
+  }
+
   const pkm = {
     player: {
       name: normalizeString(player.name, '{{user}}'),
@@ -209,8 +221,9 @@ export function normalizePkmState(value = {}) {
       unlocks: { ...DEFAULT_UNLOCKS, ...(isObject(player.unlocks) ? player.unlocks : {}) }
     },
     party: {
-      slots: normalizePartySlots(party.slots),
-      transferBuffer: pickTransferBuffer(party)
+      slots: partySlots,
+      transferBuffer: pickTransferBuffer(party),
+      previousLead
     },
     box: normalizeBox(source.box),
     world: normalizeWorld(source.world),

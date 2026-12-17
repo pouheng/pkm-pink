@@ -232,6 +232,7 @@ pkm:
           ev_level: 0
         notes: null
     transferBuffer: null
+    previousLead: null
   box:
     boxes:
       - id: box_01

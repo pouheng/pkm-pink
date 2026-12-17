@@ -667,6 +667,8 @@ export class Pokemon {
         
         // 首发标记 (isLead) - 标记该宝可梦是否为首发出战
         this.isLead = config.isLead || false;
+        // 雙打第二首發（上一個選的 lead）
+        this.isSecondLead = config.isSecondLead || false;
         
         // === 互斥机制系统 (Mechanic Lock) ===
         // mechanic: 'mega' | 'dynamax' | 'zmove' | 'tera' | undefined

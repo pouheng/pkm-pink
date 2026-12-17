@@ -971,11 +971,17 @@
     }
 
     function resolvePlayerBattleParty(state, aiPlayer) {
+      const previousLeadSlot = Number(state?.party?.previousLead) || 0;
       const currentParty = state.party.slots
         .filter((pokemon) => pokemon?.name)
         .map((pokemon) => {
           const normalized = battlePokemonForFrontend(pokemon);
-          return normalized ? { ...normalized, _currentPlayerParty: true } : null;
+          if (!normalized) return null;
+          const entry = { ...normalized, _currentPlayerParty: true };
+          if (previousLeadSlot > 0 && Number(pokemon.slot) === previousLeadSlot) {
+            entry.isSecondLead = true;
+          }
+          return entry;
         })
         .filter(Boolean);
 

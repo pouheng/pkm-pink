@@ -245,14 +245,25 @@ function normalizeParty(value) {
   });
   const explicitLead = slots.findIndex((pokemon) => pokemon.name && pokemon.isLead);
   const firstFilled = slots.findIndex((pokemon) => pokemon.name);
+  const leadIndex = explicitLead >= 0 ? explicitLead : firstFilled;
   slots.forEach((pokemon, index) => {
     pokemon.slot = index + 1;
     pokemon.isAce = Boolean(pokemon.name);
-    pokemon.isLead = Boolean(pokemon.name) && index === (explicitLead >= 0 ? explicitLead : firstFilled);
+    pokemon.isLead = Boolean(pokemon.name) && index === leadIndex;
   });
+  const leadSlot = leadIndex >= 0 ? leadIndex + 1 : null;
+  let previousLead = clampNumber(src.previousLead ?? src.previous_lead, 0, MAX_PARTY_SIZE, 0) || null;
+  if (previousLead && (previousLead === leadSlot || !slots[previousLead - 1]?.name)) {
+    previousLead = null;
+  }
+  if (!previousLead) {
+    const fallback = slots.findIndex((pokemon, index) => pokemon.name && index !== leadIndex);
+    previousLead = fallback >= 0 ? fallback + 1 : null;
+  }
   return {
     slots,
-    transferBuffer: pickTransferBuffer(src)
+    transferBuffer: pickTransferBuffer(src),
+    previousLead
   };
 }
 
@@ -366,7 +377,8 @@ function makeDefaultPkmState() {
     },
     party: {
       slots: Array.from({ length: MAX_PARTY_SIZE }, (_, index) => makeEmptySlot(index + 1)),
-      transferBuffer: null
+      transferBuffer: null,
+      previousLead: null
     },
     box: {
       boxes: [{ id: 'box_01', name: 'Box 1', slots: [] }],

@@ -146,11 +146,16 @@
         case 'party.setLead':
           return patchState((state) => {
             const slot = parseSlotNumber(payload.slot ?? payload.targetSlot, 1);
+            if (!state.party.slots[slot - 1]?.name) return state;
+            const currentLeadSlot = state.party.slots.findIndex((pokemon) => pokemon?.name && pokemon.isLead) + 1;
+            if (currentLeadSlot && currentLeadSlot !== slot) {
+              state.party.previousLead = currentLeadSlot;
+            }
             state.party.slots.forEach((pokemon, index) => {
               pokemon.isLead = Boolean(pokemon.name) && index + 1 === slot;
             });
             return state;
-          }, actionWriteOptions(action, writeOptions, ['/pkm/party/slots']));
+          }, actionWriteOptions(action, writeOptions, ['/pkm/party/slots', '/pkm/party/previousLead']));
         case 'settings.update':
           return patchState((state) => {
             state.settings = { ...state.settings, ...(isObject(payload) ? payload : {}) };

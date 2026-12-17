@@ -31,6 +31,22 @@ export function isSelfMove(move) {
 }
 
 /**
+ * 雙打首發：最後選的 lead（isLead）是單打首發，也是雙打第一位；
+ * 上一個選的 lead（isSecondLead / party.previousLead）是雙打第二位。
+ * 上一個 lead 不存在、倒下或與目前 lead 相同時，依隊伍順序補下一位。
+ */
+export function pickDoublesStarters(party) {
+    const list = (party || []).filter((pokemon) => pokemon && (
+        typeof pokemon.isAlive === 'function' ? pokemon.isAlive() : Number(pokemon.currHp) > 0
+    ));
+    const lead = list.find((pokemon) => pokemon.isLead === true) || list[0] || null;
+    const second = list.find((pokemon) => pokemon !== lead && pokemon.isSecondLead === true)
+        || list.find((pokemon) => pokemon !== lead)
+        || null;
+    return [lead, second];
+}
+
+/**
  * 取隊伍中前兩隻還能戰鬥的寶可夢（作為雙打首發）。
  * 回傳長度固定為 2，空位是 null。
  */

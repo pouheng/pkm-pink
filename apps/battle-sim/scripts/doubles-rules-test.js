@@ -10,6 +10,7 @@ import {
     isAllyTargetMove,
     isSelfMove,
     isSpreadMove,
+    pickDoublesStarters,
     resolveTargetSlot,
     turnOrder,
     validateSwitchTarget
@@ -67,6 +68,15 @@ function testActives() {
     assertEqual(firstTwoAlive([a, dead('X'), b, c]), [a, b], 'first two alive skip fainted party members');
     assertEqual(firstTwoAlive([a]), [a, null], 'single alive party pads the second slot');
     assertEqual(firstTwoAlive([]), [null, null], 'empty party gives two empty slots');
+
+    const lead = { ...alive('Lead'), isLead: true };
+    const second = { ...alive('Second'), isSecondLead: true };
+    const other = alive('Other');
+    assertEqual(pickDoublesStarters([other, lead, second]), [lead, second], 'doubles starters use current lead and previous lead');
+    assertEqual(pickDoublesStarters([other, second, lead]), [lead, second], 'second lead is remembered even if it sits in a later slot');
+    assertEqual(pickDoublesStarters([other, lead]), [lead, other], 'no previous lead falls back to the first other alive');
+    assertEqual(pickDoublesStarters([dead('X'), lead, { ...second, isAlive: () => false, currHp: 0 }, other]), [lead, other], 'fainted previous lead falls back to the next alive');
+    assertEqual(pickDoublesStarters([second]), [second, null], 'single previous lead fills the first slot when no current lead exists');
 }
 
 function testTargetFallback() {
