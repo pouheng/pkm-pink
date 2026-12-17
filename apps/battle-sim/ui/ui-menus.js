@@ -484,7 +484,12 @@ function toggleMega() {
                     battle.playerMegaArmed = true;
                     megaBtn.classList.add('armed');
                     
-                    const formName = selectedFormId.includes('megax') ? 'Mega X' : 'Mega Y';
+                    const formName = selectedFormId === 'garchompmega' ? 'Mega 1'
+                        : selectedFormId === 'garchompmegaz' ? 'Mega 2'
+                        : selectedFormId.includes('megax') ? 'Mega X'
+                        : selectedFormId.includes('megay') ? 'Mega Y'
+                        : selectedFormId.includes('megaz') ? 'Mega Z'
+                        : 'Mega';
                     log(`<span style="color:#a855f7">✦ ${formName} 进化就绪！选择招式后将进行 Mega 进化！</span>`);
                 }
             });

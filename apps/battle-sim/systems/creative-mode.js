@@ -21,7 +21,7 @@
 const STORAGE_KEY = 'pkm-creative-mode-v1';
 const PACK_FORMAT = 'pkm-creative-pack';
 const PACK_VERSION = 1;
-const DEFAULT_SEED_VERSION = 3;
+const DEFAULT_SEED_VERSION = 4;
 const RED_PIKACHU_NICKNAME = '赤紅的皮卡丘';
 
 export const STAT_KEYS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
@@ -47,6 +47,15 @@ export const POKEMON_TYPES = [
 // 預設資料包（創造模式首次開啟時自動載入）
 // ============================================
 export const DEFAULT_CREATIVE_DATA = {
+    species: {
+        // 烈咬陸鯊雙 Mega 分配（創造模式限定；官方原版數值不受影響）
+        garchompmega: {
+            baseStats: { hp: 108, atk: 165, def: 115, spa: 105, spd: 95, spe: 112 }
+        },
+        garchompmegaz: {
+            baseStats: { hp: 108, atk: 165, def: 105, spa: 90, spd: 100, spe: 132 }
+        }
+    },
     customMoves: {
         bouncybubble: {
             num: 0,
@@ -391,6 +400,7 @@ function loadFromStorage() {
  * 將預設資料包（搭檔伊布、赤紅的皮卡丘）併入目前設定。
  */
 function seedDefaults() {
+    state.species = Object.assign({}, state.species, clone(DEFAULT_CREATIVE_DATA.species || {}));
     state.customMoves = Object.assign({}, state.customMoves, clone(DEFAULT_CREATIVE_DATA.customMoves));
     state.nicknameOverrides = Object.assign({}, state.nicknameOverrides, clone(DEFAULT_CREATIVE_DATA.nicknameOverrides));
     state.defaultSeedVersion = DEFAULT_SEED_VERSION;
@@ -400,6 +410,11 @@ function seedDefaults() {
  * 舊存檔升級：只補上尚未存在的預設項目，不覆蓋玩家已修改的設定。
  */
 function mergeMissingDefaults() {
+    for (const id of Object.keys(DEFAULT_CREATIVE_DATA.species || {})) {
+        if (!Object.prototype.hasOwnProperty.call(state.species, id)) {
+            state.species[id] = clone(DEFAULT_CREATIVE_DATA.species[id]);
+        }
+    }
     for (const id of Object.keys(DEFAULT_CREATIVE_DATA.customMoves)) {
         if (!Object.prototype.hasOwnProperty.call(state.customMoves, id)) {
             state.customMoves[id] = clone(DEFAULT_CREATIVE_DATA.customMoves[id]);

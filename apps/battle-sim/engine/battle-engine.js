@@ -694,6 +694,7 @@ export class Pokemon {
         const megaTarget = config.mega_target || config.mega;
         if (megaTarget) {
             this.megaTargetId = megaTarget;
+            this.mega_target = megaTarget;
             // 【修复】只有当 mechanic 不是 'mega' 时，才根据 gmax 设置 canDynamax
             // mechanic 字段是最高权威，不应被 mega_target 劫持
             if (megaTarget.includes('gmax') && this.mechanic !== 'mega') {

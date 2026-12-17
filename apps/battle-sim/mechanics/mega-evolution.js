@@ -34,6 +34,10 @@ function autoDetectFormChangeEligibility(pokemon, explicitFormFlag = null) {
     
     // 获取玩家在 JSON 配置里指定的"意愿" (Mechanic Lock)
     const desiredMechanic = pokemon.mechanic || 'any'; // 'mega', 'dynamax', 'zmove', 'any'(Auto)
+    const creativeModeActive = typeof window !== 'undefined'
+        && window.CreativeMode
+        && typeof window.CreativeMode.isEnabled === 'function'
+        && window.CreativeMode.isEnabled();
     
     console.log(`[FORM] Auto-Scan for ${pokemon.name} (baseId: ${baseId}), mechanic: ${desiredMechanic}, hasData: ${!!data}`);
     
@@ -55,7 +59,9 @@ function autoDetectFormChangeEligibility(pokemon, explicitFormFlag = null) {
             
             if (formeId.includes('gmax') || formeId.includes('gigantamax')) {
                 avail.gmax.push(formeId);
-            } else if (formeName.includes('Mega') && formeId.match(/mega[xy]?$/)) {
+            } else if (formeName.includes('Mega') && formeId.match(/mega[xyz]?$/)) {
+                // 烈咬陸鯊 Mega 2（Mega-Z）只在創造模式提供第二組分配時啟用
+                if (formeId === 'garchompmegaz' && !creativeModeActive) continue;
                 avail.mega.push(formeId);
             } else if (formeName.includes('Primal')) {
                 avail.primal = formeId;
@@ -77,9 +83,12 @@ function autoDetectFormChangeEligibility(pokemon, explicitFormFlag = null) {
         avail.mega.push(guessedMegaId);
     }
     
-    // 双 Mega 白名单
+    // 双 Mega 白名单（烈咬陸鯊的 Mega 2 僅在創造模式提供）
     const KNOWN_DUAL_MEGAS = ['charizard', 'mewtwo'];
-    const hasDualMega = (avail.mega.length >= 2) && KNOWN_DUAL_MEGAS.includes(baseId);
+    const hasDualMega = (avail.mega.length >= 2) && (
+        KNOWN_DUAL_MEGAS.includes(baseId)
+        || (baseId === 'garchomp' && creativeModeActive)
+    );
     
     console.log(`[FORM] Available forms:`, avail);
     
@@ -319,7 +328,7 @@ function performMegaEvolution(pokemon) {
     // 获取 Mega 形态的特性
     // 【修复】如果用户在 JSON 中自定义了特性（非默认特性），则保留用户特性
     const megaPokedexData = typeof POKEDEX !== 'undefined' ? POKEDEX[pokemon.megaTargetId] : null;
-    const basePokedexData = typeof POKEDEX !== 'undefined' ? POKEDEX[pokemon.megaTargetId.replace(/mega[xy]?$/, '')] : null;
+    const basePokedexData = typeof POKEDEX !== 'undefined' ? POKEDEX[pokemon.megaTargetId.replace(/mega[xyz]?$/, '')] : null;
     const isCustomAbility = basePokedexData && basePokedexData.abilities && 
         !Object.values(basePokedexData.abilities).includes(oldAbility);
     

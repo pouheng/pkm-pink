@@ -14,7 +14,7 @@
     "battle:test": "node scripts/battle-test.js",
     "flow:test": "node scripts/battle-flow-test.js",
     "move:coverage": "node scripts/move-coverage-test.js",
-    "creative:test": "node scripts/creative-mode-test.js",
+    "creative:test": "node scripts/creative-mode-test.js && node scripts/garchomp-mega-test.js",
     "doubles:test": "node scripts/doubles-rules-test.js && node scripts/doubles-pivot-test.js && node scripts/doubles-redirect-test.js && node scripts/doubles-ally-test.js",
     "ability:test": "node scripts/ability-stat-drop-test.js",
     "ai:test": "node scripts/ai-recoil-test.js",

@@ -328,6 +328,37 @@ function testDefaultPack() {
     assertEqual(moves.pikapapow.basePower, 120, 'default Pika Papow has 120 power');
     assertEqual(overrides['赤紅的皮卡丘'].overrideMoves, true, 'default Red Pikachu replaces battle moves');
     assertEqual(overrides['赤紅的皮卡丘'].baseStats.spe, 120, 'default Red Pikachu partner speed');
+    const mega1 = CreativeMode.getSpeciesOverride('garchompmega');
+    const mega2 = CreativeMode.getSpeciesOverride('garchompmegaz');
+    assert(mega1 && mega2, 'default Garchomp Mega 1 / Mega 2 overrides loaded');
+    assertEqual(mega1.baseStats.hp, 108, 'default Garchomp Mega 1 HP');
+    assertEqual(mega1.baseStats.atk, 165, 'default Garchomp Mega 1 Atk');
+    assertEqual(mega1.baseStats.def, 115, 'default Garchomp Mega 1 Def');
+    assertEqual(mega1.baseStats.spa, 105, 'default Garchomp Mega 1 SpA');
+    assertEqual(mega1.baseStats.spd, 95, 'default Garchomp Mega 1 SpD');
+    assertEqual(mega1.baseStats.spe, 112, 'default Garchomp Mega 1 Spe');
+    assertEqual(mega2.baseStats.hp, 108, 'default Garchomp Mega 2 HP');
+    assertEqual(mega2.baseStats.atk, 165, 'default Garchomp Mega 2 Atk');
+    assertEqual(mega2.baseStats.def, 105, 'default Garchomp Mega 2 Def');
+    assertEqual(mega2.baseStats.spa, 90, 'default Garchomp Mega 2 SpA');
+    assertEqual(mega2.baseStats.spd, 100, 'default Garchomp Mega 2 SpD');
+    assertEqual(mega2.baseStats.spe, 132, 'default Garchomp Mega 2 Spe');
+    assertEqual(CreativeMode.calcBST(mega1.baseStats), 700, 'Garchomp Mega 1 BST is 700');
+    assertEqual(CreativeMode.calcBST(mega2.baseStats), 700, 'Garchomp Mega 2 BST is 700');
+    CreativeMode.resetAll();
+}
+
+function testGarchompMegaOverridesApply() {
+    CreativeMode.resetAll();
+    CreativeMode.loadDefaults();
+    CreativeMode.enable();
+    assertEqual(getPokemonData('Garchomp-Mega').baseStats.atk, 165, 'creative Garchomp Mega 1 atk applied');
+    assertEqual(getPokemonData('Garchomp-Mega').baseStats.spe, 112, 'creative Garchomp Mega 1 speed applied');
+    assertEqual(getPokemonData('Garchomp-Mega-Z').baseStats.atk, 165, 'creative Garchomp Mega 2 atk applied');
+    assertEqual(getPokemonData('Garchomp-Mega-Z').baseStats.spe, 132, 'creative Garchomp Mega 2 speed applied');
+    CreativeMode.disable();
+    assertEqual(getPokemonData('Garchomp-Mega').baseStats.atk, 170, 'disabled creative mode restores official Mega 1 atk');
+    assertEqual(getPokemonData('Garchomp-Mega-Z').baseStats.atk, 130, 'disabled creative mode restores official Mega 2 atk');
     CreativeMode.resetAll();
 }
 
@@ -384,6 +415,7 @@ async function main() {
     testMediaAndKindResolvers();
     testListSelectors();
     testDefaultPack();
+    testGarchompMegaOverridesApply();
     testRedPikachuCreativeBuff();
 
     if (failures.length > 0) {
