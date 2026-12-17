@@ -92,6 +92,18 @@ function isDoublesData(data) {
         || data.format === DOUBLE_FORMAT;
 }
 
+/** 守住類狀態只在使用的回合有效；每回合開始時重設所有出戰位的守住旗標 */
+function resetProtectFlags(pokemon) {
+    if (!pokemon || !pokemon.volatile) return;
+    pokemon.volatile.protect = false;
+    pokemon.volatile.banefulBunker = false;
+    pokemon.volatile.spikyShield = false;
+    pokemon.volatile.kingsShield = false;
+    pokemon.volatile.obstruct = false;
+    pokemon.volatile.silkTrap = false;
+    pokemon.volatile.burningBulwark = false;
+}
+
 function pokemonSnapshot(pokemon) {
     if (!pokemon) return null;
     return {
@@ -606,11 +618,12 @@ export class DoublesBattle {
         this.focus(action, target);
         const move = this.deductPP(action.pokemon, action.move, target.pokemon);
         const hpBefore = target.pokemon.currHp;
+        const primaryLabel = target.pokemon.cnName || target.pokemon.name;
 
         if (isPlayer) {
-            await executePlayerTurn(action.pokemon, target.pokemon, move, { damageMultiplier: multiplier });
+            await executePlayerTurn(action.pokemon, target.pokemon, move, { damageMultiplier: multiplier, targetLabel: primaryLabel });
         } else {
-            await executeEnemyTurn(action.pokemon, target.pokemon, move, { damageMultiplier: multiplier });
+            await executeEnemyTurn(action.pokemon, target.pokemon, move, { damageMultiplier: multiplier, targetLabel: primaryLabel });
         }
 
         events.push({
@@ -628,7 +641,7 @@ export class DoublesBattle {
         for (const extra of others) {
             if (!extra.pokemon.isAlive()) continue;
             this.focusOn(extra.pokemon);
-            logLine(`<span style="color:#9aa7ba">${extra.pokemon.cnName} 也受到了波及!</span>`);
+            logLine(`<span style="color:#9aa7ba">▶ ${extra.pokemon.cnName || extra.pokemon.name}</span>`);
             const extraBefore = extra.pokemon.currHp;
             const sprite = (battle.playerParty || []).includes(extra.pokemon) ? 'player-sprite' : 'enemy-sprite';
             try {
@@ -876,6 +889,13 @@ export class DoublesBattle {
         const events = [];
 
         try {
+            // 新回合開始：清掉上一回合留下的守住類狀態
+            for (const side of ['player', 'enemy']) {
+                const party = side === 'player' ? battle.playerParty : battle.enemyParty;
+                const actives = side === 'player' ? battle.playerActives : battle.enemyActives;
+                for (const slot of [0, 1]) resetProtectFlags(activePokemon(party, actives, slot));
+            }
+
             const actions = [];
             for (const slot of [0, 1]) {
                 const request = (playerActions || []).find((entry) => Number((entry && entry.slot) ?? 0) === slot) || null;

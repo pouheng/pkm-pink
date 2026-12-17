@@ -157,16 +157,8 @@ export function applyDamage(attacker, defender, move, spriteIdRef, options = {})
             updateAllVisuals();
         }
         
-        // 清除守住状态（已使用）
-        if (defender.volatile) {
-            defender.volatile.protect = false;
-            defender.volatile.banefulBunker = false;
-            defender.volatile.spikyShield = false;
-            defender.volatile.kingsShield = false;
-            defender.volatile.obstruct = false;
-            defender.volatile.silkTrap = false;
-            defender.volatile.burningBulwark = false;
-        }
+        // 守住類狀態持續到該回合結束（新回合開始時由單打／雙打流程重設），
+        // 不在第一次格擋後就清除，否則同回合第二隻寶可夢的攻擊會直接打穿。
         // High Jump Kick / Jump Kick 失败反伤
         if (move.name === 'High Jump Kick' || move.name === 'Jump Kick') {
             const crashDmg = Math.floor(attacker.maxHp / 2);

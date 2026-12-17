@@ -278,6 +278,9 @@ export async function executePlayerTurn(p, e, move, options = {}) {
     }
 
     log(`[${getBattleDisplayName(p)}] 使用了 <b>${move.cn}</b>!`);
+    if (options && options.targetLabel) {
+        log(`<span style="color:#9aa7ba">▶ ${options.targetLabel}</span>`);
+    }
     await wait(400);
 
     const result = applyDamage(p, e, move, 'enemy-sprite', options);
@@ -509,6 +512,9 @@ export async function executeEnemyTurn(e, p, move, options = {}) {
 
     const moveName = move.cn || move.name || 'Unknown';
     log(`[${getBattleDisplayName(e)}] 使出 <b>${moveName}</b>!`);
+    if (options && options.targetLabel) {
+        log(`<span style="color:#9aa7ba">▶ ${options.targetLabel}</span>`);
+    }
     await wait(400);
 
     const result = applyDamage(e, p, move, 'player-sprite', options);

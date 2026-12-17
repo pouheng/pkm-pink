@@ -1586,8 +1586,18 @@ async function handleAttack(moveIndex, options = {}) {
     }
 
     // === 回合开始：清除双方的 Protect 状态（新回合开始，守住失效）===
-    if (p.volatile) p.volatile.protect = false;
-    if (e.volatile) e.volatile.protect = false;
+    const clearProtectFlags = (mon) => {
+        if (!mon || !mon.volatile) return;
+        mon.volatile.protect = false;
+        mon.volatile.banefulBunker = false;
+        mon.volatile.spikyShield = false;
+        mon.volatile.kingsShield = false;
+        mon.volatile.obstruct = false;
+        mon.volatile.silkTrap = false;
+        mon.volatile.burningBulwark = false;
+    };
+    clearProtectFlags(p);
+    clearProtectFlags(e);
 
     // === Mega/Dynamax 进化处理 (回合开始时，出招前) ===
     // 玩家 Mega/Dynamax 进化 - 使用保存的状态（因为 showMainMenu 会重置 battle.playerMegaArmed）
