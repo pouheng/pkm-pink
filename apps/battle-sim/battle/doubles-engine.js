@@ -252,6 +252,9 @@ export class DoublesBattle {
             pendingReplacementSlots: battle.doublesPendingReplacements
                 ? [...battle.doublesPendingReplacements.slots]
                 : [],
+            pendingReplacementReason: battle.doublesPendingReplacements
+                ? (battle.doublesPendingReplacements.reason || null)
+                : null,
             turn: battle.doublesTurn || 0,
             trainer: battle.trainer
                 ? { name: battle.trainer.name, id: battle.trainer.id, aiDifficulty: battle.aiDifficulty }
@@ -529,6 +532,14 @@ export class DoublesBattle {
         const oldIndex = actives[slot];
         const outgoing = oldIndex === null || oldIndex === undefined ? null : party[oldIndex];
 
+        // 接力棒／破殼接力：退場前先保留能力變化與替身，換入後交給新上場的寶可夢
+        const savedBoosts = options.passBoosts && outgoing && outgoing.boosts
+            ? { ...outgoing.boosts }
+            : null;
+        const savedSubstitute = (options.passBoosts || options.passSub) && outgoing && outgoing.volatile
+            ? outgoing.volatile.substitute
+            : 0;
+
         if (outgoing && outgoing.isAlive()) {
             logLine(side === 'player' ? `回來吧 ${outgoing.cnName}！` : `敵方收回了 ${outgoing.cnName}！`);
             if (typeof outgoing.resetBoosts === 'function') outgoing.resetBoosts();
@@ -545,6 +556,13 @@ export class DoublesBattle {
         actives[slot] = partyIndex;
         if (side === 'player') battle.playerActive = partyIndex;
         else battle.enemyActive = partyIndex;
+
+        if (savedBoosts && incoming.boosts) {
+            incoming.boosts = { ...incoming.boosts, ...savedBoosts };
+        }
+        if (savedSubstitute) {
+            incoming.volatile = { ...(incoming.volatile || {}), substitute: savedSubstitute };
+        }
 
         logLine(side === 'player'
             ? `去吧！${incoming.cnName}！`
@@ -574,7 +592,8 @@ export class DoublesBattle {
             slot,
             from: outgoing ? (outgoing.cnName || outgoing.name) : null,
             to: incoming.cnName || incoming.name,
-            faintedIn: !!options.faintedIn
+            faintedIn: !!options.faintedIn,
+            pivot: !!options.pivot
         });
         return true;
     }
@@ -620,10 +639,11 @@ export class DoublesBattle {
         const hpBefore = target.pokemon.currHp;
         const primaryLabel = target.pokemon.cnName || target.pokemon.name;
 
+        let turnResult = null;
         if (isPlayer) {
-            await executePlayerTurn(action.pokemon, target.pokemon, move, { damageMultiplier: multiplier, targetLabel: primaryLabel });
+            turnResult = await executePlayerTurn(action.pokemon, target.pokemon, move, { damageMultiplier: multiplier, targetLabel: primaryLabel });
         } else {
-            await executeEnemyTurn(action.pokemon, target.pokemon, move, { damageMultiplier: multiplier, targetLabel: primaryLabel });
+            turnResult = await executeEnemyTurn(action.pokemon, target.pokemon, move, { damageMultiplier: multiplier, targetLabel: primaryLabel });
         }
 
         events.push({
@@ -668,6 +688,48 @@ export class DoublesBattle {
         }
 
         this.noteFaint(action.pokemon, events);
+        return {
+            pivot: !!(turnResult && turnResult.pivot),
+            passBoosts: !!(turnResult && turnResult.passBoosts),
+            passSub: !!(turnResult && turnResult.passSub)
+        };
+    }
+
+    /**
+     * 折返類招式（U-turn／Volt Switch／Parting Shot／Baton Pass 等）行動後的換人。
+     * 敵方自動換上第一隻替補；我方暫停回合，讓玩家從替補中選擇，選完再繼續剩餘行動。
+     */
+    async handlePivot(action, outcome, events, continuation) {
+        if (!outcome || !outcome.pivot) return { paused: false };
+        const battle = this.battle;
+        if (!action.pokemon || !action.pokemon.isAlive()) return { paused: false };
+
+        const bench = this.aliveBenchIndexes(action.side);
+        if (!bench.length) {
+            logLine('<span style="color:#aaa">但是沒有可以替換的寶可夢！</span>');
+            return { paused: false };
+        }
+
+        const options = {
+            pivot: true,
+            passBoosts: !!outcome.passBoosts,
+            passSub: !!outcome.passSub
+        };
+
+        if (action.side === 'enemy') {
+            await this.switchIn('enemy', action.slot, bench[0], events, options);
+            return { paused: false };
+        }
+
+        battle.doublesPivotContinuation = {
+            ordered: continuation.ordered,
+            nextIndex: continuation.nextIndex,
+            events,
+            passBoosts: options.passBoosts,
+            passSub: options.passSub
+        };
+        battle.doublesPendingReplacements = { slots: [action.slot], reason: 'pivot' };
+        return { paused: true };
     }
 
     noteFaint(pokemon, events) {
@@ -820,7 +882,9 @@ export class DoublesBattle {
                 state: this.snapshot()
             };
         }
-        const events = [];
+        const continuation = battle.doublesPivotContinuation || null;
+        const isPivotPending = pending.reason === 'pivot';
+        const events = continuation && Array.isArray(continuation.events) ? continuation.events : [];
         battle.locked = true;
         battle.doublesPendingReplacements = null;
         try {
@@ -832,7 +896,13 @@ export class DoublesBattle {
                 if (typeof raw === 'number' && Number.isInteger(raw)) partyIndex = raw;
                 else if (raw && typeof raw === 'object' && raw.partyIndex !== null && raw.partyIndex !== undefined && Number.isInteger(Number(raw.partyIndex))) partyIndex = Number(raw.partyIndex);
                 if (!Number.isInteger(partyIndex)) continue;
-                const switched = await this.switchIn('player', slot, partyIndex, events, { faintedIn: true });
+                const usePivot = isPivotPending && i === 0;
+                const switched = await this.switchIn('player', slot, partyIndex, events, {
+                    faintedIn: !usePivot,
+                    pivot: usePivot,
+                    passBoosts: usePivot && continuation ? !!continuation.passBoosts : false,
+                    passSub: usePivot && continuation ? !!continuation.passSub : false
+                });
                 if (!switched) {
                     const incoming = battle.playerParty[partyIndex];
                     const label = incoming ? (incoming.cnName || incoming.name) : partyIndex;
@@ -841,7 +911,7 @@ export class DoublesBattle {
             }
             const remaining = this.pendingReplacementSlots('player');
             if (remaining.length) {
-                battle.doublesPendingReplacements = { slots: remaining };
+                battle.doublesPendingReplacements = { slots: remaining, reason: 'faint' };
                 return {
                     ok: true,
                     ended: false,
@@ -851,6 +921,14 @@ export class DoublesBattle {
                     events,
                     state: this.snapshot()
                 };
+            }
+            if (continuation) {
+                // 折返換人完成：繼續剛才暫停的回合（其他寶可夢的行動與回合結束）
+                battle.doublesPivotContinuation = null;
+                if (battle.phase !== 'ended') this.checkEnd();
+                if (battle.phase !== 'ended') {
+                    return await this.runTurnActions(continuation.ordered, continuation.nextIndex, events);
+                }
             }
             this.checkEnd();
             return {
@@ -913,56 +991,78 @@ export class DoublesBattle {
             this.faintedThisTurn = new Set();
 
             const ordered = turnOrder(actions, { trickRoom: (battle.field.trickRoom || 0) > 0 });
-
-            for (const action of ordered) {
-                if (battle.phase === 'ended') break;
-                if (action.type === 'switch') {
-                    const switched = await this.switchIn('player', action.slot, action.partyIndex, events);
-                    if (!switched) {
-                        events.push({ type: 'skip', side: action.side, slot: action.slot, reason: 'switch-failed' });
-                    }
-                    this.checkEnd();
-                    continue;
-                }
-                if (!action.pokemon.isAlive()) {
-                    events.push({ type: 'skip', side: action.side, slot: action.slot, reason: 'fainted' });
-                    continue;
-                }
-                const target = this.resolveActionTarget(action);
-                if (!target || !target.pokemon) {
-                    events.push({ type: 'skip', side: action.side, slot: action.slot, reason: 'no-target' });
-                    continue;
-                }
-
-                await this.executeAction(action, target, events);
-                this.checkEnd();
-            }
-
-            if (battle.phase !== 'ended') {
-                await this.endOfTurn(events);
-                this.checkEnd();
-            }
-            if (battle.phase !== 'ended') {
-                await this.autoReplaceSide('enemy', events);
-                this.checkEnd();
-            }
-            if (battle.phase !== 'ended') {
-                const pendingSlots = this.pendingReplacementSlots('player');
-                if (pendingSlots.length) {
-                    battle.doublesPendingReplacements = { slots: pendingSlots };
-                    return {
-                        ok: true,
-                        ended: false,
-                        awaitingReplacement: true,
-                        pendingSlots,
-                        turn: battle.doublesTurn,
-                        events,
-                        state: this.snapshot()
-                    };
-                }
-            }
+            return await this.runTurnActions(ordered, 0, events);
         } finally {
             battle.locked = false;
+        }
+    }
+
+    /** 依序執行已排序好的行動；玩家折返換人時暫停於此，等 applyPlayerReplacements 接手後再呼叫同一方法 */
+    async runTurnActions(ordered, startIndex, events) {
+        const battle = this.battle;
+        for (let index = startIndex; index < ordered.length; index += 1) {
+            if (battle.phase === 'ended') break;
+            const action = ordered[index];
+            if (action.type === 'switch') {
+                const switched = await this.switchIn('player', action.slot, action.partyIndex, events);
+                if (!switched) {
+                    events.push({ type: 'skip', side: action.side, slot: action.slot, reason: 'switch-failed' });
+                }
+                this.checkEnd();
+                continue;
+            }
+            if (!action.pokemon.isAlive()) {
+                events.push({ type: 'skip', side: action.side, slot: action.slot, reason: 'fainted' });
+                continue;
+            }
+            const target = this.resolveActionTarget(action);
+            if (!target || !target.pokemon) {
+                events.push({ type: 'skip', side: action.side, slot: action.slot, reason: 'no-target' });
+                continue;
+            }
+
+            const outcome = await this.executeAction(action, target, events);
+            this.checkEnd();
+            if (battle.phase === 'ended') break;
+
+            const pivot = await this.handlePivot(action, outcome, events, { ordered, nextIndex: index + 1 });
+            if (pivot.paused) {
+                return {
+                    ok: true,
+                    ended: false,
+                    awaitingReplacement: true,
+                    awaitingPivot: true,
+                    pendingSlots: [...battle.doublesPendingReplacements.slots],
+                    turn: battle.doublesTurn,
+                    events,
+                    state: this.snapshot()
+                };
+            }
+            this.checkEnd();
+        }
+
+        if (battle.phase !== 'ended') {
+            await this.endOfTurn(events);
+            this.checkEnd();
+        }
+        if (battle.phase !== 'ended') {
+            await this.autoReplaceSide('enemy', events);
+            this.checkEnd();
+        }
+        if (battle.phase !== 'ended') {
+            const pendingSlots = this.pendingReplacementSlots('player');
+            if (pendingSlots.length) {
+                battle.doublesPendingReplacements = { slots: pendingSlots, reason: 'faint' };
+                return {
+                    ok: true,
+                    ended: false,
+                    awaitingReplacement: true,
+                    pendingSlots,
+                    turn: battle.doublesTurn,
+                    events,
+                    state: this.snapshot()
+                };
+            }
         }
 
         return {

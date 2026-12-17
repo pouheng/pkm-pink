@@ -730,8 +730,11 @@ function promptReplacementChoice(slot, candidates, state) {
     return new Promise((resolve) => {
         const fainted = activeOf(state, 'player', slot);
         const faintedName = fainted ? fainted.cn : `第 ${slot + 1} 位`;
+        const isPivot = state && state.pendingReplacementReason === 'pivot';
         renderPartyOverlay({
-            subtitle: `${faintedName} 倒下了，選擇接著上場的寶可夢`,
+            subtitle: isPivot
+                ? `${faintedName} 要換下場，選擇接著上場的寶可夢`
+                : `${faintedName} 倒下了，選擇接著上場的寶可夢`,
             selectableIndexes: candidates,
             onSelect: (index) => {
                 closeSwitchOverlay();
