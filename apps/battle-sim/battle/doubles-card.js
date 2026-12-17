@@ -16,7 +16,7 @@
  * 這裡只做「畫面 + 指令」，回合規則全部交給 doubles-engine.js。
  */
 
-import { DoublesBattle, isDoublesData } from './doubles-engine.js?v=20261217-doubles-gimmick-v5';
+import { DoublesBattle, isDoublesData } from './doubles-engine.js?v=20261217-double-ally-v1';
 
 const WEATHER_NAMES = {
     rain: '下雨',
@@ -140,6 +140,11 @@ function activeOf(state, side, slot) {
     const index = actives ? actives[slot] : null;
     if (index === null || index === undefined) return null;
     return party[index] || null;
+}
+
+function isDoubleAllyState(state) {
+    if (state && (state.doubleAlly || state.format === 'double_ally')) return true;
+    return !!(ui && ui.battle && ui.battle.isDoubleAlly);
 }
 
 function aliveFoes(state) {
@@ -355,6 +360,7 @@ function buildArena(layer) {
     }
     ui.arena = arena;
     ui.units = units;
+    ui.tag = tag;
     ui.matchup = matchup;
     ui.chips = chips;
 }
@@ -390,6 +396,7 @@ function renderUnit(side, slot, state) {
         : (side === 'player' ? state.player.party[index] : state.enemy.party[index]);
 
     unit.unit.classList.toggle('is-empty', !pokemon);
+    unit.unit.classList.toggle('is-ally', !!pokemon && !!pokemon.ally);
     unit.unit.classList.toggle('is-fainted', !!pokemon && !!pokemon.flags.fainted);
     unit.unit.classList.toggle('is-gimmick-mega', !!pokemon && !!pokemon.flags.mega);
     unit.unit.classList.toggle('is-gimmick-dynamax', !!pokemon && !!pokemon.flags.dynamax);
@@ -425,6 +432,7 @@ function renderUnit(side, slot, state) {
     unit.hpNums.textContent = `${pokemon.hp}/${pokemon.maxHp}`;
 
     const parts = [];
+    if (pokemon.ally) parts.push('隊友');
     if (pokemon.flags?.mega) parts.push('MEGA');
     if (pokemon.flags?.dynamax) parts.push('极巨化');
     if (pokemon.flags?.tera) parts.push('太晶化');
@@ -455,11 +463,27 @@ function beginTurn() {
     const order = [];
     for (const slot of [0, 1]) {
         const pokemon = activeOf(ui.state, 'player', slot);
-        if (pokemon && !pokemon.flags.fainted) order.push(slot);
+        if (pokemon && !pokemon.flags.fainted && !pokemon.ally) order.push(slot);
     }
     ui.turn = { order, index: 0, phase: 'menu' };
     ui.selections = { 0: null, 1: null };
     ui.pendingGimmicks = { 0: null, 1: null };
+    if (!order.length && isDoubleAllyState(ui.state) && !ui.ended) {
+        if (ui.promptText) ui.promptText.textContent = '隊友行動中…';
+        if (ui.promptStep) ui.promptStep.textContent = '';
+        if (ui.prompt) ui.prompt.classList.remove('hidden');
+        if (ui.mainMenu) ui.mainMenu.classList.add('hidden');
+        if (ui.movesMenu) ui.movesMenu.classList.add('hidden');
+        if (ui.specialBar) ui.specialBar.classList.add('is-hidden');
+        if (ui.autoTurnPending) return;
+        ui.autoTurnPending = true;
+        window.setTimeout(() => {
+            if (!ui) return;
+            ui.autoTurnPending = false;
+            if (!ui.ended && !ui.busy) void runTurn();
+        }, 300);
+        return;
+    }
     renderCommands();
 }
 
@@ -641,19 +665,28 @@ function renderPartyOverlay(options) {
     layer.appendChild(container);
 }
 
-function benchIndexesForSwitch(state) {
+function benchIndexesForSwitch(state, actorOrSlot) {
     const party = state.player.party || [];
     const actives = state.player.actives || [];
+    let actor = actorOrSlot;
+    if (typeof actorOrSlot === 'number') actor = activeOf(state, 'player', actorOrSlot);
+    else if (actor && actor.pokemon) actor = actor.pokemon;
+    const ownerKnown = !!(actor && typeof actor === 'object' && 'ally' in actor);
+    const ownerAlly = !!(actor && actor.ally);
     return party
         .map((pokemon, index) => ({ pokemon, index }))
-        .filter(({ pokemon, index }) => !pokemon.flags.fainted && pokemon.hp > 0 && !actives.includes(index))
+        .filter(({ pokemon, index }) => {
+            if (pokemon.flags.fainted || pokemon.hp <= 0 || actives.includes(index)) return false;
+            if (!ownerKnown) return true;
+            return !!pokemon.ally === ownerAlly;
+        })
         .map(({ index }) => index);
 }
 
 function openSwitchOverlay(actor) {
     renderPartyOverlay({
         subtitle: `替 ${actor.pokemon.cn} 選擇要換上場的夥伴`,
-        selectableIndexes: benchIndexesForSwitch(ui.state),
+        selectableIndexes: benchIndexesForSwitch(ui.state, actor),
         onSelect: (index) => chooseSwitch(index),
         onCancel: () => goBack()
     });
@@ -880,6 +913,9 @@ function setBusy(busy) {
 
 function renderHud(snapshot) {
     if (!ui) return;
+    if (ui.tag) {
+        ui.tag.textContent = snapshot.doubleAlly ? 'DOUBLE BATTLE · 搭檔戰' : 'DOUBLE BATTLE';
+    }
     if (ui.matchup) {
         const playerName = ui.battle.battle.playerName || '我方';
         const trainerName = (snapshot.trainer && snapshot.trainer.name) || '對手';
@@ -969,7 +1005,8 @@ async function resolvePlayerReplacements(initial) {
         const chosen = [];
         const used = new Set();
         for (const slot of pending) {
-            const candidates = benchIndexesForSwitch(state).filter((index) => !used.has(index));
+            const faintedActor = activeOf(state, 'player', slot);
+            const candidates = benchIndexesForSwitch(state, faintedActor).filter((index) => !used.has(index));
             if (!candidates.length) {
                 chosen.push(null);
                 continue;
@@ -1009,7 +1046,7 @@ async function runTurn() {
             });
         }
     }
-    if (!actions.length) {
+    if (!actions.length && !isDoubleAllyState(ui.state)) {
         beginTurn();
         return;
     }
@@ -1114,7 +1151,8 @@ export function startDoublesCard(data) {
         selections: { 0: null, 1: null },
         pendingGimmicks: { 0: null, 1: null },
         busy: false,
-        ended: false
+        ended: false,
+        autoTurnPending: false
     };
 
     // 指令按鈕改接雙打流程（覆蓋 HTML 上的單打 onclick）

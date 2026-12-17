@@ -103,7 +103,8 @@ function isDoublesData(data) {
     if (win && win.DoublesBattle && typeof win.DoublesBattle.isDoublesData === 'function') {
         return win.DoublesBattle.isDoublesData(data);
     }
-    return !!data && (data.battle_type === 'double' || data.battleType === 'double' || data.format === 'double');
+    const type = String(data && (data.battle_type || data.battleType || data.format) || '').toLowerCase().replace(/-/g, '_');
+    return type === 'double' || ['double_ally', 'ally_double', 'double_partner', 'partner_double', 'multi_double', 'double_team'].includes(type);
 }
 
 function needsInput(state) {
@@ -346,7 +347,7 @@ async function bootIntoFrame(win, data, seed) {
         await waitFor(() => {
             const state = win.battle;
             return state
-                && state.format === 'double'
+                && (state.format === 'double' || state.format === 'double_ally')
                 && Array.isArray(state.playerParty) && state.playerParty.length > 0
                 && Array.isArray(state.enemyParty) && state.enemyParty.length > 0;
         }, BOOT_TIMEOUT_MS, '雙打開場');
@@ -450,7 +451,7 @@ function syncScenarioEditor(data) {
             els.scenarioJson.value = JSON.stringify(data, null, 2);
         }
         if (els.script && !lab.scriptTouched) {
-            const doubles = data.battle_type === 'double' || data.battleType === 'double' || data.format === 'double';
+            const doubles = isDoublesData(data);
             els.script.value = JSON.stringify(doubles ? DEFAULT_DOUBLES_SCRIPT : DEFAULT_SCRIPT, null, 2);
         }
     } catch (error) {

@@ -177,10 +177,19 @@
     function detectBattleEntrantType(entrant) {
       const explicit = String(entrant?.type || '').toLowerCase();
       if (explicit === 'wild' || explicit === 'pokemon') return 'wild';
+      if (explicit === 'ally' || explicit === 'partner' || explicit === 'teammate' || explicit === 'companion' || explicit === 'npc_ally') return 'ally';
       if (explicit === 'player' || isPlayerEntrantName(entrant?.name)) return 'player';
       if (explicit === 'db_trainer') return 'db_trainer';
       if ((!explicit || explicit === 'trainer' || explicit === 'generated_trainer') && lookupTrainerFromData(entrant?.name, entrant?.tier)) return 'db_trainer';
       return explicit || 'generated_trainer';
+    }
+
+    function normalizeBattleTypeValue(value) {
+      if (!value) return null;
+      const raw = String(value).trim().toLowerCase().replace(/-/g, '_');
+      if (['double_ally', 'ally_double', 'double_partner', 'partner_double', 'multi_double', 'double_team'].includes(raw)) return 'double_ally';
+      if (raw === 'double') return 'double';
+      return String(value).trim();
     }
 
     function getTierDefaultLevel(tier) {
@@ -829,7 +838,7 @@
       const name = normalizeString(src.name, 'Unknown');
       const tier = src.tier || defaultTier;
       const trainerType = detectBattleEntrantType(src);
-      const dbResult = trainerType === 'db_trainer' ? lookupTrainerFromData(name, tier) : null;
+      const dbResult = (trainerType === 'db_trainer' || trainerType === 'ally') ? lookupTrainerFromData(name, tier) : null;
       const party = dbResult
         ? resolveDbTrainerParty(dbResult, src.party, tier)
         : Array.isArray(src.party)
@@ -845,6 +854,7 @@
         party,
         trainerType,
         isPlayer: trainerType === 'player' || isPlayerEntrantName(name),
+        isAlly: trainerType === 'ally',
         tier: dbResult?.tier || tier,
         difficulty: src.difficulty || dbResult?.difficulty || null,
         trainerProficiency: Math.max(
@@ -1039,7 +1049,8 @@
       return allocations.flatMap((trainer) => trainer.party.slice(0, trainer.allocated));
     }
 
-    function resolveTrainerBattleParty(trainersData, currentParty = []) {
+    function resolveTrainerBattleParty(trainersData, currentParty = [], options = {}) {
+      const allySide = options.allySide === true;
       const trainersWithParty = [];
       for (const trainer of trainersData || []) {
         const party = trainer.isPlayer
@@ -1047,10 +1058,15 @@
           : normalizeBattlePartyForFrontend(trainer.party, trainer.tier || 2, trainer.trainerType);
         trainersWithParty.push({
           name: trainer.name,
-          party: party.map((pokemon) => ({
-            ...pokemon,
-            trainer: trainer.isPlayer ? (pokemon.trainer || 'player') : (pokemon.trainer || trainer.name)
-          }))
+          party: party.map((pokemon) => {
+            if (trainer.isPlayer) {
+              return { ...pokemon, trainer: pokemon.trainer || 'player', ally: false };
+            }
+            if (allySide && trainer.isAlly) {
+              return { ...pokemon, trainer: pokemon.trainer || trainer.name, ally: true };
+            }
+            return { ...pokemon, trainer: pokemon.trainer || trainer.name };
+          })
         });
       }
       return allocateTrainerParties(trainersWithParty);
@@ -1066,7 +1082,7 @@
       return isPlayerEntrantName(sideConfig?.name) ? fallbackName : (sideConfig?.name || fallbackName);
     }
 
-    function resolvePlayerBattleParty(state, aiPlayer) {
+    function resolvePlayerBattleParty(state, aiPlayer, options = {}) {
       const previousLeadSlot = Number(state?.party?.previousLead) || 0;
       const currentParty = state.party.slots
         .filter((pokemon) => pokemon?.name)
@@ -1082,7 +1098,9 @@
         .filter(Boolean);
 
       if (Array.isArray(aiPlayer?._trainersData) && aiPlayer._trainersData.length) {
-        const merged = resolveTrainerBattleParty(aiPlayer._trainersData, currentParty);
+        const merged = resolveTrainerBattleParty(aiPlayer._trainersData, currentParty, {
+          allySide: options.battleType === 'double_ally'
+        });
         return merged.length ? merged : currentParty;
       }
 
@@ -1133,7 +1151,12 @@
       const aiEnemy = battleData.enemy || {};
       const difficulty = battleData.difficulty || aiEnemy.difficulty || 'normal';
       const settings = { ...state.settings, ...(isObject(battleData.settings) ? battleData.settings : {}) };
-      let playerParty = resolvePlayerBattleParty(state, aiPlayer);
+      const explicitBattleTypeRaw = aiBattleData.battle_type || aiBattleData.battleType || aiBattleData.format || null;
+      const explicitBattleType = normalizeBattleTypeValue(explicitBattleTypeRaw);
+      let playerParty = resolvePlayerBattleParty(state, aiPlayer, { battleType: explicitBattleType });
+      const allyTrainer = explicitBattleType === 'double_ally' && Array.isArray(aiPlayer._trainersData)
+        ? aiPlayer._trainersData.find((trainer) => trainer && trainer.isAlly)
+        : null;
       const baseLevel = averageBattleLevel(playerParty);
       const enemyIsWild = String(aiEnemy.type || battleData.enemy_type || '').toLowerCase() === 'wild';
       playerParty = await hydrateAutoBattleParty(playerParty, {
@@ -1166,8 +1189,6 @@
       const environment = resolveBattleEnvironment(state, battleData, settings);
       // 只有 AI 明確指定時才帶 battle_type；normalizeBattleInput 對 p1/p2 的
       // 'double' 預設值不再自動外送，避免一般單打被誤判成雙打。
-      const explicitBattleType = aiBattleData.battle_type || aiBattleData.battleType || aiBattleData.format || null;
-
       return {
         ...(explicitBattleType ? { battle_type: explicitBattleType } : {}),
         settings,
@@ -1181,7 +1202,8 @@
               : (state.player.proficiency ?? 0)
           ),
           party: playerParty,
-          unlocks: playerUnlocks
+          unlocks: playerUnlocks,
+          ...(allyTrainer ? { allyName: allyTrainer.name } : {})
         },
         enemy: {
           id: aiEnemy.id || battleData.enemy_id || 'generated_enemy',

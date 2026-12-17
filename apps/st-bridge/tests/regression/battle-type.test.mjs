@@ -7,7 +7,7 @@ import {
   runScript
 } from '../helpers/load-pack-runtime.mjs';
 
-async function createBattleFrontend() {
+async function createBattleFrontend(options = {}) {
   const context = createRuntimeSandbox({
     messages: [{ message_id: 1, message: '' }]
   });
@@ -24,9 +24,9 @@ async function createBattleFrontend() {
 
   const state = {
     settings: {},
-    player: { name: 'Tester', unlocks: {}, proficiency: 0, bonds: {} },
+    player: { name: 'Tester', unlocks: {}, proficiency: 0, bonds: {}, ...(options.player || {}) },
     party: {
-      slots: [
+      slots: options.partySlots || [
         {
           slot: 1,
           name: 'Pikachu',
@@ -143,6 +143,82 @@ test('reprocessing repairs a legacy injected double battle frontend', async () =
   assert.equal(result.battleJson.battle_type, undefined);
   assert.match(result.content, /<PKM_FRONTEND>\n/);
   assert.doesNotMatch(result.content, /"battle_type":"double"/);
+});
+
+test('double_ally marks the AI teammate party and caps the player side at six', async () => {
+  const makeSlot = (slot, name) => ({
+    slot,
+    name,
+    species: name,
+    lv: 60,
+    quality: 'high',
+    gender: 'M',
+    ability: 'Pressure',
+    moves: ['Tackle'],
+    stats_meta: {
+      ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
+      ev_level: 0
+    }
+  });
+  const battle = await createBattleFrontend({
+    partySlots: [makeSlot(1, 'Pikachu'), makeSlot(2, 'Charizard')]
+  });
+  const doubleAllyBattle = {
+    difficulty: 'hard',
+    battle_type: 'double_ally',
+    p1: {
+      entrants: [
+        { name: 'player', party: ['Pikachu', 'Charizard'] },
+        {
+          name: 'Dawn',
+          type: 'ally',
+          party: [
+            { name: 'Togekiss', lv: 60, moves: ['Air Slash'] },
+            { name: 'Mamoswine', lv: 60, moves: ['Icicle Crash'] },
+            { name: 'Milotic', lv: 60, moves: ['Scald'] },
+            { name: 'Lucario', lv: 60, moves: ['Aura Sphere'] },
+            { name: 'Roserade', lv: 60, moves: ['Energy Ball'] }
+          ]
+        }
+      ]
+    },
+    p2: {
+      entrants: [
+        {
+          name: 'Veteran A',
+          type: 'trainer',
+          party: [{ name: 'Garchomp', lv: 60, moves: ['Earthquake'] }]
+        },
+        {
+          name: 'Veteran B',
+          type: 'trainer',
+          party: [{ name: 'Gyarados', lv: 60, moves: ['Waterfall'] }]
+        }
+      ],
+      lines: { start: '...', win: '...', lose: '...', escape: '...' }
+    }
+  };
+  const result = await battle.processBattleContent(battleMessage(doubleAllyBattle));
+  assert.equal(result.changed, true);
+  assert.equal(result.battleJson.battle_type, 'double_ally');
+  assert.equal(result.battleJson.player.allyName, 'Dawn');
+  assert.ok(result.battleJson.player.party.length <= 6, 'combined player side stays at 6 or fewer');
+  const allyPokemon = result.battleJson.player.party.filter((pokemon) => pokemon.ally === true);
+  const ownPokemon = result.battleJson.player.party.filter((pokemon) => pokemon.ally === false);
+  assert.equal(allyPokemon.length, 4, 'ally allocation is preserved after trimming to six');
+  assert.equal(ownPokemon.length, 2, 'player allocation is preserved');
+  assert.ok(allyPokemon.every((pokemon) => pokemon.trainer === 'Dawn'), 'ally Pokemon keep ally trainer metadata');
+  assert.ok(ownPokemon.every((pokemon) => pokemon.trainer === 'player'), 'own Pokemon keep player trainer metadata');
+});
+
+test('a double_ally alias is normalized to double_ally', async () => {
+  const battle = await createBattleFrontend();
+  const aliased = {
+    ...doubleBattle,
+    battle_type: 'partner-double'
+  };
+  const result = await battle.processBattleContent(battleMessage(aliased));
+  assert.equal(result.battleJson.battle_type, 'double_ally');
 });
 
 test('a lazy named Battle Tower opponent still gets its ace gimmick preset', async () => {

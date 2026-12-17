@@ -59,6 +59,7 @@ B. 【战斗思考】
       - [阵营定义]: 这是一个 单打 (1v1) / 双打 (Multi-Battle / Tag)?
         * {p1}: [List: Player + (Possile Ally NPC)] 
         * {p2}: [List: Enemies]
+      - [双打类型]: 普通双打（我方只有主角一名训练家）用 battle_type "double"；若 p1 同时有主角与一名 AI 队友（type:"ally"）出战，必须用 "double_ally"，并决定主角与队友各带几只（双方合计不超过6只），队友宝可梦由 AI 自动操作。
       - [难度评级]: 根据对方身份设定 'difficulty' (easy/normal/hard/expert).
       - 若为预设角色，按玩家当前强度选择合适 tier
         * 准则: 杂兵=easy, 劲敌=normal, 馆主=hard, 冠军/Boss=expert.

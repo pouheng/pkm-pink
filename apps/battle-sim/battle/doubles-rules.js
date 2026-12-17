@@ -131,3 +131,29 @@ export function validateSwitchTarget(party, actives, partyIndex) {
 }
 
 export const DOUBLE_FORMAT = 'double';
+export const DOUBLE_ALLY_FORMAT = 'double_ally';
+
+function isAlivePokemon(pokemon) {
+    return !!pokemon && (typeof pokemon.isAlive === 'function' ? pokemon.isAlive() : Number(pokemon.currHp) > 0);
+}
+
+/**
+ * 雙打搭檔戰首發：主角與 AI 隊友各派自己的首位（isLead 優先），
+ * 其中一方沒有可出戰寶可夢時，才由另一方的下一隻補位。
+ */
+export function pickDoubleAllyStarters(party) {
+    const alive = (party || []).filter(isAlivePokemon);
+    const playerList = alive.filter((pokemon) => !pokemon.isAllyTeammate);
+    const allyList = alive.filter((pokemon) => pokemon.isAllyTeammate);
+    const pickLead = (list) => list.find((pokemon) => pokemon.isLead === true) || list[0] || null;
+    let slot0 = pickLead(playerList);
+    let slot1 = pickLead(allyList);
+    if (!slot0) {
+        slot0 = slot1;
+        slot1 = null;
+    }
+    if (!slot1) {
+        slot1 = alive.find((pokemon) => pokemon !== slot0) || null;
+    }
+    return [slot0, slot1];
+}

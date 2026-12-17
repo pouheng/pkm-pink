@@ -25,12 +25,14 @@ import { executePlayerTurn, executeEnemyTurn, getEndTurnStatusLogs } from './bat
 import { applyDamage } from './battle-damage.js';
 import { getAiAction } from '../engine/ai-engine.js';
 import {
+    DOUBLE_ALLY_FORMAT,
     DOUBLE_FORMAT,
     activePokemon,
     firstTwoAlive,
     isAllyTargetMove,
     isSelfMove,
     isSpreadMove,
+    pickDoubleAllyStarters,
     pickDoublesStarters,
     resolveTargetSlot,
     turnOrder,
@@ -86,11 +88,25 @@ function parseUnlocks(source) {
     };
 }
 
+function readBattleType(data) {
+    if (!data) return '';
+    return String(data.battle_type || data.battleType || data.format || '')
+        .trim()
+        .toLowerCase()
+        .replace(/-/g, '_');
+}
+
+function isDoubleAllyFormat(value) {
+    return ['double_ally', 'ally_double', 'double_partner', 'partner_double', 'multi_double', 'double_team'].includes(value);
+}
+
+export function isDoubleAllyData(data) {
+    return isDoubleAllyFormat(readBattleType(data));
+}
+
 function isDoublesData(data) {
-    if (!data) return false;
-    return data.battle_type === DOUBLE_FORMAT
-        || data.battleType === DOUBLE_FORMAT
-        || data.format === DOUBLE_FORMAT;
+    const type = readBattleType(data);
+    return type === DOUBLE_FORMAT || isDoubleAllyFormat(type);
 }
 
 /** 守住類與吸引注意狀態只在使用的回合有效；每回合開始時重設所有出戰位的旗標 */
@@ -113,6 +129,8 @@ function pokemonSnapshot(pokemon) {
         name: pokemon.displayName || pokemon.name,
         cn: pokemon.displayCnName || pokemon.cnName || pokemon.name,
         species: pokemon.name,
+        trainer: pokemon.trainerName || null,
+        ally: !!pokemon.isAllyTeammate,
         level: pokemon.level,
         hp: pokemon.currHp,
         maxHp: pokemon.maxHp,
@@ -157,6 +175,8 @@ export class DoublesBattle {
         this.data = data || {};
         this.turn = 0;
         this.started = false;
+        this.isDoubleAlly = isDoubleAllyData(this.data);
+        this.format = this.isDoubleAlly ? DOUBLE_ALLY_FORMAT : DOUBLE_FORMAT;
         this.battle = new BattleState();
         this.faintedThisTurn = new Set();
     }
@@ -170,7 +190,8 @@ export class DoublesBattle {
             // 讓既有招式 / 特性 / 道具邏輯看到的是這一場雙打
             window.battle = battle;
         }
-        battle.format = DOUBLE_FORMAT;
+        battle.format = this.format;
+        battle.playerAllyName = data.player?.allyName || data.allyName || null;
         battle.doublesResult = null;
         battle.doublesTurn = 0;
 
@@ -189,7 +210,14 @@ export class DoublesBattle {
 
         battle.loadFromJSON(data);
 
-        const playerActives = pickDoublesStarters(battle.playerParty);
+        if (!battle.playerAllyName) {
+            const allyPokemon = (battle.playerParty || []).find((pokemon) => pokemon && pokemon.isAllyTeammate);
+            battle.playerAllyName = allyPokemon ? (allyPokemon.trainerName || null) : null;
+        }
+
+        const playerActives = this.isDoubleAlly
+            ? pickDoubleAllyStarters(battle.playerParty)
+            : pickDoublesStarters(battle.playerParty);
         const enemyActives = firstTwoAlive(battle.enemyParty);
         battle.playerActives = playerActives.map((pokemon) => {
             const index = battle.playerParty.indexOf(pokemon);
@@ -214,7 +242,8 @@ export class DoublesBattle {
 
         const playerNames = this.activeNames('player').join(' & ');
         const enemyNames = this.activeNames('enemy').join(' & ');
-        logLine(`<b style="color:#4cc9f0">雙打對戰</b>：${playerNames} vs ${enemyNames}`);
+        const battleLabel = this.isDoubleAlly ? '雙打搭檔戰' : '雙打對戰';
+        logLine(`<b style="color:#4cc9f0">${battleLabel}</b>：${playerNames} vs ${enemyNames}`);
         if (battle.weather) {
             logLine(`<span style="color:#9b59b6">天氣：${WEATHER_LABELS[battle.weather] || battle.weather}</span>`);
         }
@@ -245,7 +274,9 @@ export class DoublesBattle {
         const playerParty = battle.playerParty || [];
         const enemyParty = battle.enemyParty || [];
         return {
-            format: DOUBLE_FORMAT,
+            format: this.format,
+            doubleAlly: !!this.isDoubleAlly,
+            allyName: battle.playerAllyName || null,
             ready: this.started,
             seed: null,
             phase: battle.phase,
@@ -284,6 +315,29 @@ export class DoublesBattle {
             result: battle.doublesResult ? { outcome: battle.doublesResult } : null,
             decided: battle.phase === 'ended'
         };
+    }
+
+    partyOwner(pokemon) {
+        return pokemon && pokemon.isAllyTeammate ? 'ally' : 'player';
+    }
+
+    isAllySlot(slot) {
+        const pokemon = activePokemon(this.battle.playerParty, this.battle.playerActives, slot);
+        return !!pokemon && !!pokemon.isAllyTeammate;
+    }
+
+    pickAllyTargetSlot() {
+        const battle = this.battle;
+        const candidates = [0, 1]
+            .map((slot) => ({ slot, pokemon: activePokemon(battle.enemyParty, battle.enemyActives, slot) }))
+            .filter((entry) => entry.pokemon && entry.pokemon.isAlive());
+        if (!candidates.length) return null;
+        candidates.sort((a, b) => {
+            const ratioA = a.pokemon.maxHp > 0 ? a.pokemon.currHp / a.pokemon.maxHp : 0;
+            const ratioB = b.pokemon.maxHp > 0 ? b.pokemon.currHp / b.pokemon.maxHp : 0;
+            return ratioA - ratioB;
+        });
+        return candidates[0].slot;
     }
 
     resolveMove(pokemon, request) {
@@ -381,6 +435,9 @@ export class DoublesBattle {
                 };
                 throw new Error(reasons[check.reason] || '換人失敗');
             }
+            if (this.isDoubleAlly && incoming && this.partyOwner(incoming) !== this.partyOwner(pokemon)) {
+                throw new Error('換人失敗：不能更換隊友的寶可夢');
+            }
             return {
                 type: 'switch',
                 side: 'player',
@@ -413,6 +470,58 @@ export class DoublesBattle {
             selfTarget,
             gimmick: request && request.gimmick ? String(request.gimmick).toLowerCase() : null,
             priority: this.movePriority(move, pokemon, activePokemon(battle.enemyParty, battle.enemyActives, targetSlot || 0)),
+            speed: this.speedOf(pokemon, 'player')
+        };
+    }
+
+    buildAllyAction(slot, reservedGimmicks = null) {
+        const battle = this.battle;
+        const pokemon = activePokemon(battle.playerParty, battle.playerActives, slot);
+        if (!pokemon || !pokemon.isAlive()) return null;
+
+        battle.playerActive = battle.playerActives[slot] ?? 0;
+        const targetSlot = this.pickAllyTargetSlot();
+        if (targetSlot === null) return null;
+        battle.enemyActive = battle.enemyActives[targetSlot] ?? 0;
+        const target = activePokemon(battle.enemyParty, battle.enemyActives, targetSlot);
+
+        const allyParty = (battle.playerParty || []).filter((entry) =>
+            !!entry?.isAllyTeammate === !!pokemon.isAllyTeammate);
+        let action = null;
+        try {
+            action = getAiAction(pokemon, target, battle.aiDifficulty || 'normal', allyParty, {
+                format: DOUBLE_FORMAT,
+                turnCount: battle.doublesTurn || 1
+            });
+        } catch (error) {
+            console.warn('[DOUBLES] Ally AI action failed', error);
+        }
+        const move = this.resolveMove(pokemon, { move: NaN, name: action && action.move ? action.move.name : undefined });
+        if (!move) return null;
+        const moveIndex = (pokemon.moves || []).indexOf(move);
+
+        const selfTarget = isSelfMove(move);
+        const allyTarget = isAllyTargetMove(move);
+        let gimmick = null;
+        for (const type of ['dynamax', 'mega', 'tera']) {
+            if (reservedGimmicks && reservedGimmicks.has(type)) continue;
+            if (this.canUseGimmick('player', pokemon, type)) {
+                gimmick = type;
+                break;
+            }
+        }
+        return {
+            side: 'player',
+            controller: 'ally',
+            slot,
+            pokemon,
+            move,
+            moveIndex,
+            targetSlot: selfTarget ? slot : (allyTarget ? (slot === 0 ? 1 : 0) : targetSlot),
+            allyTarget,
+            selfTarget,
+            gimmick,
+            priority: this.movePriority(move, pokemon, target),
             speed: this.speedOf(pokemon, 'player')
         };
     }
@@ -593,7 +702,7 @@ export class DoublesBattle {
         const pokemon = action.pokemon;
         const side = action.side;
         const isPlayer = side === 'player';
-        const prefix = isPlayer ? '' : '对手的 ';
+        const prefix = isPlayer ? (action.controller === 'ally' ? '队友的 ' : '') : '对手的 ';
         const type = String(action.gimmick).toLowerCase();
 
         if (type === 'mega') {
@@ -1021,7 +1130,12 @@ export class DoublesBattle {
         const battle = this.battle;
         if (!action.pokemon || !action.pokemon.isAlive()) return { paused: false };
 
-        const bench = this.aliveBenchIndexes(action.side);
+        const allyAction = action.side === 'player'
+            && (action.controller === 'ally' || action.pokemon?.isAllyTeammate === true);
+        const benchOwner = action.side === 'player' && this.isDoubleAlly
+            ? (allyAction ? 'ally' : 'player')
+            : null;
+        const bench = this.aliveBenchIndexes(action.side, benchOwner);
         if (!bench.length) {
             logLine('<span style="color:#aaa">但是沒有可以替換的寶可夢！</span>');
             return { paused: false };
@@ -1033,8 +1147,8 @@ export class DoublesBattle {
             passSub: !!outcome.passSub
         };
 
-        if (action.side === 'enemy') {
-            await this.switchIn('enemy', action.slot, bench[0], events, options);
+        if (action.side === 'enemy' || allyAction) {
+            await this.switchIn(action.side, action.slot, bench[0], events, options);
             return { paused: false };
         }
 
@@ -1134,49 +1248,63 @@ export class DoublesBattle {
     }
 
     async replaceFainted(events) {
-        await this.autoReplaceSide('player', events);
+        await this.autoReplaceSide('player', events, this.isDoubleAlly ? { owner: 'ally' } : {});
         await this.autoReplaceSide('enemy', events);
     }
 
-    aliveBenchIndexes(side) {
+    aliveBenchIndexes(side, owner = null) {
         const battle = this.battle;
         const party = side === 'player' ? battle.playerParty : battle.enemyParty;
         const actives = side === 'player' ? battle.playerActives : battle.enemyActives;
         const used = new Set((actives || []).filter((index) => index !== null && index !== undefined));
         return (party || [])
             .map((pokemon, index) => ({ pokemon, index }))
-            .filter(({ pokemon, index }) => pokemon && pokemon.isAlive() && !used.has(index))
+            .filter(({ pokemon, index }) => {
+                if (!pokemon || !pokemon.isAlive() || used.has(index)) return false;
+                if (side !== 'player' || !owner) return true;
+                return owner === 'ally' ? pokemon.isAllyTeammate === true : pokemon.isAllyTeammate !== true;
+            })
             .map(({ index }) => index);
     }
 
     /** 該方有哪些出戰位需要補位（且真的還有可上場的替補） */
-    pendingReplacementSlots(side) {
+    pendingReplacementSlots(side, owner = null) {
         const battle = this.battle;
         const party = side === 'player' ? battle.playerParty : battle.enemyParty;
         const actives = side === 'player' ? battle.playerActives : battle.enemyActives;
-        if (!this.aliveBenchIndexes(side).length) return [];
+        if (!this.aliveBenchIndexes(side, owner).length) return [];
         const slots = [];
         for (const slot of [0, 1]) {
             const current = activePokemon(party, actives, slot);
-            if (current && current.isAlive()) continue;
+            if (!current) {
+                if (side === 'player' && owner) continue;
+                slots.push(slot);
+                continue;
+            }
+            if (current.isAlive()) continue;
+            if (side === 'player' && owner && this.partyOwner(current) !== owner) continue;
             slots.push(slot);
         }
         return slots;
     }
 
-    /** 敵方或無需玩家選擇時的自動補位（取隊伍順序第一隻還活著的替補） */
-    async autoReplaceSide(side, events) {
+    /** 敵方、AI 隊友或無需玩家選擇時的自動補位（取隊伍順序第一隻還活著的替補） */
+    async autoReplaceSide(side, events, options = {}) {
         const battle = this.battle;
         const actives = side === 'player' ? battle.playerActives : battle.enemyActives;
         const party = side === 'player' ? battle.playerParty : battle.enemyParty;
+        const owner = side === 'player' ? (options.owner || null) : null;
         for (const slot of [0, 1]) {
             let guard = 0;
             while (guard++ < 6) {
                 const current = activePokemon(party, actives, slot);
                 if (current && current.isAlive()) break;
-                const candidates = this.aliveBenchIndexes(side);
+                if (side === 'player' && owner && current && this.partyOwner(current) !== owner) break;
+                const candidates = this.aliveBenchIndexes(side, owner);
                 if (!candidates.length) {
-                    actives[slot] = null;
+                    if (side !== 'player' || !owner || !current || this.partyOwner(current) === owner) {
+                        actives[slot] = null;
+                    }
                     break;
                 }
                 // 走正常換人流程，入場釘子／入場特性才會生效
@@ -1226,6 +1354,9 @@ export class DoublesBattle {
                 if (typeof raw === 'number' && Number.isInteger(raw)) partyIndex = raw;
                 else if (raw && typeof raw === 'object' && raw.partyIndex !== null && raw.partyIndex !== undefined && Number.isInteger(Number(raw.partyIndex))) partyIndex = Number(raw.partyIndex);
                 if (!Number.isInteger(partyIndex)) continue;
+                if (this.isDoubleAlly && battle.playerParty[partyIndex] && this.partyOwner(battle.playerParty[partyIndex]) !== 'player') {
+                    throw new Error('無法派出隊友的寶可夢');
+                }
                 const usePivot = isPivotPending && i === 0;
                 const switched = await this.switchIn('player', slot, partyIndex, events, {
                     faintedIn: !usePivot,
@@ -1239,7 +1370,7 @@ export class DoublesBattle {
                     throw new Error(`無法派出 ${label}`);
                 }
             }
-            const remaining = this.pendingReplacementSlots('player');
+            const remaining = this.pendingReplacementSlots('player', this.isDoubleAlly ? 'player' : null);
             if (remaining.length) {
                 battle.doublesPendingReplacements = { slots: remaining, reason: 'faint' };
                 return {
@@ -1305,10 +1436,27 @@ export class DoublesBattle {
             }
 
             const actions = [];
+            const reservedGimmicks = new Set();
             for (const slot of [0, 1]) {
+                const current = activePokemon(battle.playerParty, battle.playerActives, slot);
+                if (this.isDoubleAlly && current && current.isAllyTeammate) continue;
                 const request = (playerActions || []).find((entry) => Number((entry && entry.slot) ?? 0) === slot) || null;
                 const action = this.buildPlayerAction(slot, request);
-                if (action) actions.push(action);
+                if (action) {
+                    actions.push(action);
+                    if (action.gimmick) reservedGimmicks.add(action.gimmick);
+                }
+            }
+            if (this.isDoubleAlly) {
+                for (const slot of [0, 1]) {
+                    const current = activePokemon(battle.playerParty, battle.playerActives, slot);
+                    if (!current || !current.isAllyTeammate) continue;
+                    const action = this.buildAllyAction(slot, reservedGimmicks);
+                    if (action) {
+                        actions.push(action);
+                        if (action.gimmick) reservedGimmicks.add(action.gimmick);
+                    }
+                }
             }
             for (const slot of [0, 1]) {
                 const action = this.buildEnemyAction(slot);
@@ -1379,8 +1527,12 @@ export class DoublesBattle {
             await this.autoReplaceSide('enemy', events);
             this.checkEnd();
         }
+        if (battle.phase !== 'ended' && this.isDoubleAlly) {
+            await this.autoReplaceSide('player', events, { owner: 'ally' });
+            this.checkEnd();
+        }
         if (battle.phase !== 'ended') {
-            const pendingSlots = this.pendingReplacementSlots('player');
+            const pendingSlots = this.pendingReplacementSlots('player', this.isDoubleAlly ? 'player' : null);
             if (pendingSlots.length) {
                 battle.doublesPendingReplacements = { slots: pendingSlots, reason: 'faint' };
                 return {
@@ -1413,8 +1565,10 @@ export class DoublesBattle {
 if (typeof window !== 'undefined') {
     window.DoublesBattle = {
         format: DOUBLE_FORMAT,
+        formats: [DOUBLE_FORMAT, DOUBLE_ALLY_FORMAT],
         current: null,
         isDoublesData,
+        isDoubleAllyData,
         create(data) {
             const battle = new DoublesBattle(data);
             battle.start();

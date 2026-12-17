@@ -6,8 +6,14 @@ PKM引擎协议是一个宝可梦对战的场景模拟器，用在实际发生�
 1. 标识符：**严格**使用官方英文 ID (Species/Moves)。例如: "Ursaluna-Bloodmoon"。
 2. 难度 (difficulty): easy / normal / hard / expert。
 3. 动态配置：由 entrants 配置决定具体对战形式。
-4. 双打 (battle_type)：只有剧情明确是「双打／2v2」时才在根结构加 "battle_type": "double"；双方各派前两只可战斗的宝可梦同时上场。省略时一律单打。
-5. 懒人兜底：十分不重要的杂鱼野生宝可梦/路人训练家可只写 Species 或 name，让系统兜底补齐 lv/moves；不建议常用。重要战斗、Boss、王牌、剧情指定表现必须显式写 lv/moves。
+4. 对战类型 (battle_type)：省略时一律单打。普通双打／2v2（我方只有一名训练家出战时）写 "double"，双方各派前两只可战斗的宝可梦同时上场。
+5. 双打搭档战 (double_ally)：当我方有两名训练家（主角＋一名 AI 队友）同时出战时，必须写 "battle_type": "double_ally"。p1.entrants 要同时列出主角与队友（队友用 "type": "ally"，也可用 partner / teammate）；队友的宝可梦由系统 AI 自动指挥（选招、换人、倒下补位），玩家只控制自己的宝可梦。主角与队友各出几只由剧情和战况决定，但 p1 全体合计不得超过 6 只（例如主角 3＋队友 3、主角 4＋队友 2、主角 2＋队友 4）。p2 对手配置与普通双打相同（1–2 名训练家、全部由 AI 控制）。
+   双打搭档战示例：
+   "p1": { "entrants": [
+     { "name": "{{user}}", "party": ["SpeciesA", "SpeciesB", "SpeciesC"] },
+     { "name": "AllyName", "type": "ally", "party": ["SpeciesD", "SpeciesE", "SpeciesF"] }
+   ] }
+6. 懒人兜底：十分不重要的杂鱼野生宝可梦/路人训练家可只写 Species 或 name，让系统兜底补齐 lv/moves；不建议常用。重要战斗、Boss、王牌、剧情指定表现必须显式写 lv/moves。
 
 [根结构]
 // lines 在此处与 entrants 平级

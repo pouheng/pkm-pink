@@ -525,6 +525,9 @@ export class Pokemon {
         this.avsEvolutionBoost = false;
         this.hasEvolvedThisBattle = false;
         this.originalName = undefined;
+        // 雙打搭檔戰：這隻寶可夢由 AI 隊友控制（仍屬於玩家側，但玩家不能下令／換人）
+        this.isAllyTeammate = config.ally === true || config.isAlly === true || config.controller === 'ally';
+        this.trainerName = config.trainer || null;
         // 使用增强版 Locale 工具获取中文名（支持智能后缀解析）
         if (typeof window !== 'undefined' && window.Locale) {
             // Locale.get 现在会自动处理 "Zoroark-Hisui" -> "索罗亚克-洗翠" 这类转换
