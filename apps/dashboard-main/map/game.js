@@ -71,6 +71,10 @@ const GRID_SIZE = 16;
 let camera = { x: 0, y: 0, zoom: 1.0 };
 let isDragging = false;
 let lastMouse = { x: 0, y: 0 };
+let mapDragStart = null;
+let mapDragMoved = false;
+let mapTouchTapStart = null;
+let mapTouchMoved = false;
 
 // --- 玩家/小队状态 ---
 // 默认位置 [1,1] NE 对应内部坐标 gx:26, gy:27
@@ -623,6 +627,10 @@ function renderLoop() {
     // 渲染区域图层 (Biome_Zone, Region_Zone)
     drawZoneLayers();
     drawPlayerPawn();
+
+    if(window.BigMapRelocate && window.BigMapRelocate.active) {
+        window.BigMapRelocate.drawOverlay(ctx);
+    }
 
     if(hoveredTarget) drawFocusBox();
 
@@ -1302,6 +1310,8 @@ function bindEvents() {
         if(e.button === 0) {
             isDragging = true; 
             lastMouse = {x:e.clientX, y:e.clientY}; 
+            mapDragStart = {x: e.clientX, y: e.clientY};
+            mapDragMoved = false;
         }
         // 右键移动玩家功能已禁用，坐标由 main map runtime 控制
         // if(e.button === 2) {
@@ -1316,10 +1326,15 @@ function bindEvents() {
     canvas.addEventListener('touchstart', e => {
         e.preventDefault();
         if(e.touches.length === 1) {
+            const t = e.touches[0];
             isDragging = true;
-            lastMouse = {x: e.touches[0].clientX, y: e.touches[0].clientY};
+            lastMouse = {x: t.clientX, y: t.clientY};
+            mapTouchTapStart = {x: t.clientX, y: t.clientY, time: Date.now()};
+            mapTouchMoved = false;
         } else if(e.touches.length === 2) {
             isDragging = false;
+            mapTouchTapStart = null;
+            mapTouchMoved = true;
             const dx = e.touches[0].clientX - e.touches[1].clientX;
             const dy = e.touches[0].clientY - e.touches[1].clientY;
             _touchLastDist = Math.sqrt(dx*dx + dy*dy);
@@ -1329,6 +1344,9 @@ function bindEvents() {
         e.preventDefault();
         if(e.touches.length === 1 && isDragging) {
             const tx = e.touches[0].clientX, ty = e.touches[0].clientY;
+            if(mapTouchTapStart && Math.hypot(tx - mapTouchTapStart.x, ty - mapTouchTapStart.y) > 10) {
+                mapTouchMoved = true;
+            }
             if(!(window.TacticalSystem && window.TacticalSystem._movementMode)) {
                 camera.x += tx - lastMouse.x;
                 camera.y += ty - lastMouse.y;
@@ -1359,7 +1377,19 @@ function bindEvents() {
     }, {passive:false});
     canvas.addEventListener('touchend', e => {
         if(e.touches.length < 2) _touchLastDist = 0;
-        if(e.touches.length === 0) isDragging = false;
+        if(e.touches.length === 0) {
+            const tap = mapTouchTapStart;
+            const changed = e.changedTouches && e.changedTouches[0];
+            if(tap && changed && !mapTouchMoved && Date.now() - tap.time < 600 &&
+               window.BigMapRelocate && window.BigMapRelocate.active &&
+               !(window.TacticalSystem && window.TacticalSystem.isActive)) {
+                const grid = window.BigMapRelocate.screenToGrid(changed.clientX, changed.clientY);
+                if(grid) window.BigMapRelocate.selectTarget(grid.gx, grid.gy);
+            }
+            mapTouchTapStart = null;
+            mapTouchMoved = false;
+            isDragging = false;
+        }
     });
     
     // Zoom
@@ -1386,6 +1416,9 @@ function bindEvents() {
 
     // Move
     canvas.addEventListener('mousemove', e => {
+        if(isDragging && mapDragStart && Math.hypot(e.clientX - mapDragStart.x, e.clientY - mapDragStart.y) > 4) {
+            mapDragMoved = true;
+        }
         // 移动模式下禁用拖拽
         if(isDragging && !(window.TacticalSystem && window.TacticalSystem._movementMode)) {
             camera.x += e.clientX - lastMouse.x;
@@ -1393,11 +1426,21 @@ function bindEvents() {
             limitCameraBounds();
         }
         lastMouse = {x:e.clientX, y:e.clientY};
+        if(window.BigMapRelocate && window.BigMapRelocate.active) {
+            if(isDragging) window.BigMapRelocate.hover = null;
+            else window.BigMapRelocate.updateHover(e.clientX, e.clientY);
+            return;
+        }
         if(!isDragging) checkMouseHover(e.clientX, e.clientY);
     });
     
-    // Shift + 点击添加路线点
+    // Shift + 点击添加路线点；大地图移动模式下点击选择目的地
     canvas.addEventListener('click', e => {
+        const releaseDist = mapDragStart ? Math.hypot(e.clientX - mapDragStart.x, e.clientY - mapDragStart.y) : 0;
+        if(mapDragMoved || releaseDist > 4) {
+            mapDragMoved = false;
+            return;
+        }
         if(e.shiftKey && window.RouteSystem) {
             const rect = canvas.getBoundingClientRect();
             const wx = (e.clientX - rect.left - camera.x) / camera.zoom;
@@ -1405,6 +1448,11 @@ function bindEvents() {
             const gx = Math.floor(wx / GRID_SIZE);
             const gy = Math.floor(wy / GRID_SIZE);
             RouteSystem.handleShiftClick(gx, gy);
+            return;
+        }
+        if(window.BigMapRelocate && window.BigMapRelocate.active) {
+            const grid = window.BigMapRelocate.screenToGrid(e.clientX, e.clientY);
+            if(grid) window.BigMapRelocate.selectTarget(grid.gx, grid.gy);
         }
     });
 }
@@ -1431,6 +1479,19 @@ function handlePlayerMove(sx, sy) {
     if(window.RouteSystem) RouteSystem.setOrigin(tx, ty);
     const display = toDisplayCoords(tx, ty);
     console.log(`[CMD] Relocating Squad to Grid [${display.x}, ${display.y}] ${getQuadrantName(display.x, display.y)}`);
+}
+
+function screenToGrid(sx, sy) {
+    if(!levelData || !canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    const wx = (sx - rect.left - camera.x) / camera.zoom;
+    const wy = (sy - rect.top - camera.y) / camera.zoom;
+    const gx = Math.floor(wx / GRID_SIZE);
+    const gy = Math.floor(wy / GRID_SIZE);
+    const maxX = Math.floor(levelData.pxWid / GRID_SIZE);
+    const maxY = Math.floor(levelData.pxHei / GRID_SIZE);
+    if(gx < 0 || gy < 0 || gx >= maxX || gy >= maxY) return null;
+    return { gx, gy };
 }
 
 // Check Logic
@@ -1656,17 +1717,23 @@ function toggleTacticalMode() {
     const btnText = document.getElementById('action-btn-text');
     const relocateBtn = document.getElementById('relocate-btn');
     const encounterBtn = document.getElementById('encounter-btn');
+    const bigMapRelocateBtn = document.getElementById('bigmap-relocate-btn');
     const isDiving = !document.body.classList.contains('tactical-mode');
 
     if(isDiving) {
+        if(window.BigMapRelocate && window.BigMapRelocate.active) {
+            window.BigMapRelocate.exit();
+        }
         document.body.classList.add('tactical-mode');
         if(btnText) btnText.innerText = "RETURN TO ORBIT";
+        if(bigMapRelocateBtn) bigMapRelocateBtn.style.display = 'none';
         if(relocateBtn) relocateBtn.style.display = 'block';
         if(encounterBtn) encounterBtn.style.display = 'block';
         enterPlayerTactical();
     } else {
         document.body.classList.remove('tactical-mode');
         if(btnText) btnText.innerText = "TACTICAL DIVE";
+        if(bigMapRelocateBtn) bigMapRelocateBtn.style.display = 'block';
         if(relocateBtn) relocateBtn.style.display = 'none';
         if(encounterBtn) encounterBtn.style.display = 'none';
         // 退出战术模式时关闭移动模式
@@ -2237,15 +2304,432 @@ const RouteSystem = {
 
 window.RouteSystem = RouteSystem;
 
+/* ============================================================
+   BIG MAP RELOCATE (Orbit View Movement)
+   ============================================================ */
+const BigMapRelocate = {
+    active: false,
+    target: null,
+    hover: null,
+    dom: {},
+
+    init() {
+        this.dom.panel = document.getElementById('bigmap-relocate-panel');
+        this.dom.status = document.getElementById('bigmap-relocate-status');
+        this.dom.target = document.getElementById('bigmap-relocate-target');
+        this.dom.sub = document.getElementById('bigmap-relocate-sub');
+        this.dom.confirm = document.getElementById('bigmap-relocate-confirm-btn');
+        this.dom.cancel = document.getElementById('bigmap-relocate-cancel-btn');
+        this.dom.toggleBtn = document.getElementById('bigmap-relocate-btn');
+        this._onKeyDown = (e) => {
+            if (e.key === 'Escape' && this.active) this.cancel();
+        };
+        window.addEventListener('keydown', this._onKeyDown);
+    },
+
+    ensureDom() {
+        if (!this.dom.panel) this.init();
+    },
+
+    screenToGrid(sx, sy) {
+        return screenToGrid(sx, sy);
+    },
+
+    toggle() {
+        if (this.active) this.exit();
+        else this.enter();
+    },
+
+    enter() {
+        if (!levelData) return;
+        if (document.body.classList.contains('tactical-mode')) return;
+        this.ensureDom();
+        this.active = true;
+        this.target = null;
+        this.hover = null;
+        document.body.classList.add('bigmap-relocate-mode');
+        if (this.dom.panel) this.dom.panel.classList.remove('hidden');
+        if (this.dom.toggleBtn) {
+            this.dom.toggleBtn.classList.add('active');
+            this.dom.toggleBtn.setAttribute('aria-pressed', 'true');
+        }
+        if (tooltip) tooltip.style.display = 'none';
+        if (canvas) canvas.style.cursor = 'crosshair';
+        this.updatePanel();
+    },
+
+    exit() {
+        this.ensureDom();
+        this.active = false;
+        this.target = null;
+        this.hover = null;
+        document.body.classList.remove('bigmap-relocate-mode');
+        if (this.dom.panel) this.dom.panel.classList.add('hidden');
+        if (this.dom.toggleBtn) {
+            this.dom.toggleBtn.classList.remove('active');
+            this.dom.toggleBtn.setAttribute('aria-pressed', 'false');
+        }
+        if (tooltip) tooltip.style.display = 'none';
+        if (canvas) canvas.style.cursor = 'default';
+    },
+
+    cancel() {
+        this.exit();
+    },
+
+    updateHover(sx, sy) {
+        const grid = screenToGrid(sx, sy);
+        this.hover = grid;
+        if (canvas) canvas.style.cursor = grid ? 'crosshair' : 'default';
+    },
+
+    selectTarget(gx, gy) {
+        if (!this.active || !levelData) return;
+        const maxX = Math.floor(levelData.pxWid / GRID_SIZE);
+        const maxY = Math.floor(levelData.pxHei / GRID_SIZE);
+        if (gx < 0 || gy < 0 || gx >= maxX || gy >= maxY) return;
+        this.target = { gx, gy };
+        this.updatePanel();
+        console.log('[BigMapRelocate] 选择目标:', { gx, gy, display: toDisplayCoords(gx, gy) });
+    },
+
+    _getGridContext(gx, gy) {
+        const display = toDisplayCoords(gx, gy);
+        const gridName = (layer, val) => (typeof getIntGridTextName === 'function' ? getIntGridTextName(layer, val) : null);
+        const translate = (name) => (typeof translateMapName === 'function' ? translateMapName(name) : name);
+
+        const regionVal = getIntVal(gx, gy, 'Regions') || 0;
+        const regionRaw = formatZoneLabel(gridName('Regions', regionVal)) || '';
+        const regionZoneRaw = getEntZoneName('Region_Zone', gx, gy) || '';
+        const biomeRaw = getEntZoneName('Biome_Zone', gx, gy) || '';
+        const surfaceVal = getIntVal(gx, gy, 'Surface') || 0;
+        const surfaceRaw = (window.TERRAIN_CONFIG && window.TERRAIN_CONFIG[surfaceVal] && window.TERRAIN_CONFIG[surfaceVal].type)
+            || gridName('Surface', surfaceVal) || 'VOID';
+
+        return {
+            gx, gy,
+            displayX: display.x,
+            displayY: display.y,
+            regionKey: regionRaw,
+            regionName: translate(regionRaw) || '未定义',
+            zoneKey: regionZoneRaw,
+            zoneName: translate(formatZoneLabel(regionZoneRaw)) || '本地区域',
+            biomeKey: biomeRaw,
+            biomeName: translate(formatZoneLabel(biomeRaw)) || '---',
+            surfaceKey: surfaceRaw,
+            surfaceName: translate(surfaceRaw) || surfaceRaw,
+            surfaceRaw,
+            biomeRaw,
+            threat: getIntVal(gx, gy, 'Threat') || 0
+        };
+    },
+
+    updatePanel() {
+        this.ensureDom();
+        const { status, target, sub, confirm } = this.dom;
+        if (!status || !target || !sub || !confirm) return;
+
+        if (!this.target) {
+            status.textContent = 'SELECT TARGET';
+            target.textContent = 'CLICK THE MAP TO SET DESTINATION';
+            sub.textContent = '任意距離 · 確認後寫入移動提示';
+            confirm.disabled = true;
+            return;
+        }
+
+        const to = this._getGridContext(this.target.gx, this.target.gy);
+        const from = this._getGridContext(playerState.gx, playerState.gy);
+        const dist = Math.abs(to.gx - from.gx) + Math.abs(to.gy - from.gy);
+        const isSame = dist === 0;
+
+        status.textContent = isSame ? 'CURRENT POSITION' : 'TARGET LOCKED';
+        target.textContent = `[${to.displayX}, ${to.displayY}] · ${to.zoneName}`;
+        sub.textContent = `${to.regionName} · ${to.biomeName} · ${to.surfaceName} · DIST ${dist}`;
+        confirm.disabled = isSame;
+    },
+
+    _getDestinationPokemon(toCtx) {
+        if (!window.PokemonSpawnCache || typeof window.PokemonSpawnCache.getForLocation !== 'function') return [];
+        try {
+            return window.PokemonSpawnCache.getForLocation({
+                gx: toCtx.gx,
+                gy: toCtx.gy,
+                threat: toCtx.threat,
+                surfaceType: toCtx.surfaceRaw,
+                biomeZone: toCtx.biomeRaw
+            }) || [];
+        } catch (err) {
+            return [];
+        }
+    },
+
+    generateMovePrompt(fromCtx, toCtx) {
+        const lines = [];
+        lines.push('[System Event: Map relocation confirmed]');
+        lines.push('Variables have already been updated in the current message MVU state (stat_data.pkm) by the dashboard.');
+        lines.push('Do not output any variable update block.');
+        lines.push('');
+        lines.push(`【位置移动】玩家从 [${fromCtx.displayX}, ${fromCtx.displayY}] 移动到了 [${toCtx.displayX}, ${toCtx.displayY}]。`);
+
+        const changes = [];
+        if (fromCtx.regionKey !== toCtx.regionKey) {
+            const fromRegion = RouteSystem.getRegionNarrative(fromCtx.regionKey || fromCtx.regionName);
+            const toRegion = RouteSystem.getRegionNarrative(toCtx.regionKey || toCtx.regionName);
+            changes.push(`★ 地区变更: 离开「${fromRegion.name}」，进入「${toRegion.name}」`);
+            if (toRegion.prompt) changes.push(`  → ${toRegion.prompt}`);
+        }
+        if (fromCtx.zoneKey !== toCtx.zoneKey) {
+            const fromZone = RouteSystem.getZoneNarrative(fromCtx.zoneKey || fromCtx.zoneName);
+            const toZone = RouteSystem.getZoneNarrative(toCtx.zoneKey || toCtx.zoneName);
+            changes.push(`★ 人文区变更: 离开「${fromZone.name}」，进入「${toZone.name}」`);
+            if (toZone.exterior) changes.push(`  → ${toZone.exterior}`);
+        }
+        if (fromCtx.biomeKey !== toCtx.biomeKey) {
+            const fromBiome = RouteSystem.getBiomeNarrative(fromCtx.biomeKey || fromCtx.biomeName);
+            const toBiome = RouteSystem.getBiomeNarrative(toCtx.biomeKey || toCtx.biomeName);
+            changes.push(`★ 生态区变更: 从「${fromBiome.name}」进入「${toBiome.name}」`);
+            if (toBiome.visual) changes.push(`  → ${toBiome.visual}`);
+        }
+        if (fromCtx.surfaceKey !== toCtx.surfaceKey) {
+            changes.push(`★ 地表变更: 从「${fromCtx.surfaceName}」变为「${toCtx.surfaceName}」`);
+        }
+
+        const weatherGrid = window.weatherGridData;
+        if (weatherGrid) {
+            const fromWeatherData = weatherGrid[`${fromCtx.gx}_${fromCtx.gy}`];
+            const toWeatherData = weatherGrid[`${toCtx.gx}_${toCtx.gy}`];
+            const fromWeather = (typeof fromWeatherData === 'string' ? fromWeatherData : fromWeatherData?.weather) || 'clear';
+            const toWeather = (typeof toWeatherData === 'string' ? toWeatherData : toWeatherData?.weather) || 'clear';
+            if (fromWeather !== toWeather) {
+                changes.push(`★ 天气变化: 从「${fromWeather}」变为「${toWeather}」`);
+            }
+        }
+
+        if (changes.length > 0) {
+            lines.push('');
+            lines.push('【环境变化】');
+            changes.forEach(c => lines.push(c));
+        } else {
+            lines.push('环境无显著变化，仍在同一区域内移动。');
+        }
+
+        const destPokemon = this._getDestinationPokemon(toCtx);
+        if (destPokemon.length > 0) {
+            lines.push('');
+            lines.push('【目标区域宝可梦】');
+            destPokemon.forEach(poke => {
+                const levelStr = poke.level ? ` Lv.${poke.level}` : '';
+                const rarity = poke.rarity ? ` (${poke.rarity})` : '';
+                lines.push(`  • ${poke.id || poke.name || '未知'}${levelStr}${rarity}`);
+            });
+        }
+
+        return lines.join('\n');
+    },
+
+    confirm() {
+        if (!this.active || !this.target || !levelData) return;
+        const toGx = this.target.gx;
+        const toGy = this.target.gy;
+        if (toGx === playerState.gx && toGy === playerState.gy) return;
+
+        const fromCtx = this._getGridContext(playerState.gx, playerState.gy);
+        const toCtx = this._getGridContext(toGx, toGy);
+        const prompt = this.generateMovePrompt(fromCtx, toCtx);
+        const toDisplay = toDisplayCoords(toGx, toGy);
+
+        // 本地立即更新玩家位置；父页面收到 journey confirm 后会更新 MVU 并推送地图状态
+        playerState.gx = toGx;
+        playerState.gy = toGy;
+        updatePlayerCoordsUI();
+        if (window.TacticalSystem) {
+            window.TacticalSystem.playerGrid = { x: toGx, y: toGy };
+            window.TacticalSystem.anchor = { x: toGx, y: toGy };
+        }
+        if (window.RouteSystem) {
+            RouteSystem.reset();
+        }
+
+        window.parent?.postMessage({
+            type: 'PKM_MAP_JOURNEY_CONFIRM',
+            text: prompt,
+            source: 'dashboard-main:map-orbit',
+            noticeTitle: 'RELOCATION READY',
+            noticeMessage: '地图移动提示已写入酒馆输入栏',
+            location: {
+                x: toDisplay.x,
+                y: toDisplay.y
+            }
+        }, '*');
+
+        this.showNotification(fromCtx, toCtx);
+        this.exit();
+        console.log('[BigMapRelocate] 移动确认:', {
+            from: [fromCtx.displayX, fromCtx.displayY],
+            to: [toCtx.displayX, toCtx.displayY]
+        });
+    },
+
+    showNotification(fromCtx, toCtx) {
+        const old = document.querySelector('.tavern-input-notification');
+        if (old) old.remove();
+
+        const changes = [];
+        if (fromCtx.regionKey !== toCtx.regionKey) changes.push(`地区: ${toCtx.regionName}`);
+        if (fromCtx.zoneKey !== toCtx.zoneKey) changes.push(`区域: ${toCtx.zoneName}`);
+        if (fromCtx.biomeKey !== toCtx.biomeKey) changes.push(`生态: ${toCtx.biomeName}`);
+        if (fromCtx.surfaceKey !== toCtx.surfaceKey) changes.push(`地表: ${toCtx.surfaceName}`);
+        const hasChanges = changes.length > 0;
+        const changeDesc = hasChanges ? changes.join(' · ') : '同区域内移动';
+
+        const notification = document.createElement('div');
+        notification.className = 'tavern-input-notification';
+        notification.innerHTML = `
+            <div class="tavern-input-notif-internal">
+                <div class="tavern-input-notif-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" width="24" height="24">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                </div>
+                <div class="tavern-input-notif-text">
+                    <div class="tavern-input-notif-title">RELOCATION CONFIRMED</div>
+                    <div class="tavern-input-notif-desc">[${fromCtx.displayX}, ${fromCtx.displayY}] -> [${toCtx.displayX}, ${toCtx.displayY}]</div>
+                    ${hasChanges ? `<div class="tavern-input-notif-desc" style="margin-top: 4px; opacity: 0.8;">${changeDesc}</div>` : ''}
+                </div>
+            </div>
+        `;
+
+        document.body.appendChild(notification);
+        void notification.offsetWidth;
+        requestAnimationFrame(() => notification.classList.add('show'));
+
+        setTimeout(() => {
+            notification.classList.remove('show');
+            setTimeout(() => notification.remove(), 500);
+        }, 3500);
+    },
+
+    drawOverlay(ctxRef) {
+        if (!this.active) return;
+        const time = Date.now();
+        const target = this.target;
+        const playerCx = playerState.gx * GRID_SIZE + GRID_SIZE / 2;
+        const playerCy = playerState.gy * GRID_SIZE + GRID_SIZE / 2;
+        const lw = 1 / camera.zoom;
+        const pulse = 1 + Math.sin(time / 280) * 0.12;
+
+        ctxRef.save();
+        if (this.hover && (!target || this.hover.gx !== target.gx || this.hover.gy !== target.gy)) {
+            const hx = this.hover.gx * GRID_SIZE;
+            const hy = this.hover.gy * GRID_SIZE;
+            ctxRef.fillStyle = 'rgba(0, 206, 201, 0.10)';
+            ctxRef.fillRect(hx, hy, GRID_SIZE, GRID_SIZE);
+            ctxRef.strokeStyle = 'rgba(0, 206, 201, 0.55)';
+            ctxRef.lineWidth = 1.5 * lw;
+            ctxRef.strokeRect(hx + 0.5, hy + 0.5, GRID_SIZE - 1, GRID_SIZE - 1);
+        }
+
+        if (!target) {
+            ctxRef.restore();
+            return;
+        }
+
+        const tx = target.gx * GRID_SIZE + GRID_SIZE / 2;
+        const ty = target.gy * GRID_SIZE + GRID_SIZE / 2;
+        const tx0 = target.gx * GRID_SIZE;
+        const ty0 = target.gy * GRID_SIZE;
+
+        // Destination cell
+        ctxRef.fillStyle = 'rgba(0, 206, 201, 0.18)';
+        ctxRef.fillRect(tx0, ty0, GRID_SIZE, GRID_SIZE);
+        ctxRef.strokeStyle = '#00cec9';
+        ctxRef.lineWidth = 2.5 * lw;
+        ctxRef.strokeRect(tx0 + 1, ty0 + 1, GRID_SIZE - 2, GRID_SIZE - 2);
+
+        // Dashed path from current squad to destination
+        ctxRef.strokeStyle = 'rgba(0, 206, 201, 0.9)';
+        ctxRef.lineWidth = 2.5 * lw;
+        ctxRef.lineCap = 'round';
+        ctxRef.setLineDash([7 * lw, 6 * lw]);
+        ctxRef.lineDashOffset = -(time / 35);
+        ctxRef.shadowColor = 'rgba(0, 206, 201, 0.75)';
+        ctxRef.shadowBlur = 10;
+        ctxRef.beginPath();
+        ctxRef.moveTo(playerCx, playerCy);
+        ctxRef.lineTo(tx, ty);
+        ctxRef.stroke();
+        ctxRef.setLineDash([]);
+        ctxRef.shadowBlur = 0;
+
+        // Target ring + diamond
+        ctxRef.strokeStyle = 'rgba(0, 206, 201, 0.85)';
+        ctxRef.lineWidth = 2 * lw;
+        ctxRef.beginPath();
+        ctxRef.arc(tx, ty, 7.5 * pulse, 0, Math.PI * 2);
+        ctxRef.stroke();
+
+        const r = 5.5;
+        ctxRef.fillStyle = '#00cec9';
+        ctxRef.strokeStyle = '#fff';
+        ctxRef.lineWidth = 2 * lw;
+        ctxRef.beginPath();
+        ctxRef.moveTo(tx, ty - r);
+        ctxRef.lineTo(tx + r, ty);
+        ctxRef.lineTo(tx, ty + r);
+        ctxRef.lineTo(tx - r, ty);
+        ctxRef.closePath();
+        ctxRef.fill();
+        ctxRef.stroke();
+        ctxRef.restore();
+
+        // Screen-space destination label
+        ctxRef.save();
+        ctxRef.setTransform(1, 0, 0, 1, 0, 0);
+        const scx = tx * camera.zoom + camera.x;
+        const scy = ty * camera.zoom + camera.y;
+        const info = this._getGridContext(target.gx, target.gy);
+        const label = `[${info.displayX}, ${info.displayY}] ${info.zoneName}`;
+        ctxRef.font = "800 11px 'M PLUS Rounded 1c', 'Exo 2', sans-serif";
+        const textW = ctxRef.measureText(label).width;
+        const padX = 9;
+        const boxH = 24;
+        const boxW = textW + padX * 2;
+        const bx = Math.max(8, Math.min(canvas.width - boxW - 8, scx - boxW / 2));
+        const by = Math.max(8, Math.min(canvas.height - boxH - 8, scy - 42));
+
+        ctxRef.fillStyle = 'rgba(255,255,255,0.96)';
+        ctxRef.shadowColor = 'rgba(0,0,0,0.16)';
+        ctxRef.shadowBlur = 10;
+        ctxRef.beginPath();
+        if (ctxRef.roundRect) ctxRef.roundRect(bx, by, boxW, boxH, 6);
+        else ctxRef.rect(bx, by, boxW, boxH);
+        ctxRef.fill();
+        ctxRef.shadowBlur = 0;
+        ctxRef.strokeStyle = '#00cec9';
+        ctxRef.lineWidth = 1.5;
+        ctxRef.stroke();
+
+        ctxRef.fillStyle = '#2d3436';
+        ctxRef.textAlign = 'center';
+        ctxRef.textBaseline = 'middle';
+        ctxRef.fillText(label, bx + boxW / 2, by + boxH / 2 + 1);
+        ctxRef.restore();
+    }
+};
+
+window.BigMapRelocate = BigMapRelocate;
+
 // Start - 确保 DOM 准备好后再加载地图
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
         RouteSystem.init();
+        BigMapRelocate.init();
         loadMapData();
     });
 } else {
     // DOM 已经准备好
     RouteSystem.init();
+    BigMapRelocate.init();
     loadMapData();
 }
 

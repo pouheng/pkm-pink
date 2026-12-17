@@ -456,6 +456,136 @@ h1 {
     box-shadow: 0 4px 16px rgba(0, 206, 201, 0.4) !important;
 }
 
+.relocate-btn.active {
+    background: rgba(0, 206, 201, 0.48) !important;
+    border-color: rgba(255, 255, 255, 0.85) !important;
+    box-shadow: 0 0 0 1px rgba(0, 206, 201, 0.7), 0 8px 28px rgba(0, 206, 201, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+}
+
+body.tactical-mode #bigmap-relocate-btn {
+    display: none !important;
+}
+
+/* =========================================
+   Component: Big Map Relocation Panel
+   ========================================= */
+#bigmap-relocate-panel {
+    position: fixed;
+    left: 20px;
+    bottom: 212px;
+    width: 310px;
+    max-width: calc(100vw - 40px);
+    z-index: 2100;
+    background: rgba(255, 255, 255, 0.97);
+    border: 1px solid #fff;
+    border-left: 5px solid var(--c-cyan);
+    border-radius: 8px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.16);
+    overflow: hidden;
+    pointer-events: auto;
+}
+
+#bigmap-relocate-panel.hidden {
+    display: none !important;
+}
+
+#bigmap-relocate-panel .relocate-panel-inner {
+    padding: 12px 14px 12px 12px;
+}
+
+#bigmap-relocate-panel .relocate-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+#bigmap-relocate-panel .relocate-panel-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'Exo 2', sans-serif;
+    font-size: 0.8rem;
+    font-weight: 900;
+    letter-spacing: 1px;
+    color: #2d3436;
+}
+
+#bigmap-relocate-panel .relocate-panel-title i {
+    color: var(--c-cyan);
+    font-size: 0.95rem;
+}
+
+#bigmap-relocate-panel .relocate-status {
+    font-family: 'Chakra Petch', monospace;
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    color: var(--c-cyan);
+    background: rgba(0, 206, 201, 0.12);
+    padding: 2px 7px;
+    border-radius: 3px;
+    white-space: nowrap;
+}
+
+#bigmap-relocate-panel .relocate-panel-body {
+    padding: 8px 10px;
+    margin-bottom: 10px;
+    background: #fafbfc;
+    border: 1px solid #edf1f5;
+    border-radius: 6px;
+}
+
+#bigmap-relocate-panel .relocate-target {
+    font-family: 'Chakra Petch', monospace;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #2d3436;
+    line-height: 1.3;
+    word-break: break-word;
+}
+
+#bigmap-relocate-panel .relocate-sub {
+    margin-top: 3px;
+    font-family: 'Exo 2', sans-serif;
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: #8a97a3;
+    line-height: 1.3;
+    word-break: break-word;
+}
+
+#bigmap-relocate-panel .relocate-panel-actions {
+    display: flex;
+    gap: 8px;
+}
+
+#bigmap-relocate-panel .action-btn-mini {
+    height: 34px;
+}
+
+#bigmap-relocate-panel .action-btn-mini.commit {
+    background: var(--c-cyan);
+    box-shadow: 0 2px 0 #00a3a0;
+}
+
+#bigmap-relocate-panel .action-btn-mini.commit:hover:not(:disabled) {
+    background: #00b5b2;
+    box-shadow: 0 3px 0 #00a3a0;
+}
+
+#bigmap-relocate-panel .action-btn-mini:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+}
+
+body.bigmap-relocate-mode #tooltip {
+    display: none !important;
+}
+
 .action-btn:active {
     transform: skewX(var(--s-deg)) translate(2px, 2px);
     box-shadow: 2px 2px 0 rgba(255, 255, 255, 0.1);
@@ -957,6 +1087,7 @@ html.dashboard-perf-mode :is(
     #journey-panel,
     .encounter-btn,
     .relocate-btn,
+    #bigmap-relocate-panel,
     .tavern-input-notification
 ),
 body.dashboard-perf-mode :is(
@@ -969,6 +1100,7 @@ body.dashboard-perf-mode :is(
     #journey-panel,
     .encounter-btn,
     .relocate-btn,
+    #bigmap-relocate-panel,
     .tavern-input-notification
 ) {
     backdrop-filter: none !important;

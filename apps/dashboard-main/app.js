@@ -1620,7 +1620,7 @@ window.openMapSystem = function() {
         
         // 使用外部文件加载（更稳定）
         console.log('[PKM] 加载 MAP 文件');
-        iframe.src = 'map/index.html';
+        iframe.src = 'map/index.html?v=20261217-bigmap-relocate';
         iframe.onload = function() {
             setupMapCallbacks(iframe);
             if (typeof syncDashboardPerformanceMode === 'function') syncDashboardPerformanceMode(db);

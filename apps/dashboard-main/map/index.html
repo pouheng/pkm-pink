@@ -7,7 +7,7 @@
     <!-- M PLUS Rounded 1c - 日系圆体，完美契合宝可梦UI风格 -->
     <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800;900&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
-    <link rel="stylesheet" href="scifi.css">
+    <link rel="stylesheet" href="scifi.css?v=20261217-bigmap-relocate">
     <link rel="stylesheet" href="../../shared/dashboard/notification.css">
 </head>
 <body>
@@ -129,6 +129,13 @@
             </span>
         </button>
 
+        <button id="bigmap-relocate-btn" onclick="window.BigMapRelocate && BigMapRelocate.toggle()" class="action-btn sk-btn relocate-btn" aria-pressed="false" title="Relocate Squad">
+            <span class="action-btn-inner unskew">
+                <i class="ri-map-pin-user-line"></i>
+                <span>RELOCATE</span>
+            </span>
+        </button>
+
         <button id="relocate-btn" onclick="window.TacticalSystem && TacticalSystem.toggleMovementMode()" class="action-btn sk-btn relocate-btn" style="display:none;">
             <span class="action-btn-inner unskew">
                 <i class="ri-map-pin-user-line"></i>
@@ -144,13 +151,38 @@
         </button>
     </div>
 
+    <!-- BIG MAP RELOCATION PANEL (ORBIT VIEW) -->
+    <div id="bigmap-relocate-panel" class="relocate-panel sk-panel hidden">
+        <div class="relocate-panel-inner unskew">
+            <div class="relocate-panel-header">
+                <div class="relocate-panel-title">
+                    <i class="ri-map-pin-user-line"></i>
+                    <span>RELOCATE</span>
+                </div>
+                <span id="bigmap-relocate-status" class="relocate-status">SELECT TARGET</span>
+            </div>
+            <div class="relocate-panel-body">
+                <div id="bigmap-relocate-target" class="relocate-target">CLICK THE MAP TO SET DESTINATION</div>
+                <div id="bigmap-relocate-sub" class="relocate-sub">任意距離 · 確認後寫入移動提示</div>
+            </div>
+            <div class="relocate-panel-actions">
+                <button id="bigmap-relocate-cancel-btn" class="action-btn-mini reset" onclick="window.BigMapRelocate && BigMapRelocate.cancel()">
+                    <i class="ri-close-line"></i> CANCEL
+                </button>
+                <button id="bigmap-relocate-confirm-btn" class="action-btn-mini commit" onclick="window.BigMapRelocate && BigMapRelocate.confirm()" disabled>
+                    <i class="ri-check-line"></i> CONFIRM
+                </button>
+            </div>
+        </div>
+    </div>
+
     <div id="tooltip"></div>
 
     <script src="../../shared/translations.js"></script>
     <script src="tacticalView.js"></script>
     <script src="data/pkmdata.js"></script>
     <script src="../../shared/pokedex-data.js"></script>
-    <script src="game.js"></script>
+    <script src="game.js?v=20261217-bigmap-relocate"></script>
     <script src="pokemonEngine.js"></script>
 
     <script>
