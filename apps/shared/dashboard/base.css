@@ -1137,14 +1137,24 @@ body {
 .npc-info-shade {
     position: absolute;
     bottom: 0; left: 0; right: 0;
-    height: 68px;
-    background: linear-gradient(180deg, transparent 0%, rgba(255,255,255,0.9) 45%, rgba(255,255,255,0.98) 100%);
-    backdrop-filter: blur(3px);
-    padding: 8px;
+    height: 52px;
+    padding: 5px 8px 6px;
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
-    border-top: 1px solid rgba(255,255,255,0.6);
+    isolation: isolate;
+}
+.npc-info-shade::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.88) 30%, rgba(255,255,255,0.98) 100%);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+    -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 35%, #000 100%);
+    mask-image: linear-gradient(180deg, transparent 0%, #000 35%, #000 100%);
+    pointer-events: none;
 }
 
 .n-header {
@@ -1164,7 +1174,7 @@ body {
 }
 
 .n-bar-box {
-    margin-top: 4px;
+    margin-top: 3px;
     width: 100%;
     position: relative;
 }
@@ -1173,6 +1183,7 @@ body {
     justify-content: space-between;
     font-size: 0.55rem;
     font-weight: 700;
+    line-height: 1.15;
     color: #636e72;
     text-transform: uppercase;
     letter-spacing: 0.6px;
@@ -1196,8 +1207,8 @@ body {
     filter: grayscale(100%) contrast(1.2);
     background: repeating-linear-gradient(45deg, #2d3436, #2d3436 10px, #353b48 10px, #353b48 20px);
 }
-.npc-card[data-stage="4"] .npc-info-shade {
-    background: linear-gradient(180deg, transparent 0%, rgba(255,245,210,0.9) 60%, rgba(255,245,210,1) 100%);
+.npc-card[data-stage="4"] .npc-info-shade::before {
+    background: linear-gradient(180deg, rgba(255,245,210,0) 0%, rgba(255,245,210,0.9) 45%, rgba(255,245,210,1) 100%);
 }
 
 /* =========================================
@@ -4777,7 +4788,8 @@ html.dashboard-perf-mode :is(
     .tavern-input-notification,
     .mech-matrix.icon-mode.expanded,
     .avs-dashboard,
-    .npc-info-shade
+    .npc-info-shade,
+    .npc-info-shade::before
 ),
 body.dashboard-perf-mode :is(
     .ver-dawn-frame,
@@ -4793,7 +4805,8 @@ body.dashboard-perf-mode :is(
     .tavern-input-notification,
     .mech-matrix.icon-mode.expanded,
     .avs-dashboard,
-    .npc-info-shade
+    .npc-info-shade,
+    .npc-info-shade::before
 ) {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
