@@ -29,6 +29,7 @@ import {
     activePokemon,
     firstTwoAlive,
     isAllyTargetMove,
+    isSelfMove,
     isSpreadMove,
     pickDoublesStarters,
     resolveTargetSlot,
@@ -92,7 +93,7 @@ function isDoublesData(data) {
         || data.format === DOUBLE_FORMAT;
 }
 
-/** 守住類狀態只在使用的回合有效；每回合開始時重設所有出戰位的守住旗標 */
+/** 守住類與吸引注意狀態只在使用的回合有效；每回合開始時重設所有出戰位的旗標 */
 function resetProtectFlags(pokemon) {
     if (!pokemon || !pokemon.volatile) return;
     pokemon.volatile.protect = false;
@@ -102,6 +103,8 @@ function resetProtectFlags(pokemon) {
     pokemon.volatile.obstruct = false;
     pokemon.volatile.silkTrap = false;
     pokemon.volatile.burningBulwark = false;
+    delete pokemon.volatile.followme;
+    delete pokemon.volatile.ragepowder;
 }
 
 function pokemonSnapshot(pokemon) {
@@ -391,16 +394,21 @@ export class DoublesBattle {
 
         const move = this.resolveMove(pokemon, request);
         if (!move) return null;
-        const targetSlot = isAllyTargetMove(move)
-            ? (slot === 0 ? 1 : 0)
-            : resolveTargetSlot(battle.enemyActives, battle.enemyParty, request && request.target);
+        const selfTarget = isSelfMove(move);
+        const allyTarget = isAllyTargetMove(move);
+        const targetSlot = selfTarget
+            ? slot
+            : allyTarget
+                ? (slot === 0 ? 1 : 0)
+                : resolveTargetSlot(battle.enemyActives, battle.enemyParty, request && request.target);
         return {
             side: 'player',
             slot,
             pokemon,
             move,
             targetSlot,
-            allyTarget: isAllyTargetMove(move),
+            allyTarget,
+            selfTarget,
             priority: this.movePriority(move, pokemon, activePokemon(battle.enemyParty, battle.enemyActives, targetSlot || 0)),
             speed: this.speedOf(pokemon, 'player')
         };
@@ -426,42 +434,83 @@ export class DoublesBattle {
         const move = this.resolveMove(pokemon, { move: NaN, name: action && action.move ? action.move.name : undefined });
         if (!move) return null;
 
+        const selfTarget = isSelfMove(move);
         const allyTarget = isAllyTargetMove(move);
         return {
             side: 'enemy',
             slot,
             pokemon,
             move,
-            targetSlot: allyTarget ? (slot === 0 ? 1 : 0) : targetSlot,
+            targetSlot: selfTarget ? slot : (allyTarget ? (slot === 0 ? 1 : 0) : targetSlot),
             allyTarget,
+            selfTarget,
             priority: this.movePriority(move, pokemon, target),
             speed: this.speedOf(pokemon, 'enemy')
         };
     }
 
+    /** 憤怒粉對草系、防塵護目鏡、防塵特性無效 */
+    isImmuneToRagePowderRedirection(attacker) {
+        if (!attacker) return false;
+        const types = Array.isArray(attacker.types) ? attacker.types : [];
+        if (types.includes('Grass')) return true;
+        const ability = String(attacker.ability || '').toLowerCase().replace(/[^a-z]/g, '');
+        if (ability === 'overcoat') return true;
+        const item = String(attacker.item || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (item === 'safetygoggles') return true;
+        return false;
+    }
+
+    /** 看我嘛／憤怒粉：把對手的單體招式改指到使用者身上 */
+    getRedirectionTarget(action) {
+        const battle = this.battle;
+        const move = action.move || {};
+        if (action.allyTarget || action.selfTarget) return null;
+        if (isSpreadMove(move)) return null;
+        const targetType = move.target || 'normal';
+        if (!['normal', 'any', 'adjacentFoe'].includes(targetType)) return null;
+
+        const targetSide = action.side === 'player' ? 'enemy' : 'player';
+        const party = targetSide === 'player' ? battle.playerParty : battle.enemyParty;
+        const actives = targetSide === 'player' ? battle.playerActives : battle.enemyActives;
+        for (const slot of [0, 1]) {
+            const pokemon = activePokemon(party, actives, slot);
+            if (!pokemon || !pokemon.isAlive()) continue;
+            const volatile = pokemon.volatile || {};
+            if (volatile.followme) return { slot, pokemon };
+            if (volatile.ragepowder && !this.isImmuneToRagePowderRedirection(action.pokemon)) {
+                return { slot, pokemon };
+            }
+        }
+        return null;
+    }
+
     resolveActionTarget(action) {
         const battle = this.battle;
-        if (action.side === 'player') {
-            if (action.allyTarget) {
-                const allySlot = action.slot === 0 ? 1 : 0;
-                const ally = activePokemon(battle.playerParty, battle.playerActives, allySlot);
-                if (ally && ally.isAlive()) {
-                    return { slot: allySlot, pokemon: ally };
-                }
-                return { slot: action.slot, pokemon: action.pokemon };
-            }
-            const slot = resolveTargetSlot(battle.enemyActives, battle.enemyParty, action.targetSlot);
-            if (slot === null) return null;
-            return { slot, pokemon: activePokemon(battle.enemyParty, battle.enemyActives, slot) };
+        if (action.selfTarget) {
+            const party = action.side === 'player' ? battle.playerParty : battle.enemyParty;
+            const actives = action.side === 'player' ? battle.playerActives : battle.enemyActives;
+            const pokemon = activePokemon(party, actives, action.slot);
+            if (!pokemon || !pokemon.isAlive()) return null;
+            return { slot: action.slot, pokemon };
         }
-
         if (action.allyTarget) {
+            const party = action.side === 'player' ? battle.playerParty : battle.enemyParty;
+            const actives = action.side === 'player' ? battle.playerActives : battle.enemyActives;
             const allySlot = action.slot === 0 ? 1 : 0;
-            const ally = activePokemon(battle.enemyParty, battle.enemyActives, allySlot);
+            const ally = activePokemon(party, actives, allySlot);
             if (ally && ally.isAlive()) {
                 return { slot: allySlot, pokemon: ally };
             }
             return { slot: action.slot, pokemon: action.pokemon };
+        }
+        const redirected = this.getRedirectionTarget(action);
+        if (redirected) return redirected;
+
+        if (action.side === 'player') {
+            const slot = resolveTargetSlot(battle.enemyActives, battle.enemyParty, action.targetSlot);
+            if (slot === null) return null;
+            return { slot, pokemon: activePokemon(battle.enemyParty, battle.enemyActives, slot) };
         }
         const slot = resolveTargetSlot(battle.playerActives, battle.playerParty, action.targetSlot);
         if (slot === null) return null;
@@ -634,16 +683,19 @@ export class DoublesBattle {
         });
         const multiplier = spreadTargets.length > 1 ? 0.75 : 1;
 
-        this.focus(action, target);
+        if (action.selfTarget) this.focusOn(target.pokemon);
+        else this.focus(action, target);
         const move = this.deductPP(action.pokemon, action.move, target.pokemon);
         const hpBefore = target.pokemon.currHp;
         const primaryLabel = target.pokemon.cnName || target.pokemon.name;
+        const turnOptions = { damageMultiplier: multiplier };
+        if (!action.selfTarget) turnOptions.targetLabel = primaryLabel;
 
         let turnResult = null;
         if (isPlayer) {
-            turnResult = await executePlayerTurn(action.pokemon, target.pokemon, move, { damageMultiplier: multiplier, targetLabel: primaryLabel });
+            turnResult = await executePlayerTurn(action.pokemon, target.pokemon, move, turnOptions);
         } else {
-            turnResult = await executeEnemyTurn(action.pokemon, target.pokemon, move, { damageMultiplier: multiplier, targetLabel: primaryLabel });
+            turnResult = await executeEnemyTurn(action.pokemon, target.pokemon, move, turnOptions);
         }
 
         events.push({

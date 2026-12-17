@@ -1295,6 +1295,18 @@ function applyVolatileStatus(user, target, move) {
     }
     
     switch (moveName) {
+        case 'Follow Me':
+            // 看我嘛：本回合对手的单体招式改为指向自己（雙打引擎在目標解析時處理）
+            user.volatile.followme = true;
+            logs.push(`${user.cnName} 吸引了对手的注意!`);
+            return { success: true, logs };
+
+        case 'Rage Powder':
+            // 憤怒粉：效果同看我嘛，但草系／防塵護目鏡／防塵特性不受影響
+            user.volatile.ragepowder = true;
+            logs.push(`${user.cnName} 撒出了憤怒粉，吸引了对手的注意!`);
+            return { success: true, logs };
+
         case 'Taunt':
             // 挑衅：3回合内无法使用变化技
             if (target.volatile.taunt && target.volatile.taunt > 0) {
