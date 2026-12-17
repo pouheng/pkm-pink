@@ -264,8 +264,8 @@ async function loadTransitData() {
     try {
         const baseUrl = window.PKM_URL || './';
         const [mapDataRes, mapInfoRes] = await Promise.all([
-            fetch(baseUrl + 'map/data/mapdata.json?v=20261217-battle-tower-10f'),
-            fetch(baseUrl + 'map/data/mapinfo.json?v=20261217-battle-tower-10f')
+            fetch(baseUrl + 'map/data/mapdata.json?v=20261217-battle-tower-mystery'),
+            fetch(baseUrl + 'map/data/mapinfo.json?v=20261217-battle-tower-mystery')
         ]);
         
         if (mapDataRes.ok) {
@@ -1620,7 +1620,7 @@ window.openMapSystem = function() {
         
         // 使用外部文件加载（更稳定）
         console.log('[PKM] 加载 MAP 文件');
-        iframe.src = 'map/index.html?v=20261217-battle-tower-10f';
+        iframe.src = 'map/index.html?v=20261217-battle-tower-mystery';
         iframe.onload = function() {
             setupMapCallbacks(iframe);
             if (typeof syncDashboardPerformanceMode === 'function') syncDashboardPerformanceMode(db);

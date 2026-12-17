@@ -443,8 +443,8 @@ let geometryLayers = [];
 let isGlobalRenderPaused = false;
 
 // --- 资源 URL ---（默认使用本地 data 目录，相对路径可被外部覆盖）
-const MAPDATA_URL = window.MAPDATA_URL || './data/mapdata.json?v=20261217-battle-tower-10f';
-const MAPINFO_URL = window.MAPINFO_URL || './data/mapinfo.json?v=20261217-battle-tower-10f';
+const MAPDATA_URL = window.MAPDATA_URL || './data/mapdata.json?v=20261217-battle-tower-mystery';
+const MAPINFO_URL = window.MAPINFO_URL || './data/mapinfo.json?v=20261217-battle-tower-mystery';
 
 // --- 系统入口 ---
 async function loadMapData() {
