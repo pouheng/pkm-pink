@@ -180,6 +180,15 @@ const BGM_TRACK_LIST = [
         accent: '#f472b6'
     },
     {
+        key: 'N_BW',
+        filename: 'opp_n_bw.mp3',
+        title: 'N · 合众宿敌战',
+        subtitle: 'N Battle Theme (BW Remix)',
+        group: 'opponent',
+        groupLabel: '对手主题',
+        accent: '#4ade80'
+    },
+    {
         key: 'WILD_LOW',
         filename: 'wild_01_low_unova.mp3',
         title: '旷野 · 初阶',
@@ -317,6 +326,7 @@ const OPPONENT_THEMES = [
     { track: 'TIER_5_BOSS', title: '小优 · 冠军战', aliases: ['gloria', '小优', '小優', 'yuuri'] },
     { tracks: ['NEMONA'], tierTracks: { 4: ['NEMONA_FINAL'] }, title: '妮莫 · 三皇战', tierTitles: { 4: '妮莫 · 最终对战' }, aliases: ['nemona', '妮莫', 'ネモ'] },
     { track: 'KIERAN', title: '乌栗 · 蓝之圆盘', aliases: ['kieran', '乌栗', '烏栗'] },
+    { track: 'N_BW', title: 'N · 合众宿敌战', aliases: ['n', 'natural harmonia gropius', 'harmonia', 'n·哈尔摩尼亚', 'n·哈爾摩尼亞'] },
     { track: 'TIER_4', title: '阿渡 · 龙之冠军', aliases: ['lance', '阿渡', 'wataru'] },
     { tracks: ['DIANTHA'], title: '卡露妮 · 冠军战', aliases: ['diantha', '卡露妮', '卡露乃', 'carnet'] },
     { track: 'TIER_4', title: '艾莉丝 · 三皇战', aliases: ['iris', '艾莉丝', '艾莉絲', '爱丽丝', '愛麗絲'] },
