@@ -81,6 +81,15 @@ const BGM_TRACK_LIST = [
         accent: '#ef4444'
     },
     {
+        key: 'BLUE_FRLG',
+        filename: 'opp_blue_frlg.mp3',
+        title: '青绿 · 火红叶绿冠军战',
+        subtitle: 'Champion Blue (FRLG)',
+        group: 'opponent',
+        groupLabel: '对手主题',
+        accent: '#3b82f6'
+    },
+    {
         key: 'STEVEN_ORAS',
         filename: 'opp_steven_oras.mp3',
         title: '大吾 · 丰缘冠军战',
@@ -256,7 +265,7 @@ BGM_TRACK_LIST.forEach((track) => {
 
 const OPPONENT_THEMES = [
     { tracks: ['RED_HGSS', 'RED_GSC'], title: '赤红 · 塔顶最终试炼', aliases: ['red', '赤红', '赤紅', 'redchampion'] },
-    { track: 'TIER_5_BOSS', title: '青绿 · 宿敌决战', aliases: ['blue', 'green', '青绿', '青綠', 'oakrival'] },
+    { track: 'BLUE_FRLG', title: '青绿 · 宿敌决战', aliases: ['blue', 'green', '青绿', '青綠', 'oakrival', '小茂'] },
     { tracks: ['CYNTHIA_BW', 'CYNTHIA_DP'], title: '竹兰 · 冠军战', aliases: ['cynthia', 'shirona', '竹兰', '竹蘭', '希罗娜', '希羅娜', '辛西娅'] },
     { tracks: ['STEVEN_ORAS'], title: '大吾 · 冠军战', aliases: ['steven', 'stevenstone', '大吾', 'daigo'] },
     { tracks: ['LEON_SWSH'], title: '丹帝 · 冠军战', aliases: ['leon', '丹帝'] },

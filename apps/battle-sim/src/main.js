@@ -49,7 +49,7 @@ import '../../shared/translations.js';
 import '../systems/environment-overlay.js';  // 环境图层系统 (需在 data-loader 之前)
 import '../systems/data-loader.js';
 import '../systems/catch-system.js';
-import '../systems/bgm-system.js?v=20261217-playlist-v2';
+import '../systems/bgm-system.js?v=20261217-playlist-v3';
 import '../ui/bgm-playlist.js?v=20261217-playlist-v2';
 import '../systems/audio-manager.js';
 import '../systems/preloader.js';

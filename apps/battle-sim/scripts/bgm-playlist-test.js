@@ -56,15 +56,15 @@ function makeBattle(overrides = {}) {
     };
 }
 
-// Playlist catalog (11 original + 10 opponent theme tracks)
+// Playlist catalog (11 original + 11 opponent theme tracks)
 const playlist = BgmPlayer.getPlaylist();
-assert.equal(playlist.length, 21);
-assert.equal(new Set(playlist.map((track) => track.key)).size, 21);
+assert.equal(playlist.length, 22);
+assert.equal(new Set(playlist.map((track) => track.key)).size, 22);
 assert.ok(playlist.every((track) => track.title && track.filename && track.group));
-for (const key of ['LUSAMINE', 'CYNTHIA_BW', 'CYNTHIA_DP', 'RED_GSC', 'RED_HGSS', 'STEVEN_ORAS', 'LEON_SWSH', 'MARNIE', 'MARNIE_FINAL', 'DIANTHA']) {
+for (const key of ['LUSAMINE', 'CYNTHIA_BW', 'CYNTHIA_DP', 'RED_GSC', 'RED_HGSS', 'BLUE_FRLG', 'STEVEN_ORAS', 'LEON_SWSH', 'MARNIE', 'MARNIE_FINAL', 'DIANTHA']) {
     assert.ok(sandbox.BGM_TRACK_BY_KEY[key], `missing track ${key}`);
 }
-assert.equal(Object.keys(sandbox.BGM_VOLUME_CONFIG).length, 21);
+assert.equal(Object.keys(sandbox.BGM_VOLUME_CONFIG).length, 22);
 assert.ok(Object.values(sandbox.BGM_VOLUME_CONFIG).every((volume) => volume === 0.55));
 
 // Level based fallback
@@ -105,6 +105,11 @@ assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: 'Leon', id: 'g
 assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: 'Steven', id: 'generated_enemy' } })).key, 'STEVEN_ORAS');
 assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: 'Red', id: 'generated_enemy' } }), { previousTrack: 'RED_GSC' }).key, 'RED_HGSS');
 assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: 'Red', id: 'generated_enemy' } }), { previousTrack: 'RED_HGSS' }).key, 'RED_GSC');
+const blue = resolveBattleSelection(makeBattle({ trainer: { name: 'Blue', id: 'blue' } }));
+assert.equal(blue.key, 'BLUE_FRLG');
+assert.equal(blue.themeTitle, '青绿 · 宿敌决战');
+assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: '青綠', id: 'generated_enemy' } })).key, 'BLUE_FRLG');
+assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: '小茂', id: 'generated_enemy' } })).key, 'BLUE_FRLG');
 
 // Marnie: normal battle song for lower tiers, final battle song at Tier 4
 const marnieNormal = resolveBattleSelection(makeBattle({
