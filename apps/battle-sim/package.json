@@ -17,10 +17,11 @@
     "creative:test": "node scripts/creative-mode-test.js",
     "doubles:test": "node scripts/doubles-rules-test.js && node scripts/doubles-pivot-test.js && node scripts/doubles-redirect-test.js",
     "ability:test": "node scripts/ability-stat-drop-test.js",
+    "doubles:gimmick:test": "node scripts/doubles-gimmick-test.js",
     "bgm:test": "node scripts/bgm-playlist-test.js",
     "card:check": "node --check battle/doubles-card.js && node --check index.js",
     "lab:check": "node --check lab/lab.js && node --check lab/scenarios.js && node --check battle/doubles-engine.js && node --check battle/doubles-rules.js",
-    "test": "npm run typecheck && npm run battle:test && npm run flow:test && npm run move:coverage && npm run creative:test && npm run doubles:test && npm run ability:test && npm run bgm:test && npm run card:check && npm run lab:check"
+    "test": "npm run typecheck && npm run battle:test && npm run flow:test && npm run move:coverage && npm run creative:test && npm run doubles:test && npm run doubles:gimmick:test && npm run ability:test && npm run bgm:test && npm run card:check && npm run lab:check"
   },
   "type": "module",
   "repository": {

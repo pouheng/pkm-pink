@@ -6991,6 +6991,159 @@ body {
     cursor: default;
 }
 
+/* ---------- 雙打特殊系統按鈕（Mega／極巨化／太晶化／Z招式） ---------- */
+
+.doubles-special-bar {
+    display: none;
+}
+
+.doubles-mode .doubles-special-bar {
+    position: absolute;
+    right: 26px;
+    bottom: 268px;
+    z-index: 62;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 7px;
+    max-width: 520px;
+    pointer-events: auto;
+    font-family: "M PLUS Rounded 1c", "Rubik", system-ui, sans-serif;
+}
+
+.doubles-special-bar.hidden {
+    display: none;
+}
+
+.doubles-gimmick-btn {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 12px 7px 10px;
+    border-radius: 999px;
+    border: 2px solid rgba(100, 116, 139, 0.35);
+    background: rgba(255, 255, 255, 0.96);
+    color: #334155;
+    cursor: pointer;
+    transform: skewX(-8deg);
+    box-shadow: 0 7px 16px rgba(15, 23, 42, 0.16), 3px 3px 0 rgba(15, 23, 42, 0.08);
+    transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease, color 0.16s ease;
+    font-family: inherit;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.doubles-gimmick-btn::before {
+    content: '';
+    width: 9px;
+    height: 9px;
+    flex: 0 0 9px;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 8px currentColor;
+    opacity: 0.9;
+}
+
+.doubles-gimmick-btn .gimmick-label {
+    font-family: "Exo 2", "Rubik", sans-serif;
+    font-size: 12px;
+    font-weight: 900;
+    font-style: italic;
+    letter-spacing: 0.04em;
+}
+
+.doubles-gimmick-btn .gimmick-sub {
+    font-size: 9px;
+    font-weight: 800;
+    color: #64748b;
+    letter-spacing: 0.02em;
+}
+
+.doubles-gimmick-btn:hover:not(:disabled) {
+    transform: translateY(-1px) skewX(-8deg);
+    box-shadow: 0 10px 20px rgba(15, 23, 42, 0.2), 3px 3px 0 rgba(15, 23, 42, 0.08);
+}
+
+.doubles-gimmick-btn:active:not(:disabled) {
+    transform: translateY(0) skewX(-8deg) scale(0.97);
+}
+
+.doubles-gimmick-btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.doubles-gimmick-btn.type-mega {
+    border-color: rgba(217, 70, 239, 0.65);
+    color: #a21caf;
+    background: linear-gradient(135deg, #fdf4ff 0%, #ffffff 70%);
+}
+
+.doubles-gimmick-btn.type-dynamax {
+    border-color: rgba(225, 29, 72, 0.65);
+    color: #be123c;
+    background: linear-gradient(135deg, #fff1f2 0%, #ffffff 70%);
+}
+
+.doubles-gimmick-btn.type-tera {
+    border-color: rgba(6, 182, 212, 0.7);
+    color: #0e7490;
+    background: linear-gradient(135deg, #ecfeff 0%, #ffffff 70%);
+}
+
+.doubles-gimmick-btn.type-zmove {
+    border-color: rgba(245, 158, 11, 0.75);
+    color: #b45309;
+    background: linear-gradient(135deg, #fffbeb 0%, #ffffff 70%);
+}
+
+.doubles-gimmick-btn.type-mega.is-armed {
+    color: #ffffff;
+    background: linear-gradient(135deg, #c026d3, #7e22ce);
+    box-shadow: 0 0 0 3px rgba(217, 70, 239, 0.25), 0 8px 22px rgba(126, 34, 206, 0.35);
+}
+
+.doubles-gimmick-btn.type-dynamax.is-armed {
+    color: #ffffff;
+    background: linear-gradient(135deg, #e11d48, #9f1239);
+    box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.25), 0 8px 22px rgba(159, 18, 57, 0.35);
+}
+
+.doubles-gimmick-btn.type-tera.is-armed {
+    color: #ffffff;
+    background: linear-gradient(135deg, #0891b2, #2563eb);
+    box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.25), 0 8px 22px rgba(37, 99, 235, 0.35);
+}
+
+.doubles-gimmick-btn.type-zmove.is-armed {
+    color: #3b2f0a;
+    background: linear-gradient(135deg, #fde047, #f59e0b);
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.28), 0 8px 22px rgba(245, 158, 11, 0.35);
+}
+
+.doubles-gimmick-btn.is-armed .gimmick-sub {
+    color: rgba(255, 255, 255, 0.88);
+}
+
+.doubles-gimmick-btn.type-zmove.is-armed .gimmick-sub {
+    color: rgba(59, 47, 10, 0.78);
+}
+
+.doubles-unit.is-gimmick-dynamax .doubles-stage-sprite {
+    transform: scale(1.18);
+    filter: drop-shadow(0 0 10px rgba(225, 29, 72, 0.65)) drop-shadow(0 2px 5px rgba(0, 0, 0, 0.4));
+}
+
+.doubles-unit.is-gimmick-mega .doubles-stage-sprite {
+    filter: drop-shadow(0 0 6px rgba(217, 70, 239, 0.55)) drop-shadow(0 2px 5px rgba(0, 0, 0, 0.4));
+}
+
+.doubles-unit.is-gimmick-tera .doubles-stage-sprite {
+    filter: drop-shadow(0 0 6px rgba(6, 182, 212, 0.7)) drop-shadow(0 2px 5px rgba(0, 0, 0, 0.4));
+}
+
 /* 選目標時，被選中的招式按鈕加框 */
 
 .moves-menu .action-btn.is-active {
@@ -7092,5 +7245,24 @@ body {
 .battle-layout-portrait .doubles-prompt-back {
     font-size: 12px;
     padding: 4px 14px;
+}
+
+.battle-layout-portrait .doubles-special-bar {
+    right: 12px;
+    bottom: 508px;
+    max-width: 660px;
+    gap: 8px;
+}
+
+.battle-layout-portrait .doubles-gimmick-btn {
+    padding: 8px 14px 8px 12px;
+}
+
+.battle-layout-portrait .doubles-gimmick-btn .gimmick-label {
+    font-size: 13px;
+}
+
+.battle-layout-portrait .doubles-gimmick-btn .gimmick-sub {
+    font-size: 10px;
 }
 

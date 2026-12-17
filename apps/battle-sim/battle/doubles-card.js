@@ -16,7 +16,7 @@
  * 這裡只做「畫面 + 指令」，回合規則全部交給 doubles-engine.js。
  */
 
-import { DoublesBattle, isDoublesData } from './doubles-engine.js';
+import { DoublesBattle, isDoublesData } from './doubles-engine.js?v=20261217-doubles-gimmick-v3';
 
 const WEATHER_NAMES = {
     rain: '下雨',
@@ -177,6 +177,16 @@ function ensurePrompt() {
     return prompt;
 }
 
+function ensureSpecialBar() {
+    let bar = document.getElementById('doubles-special-bar');
+    if (bar) return bar;
+    const stage = document.querySelector('.battle-stage') || document.getElementById('game-view');
+    bar = makeEl('div', 'doubles-special-bar hidden');
+    bar.id = 'doubles-special-bar';
+    stage.appendChild(bar);
+    return bar;
+}
+
 function buildHud(side) {
     const hud = makeEl('div', 'doubles-hud sharp-panel');
     const content = makeEl('div', 'panel-content unskew');
@@ -253,7 +263,13 @@ function spriteUrlFor(side, index, isBack) {
     const rawPokemon = index === null || index === undefined ? null : party[index];
     if (!rawPokemon || typeof rawPokemon.getSprite !== 'function') return '';
     try {
-        return rawPokemon.getSprite(isBack === undefined ? side === 'player' : isBack) || '';
+        const back = isBack === undefined ? side === 'player' : isBack;
+        if (rawPokemon.isDynamaxed && rawPokemon.gmaxSpriteUrl) {
+            return back
+                ? rawPokemon.gmaxSpriteUrl.replace('/ani/', '/ani-back/')
+                : rawPokemon.gmaxSpriteUrl;
+        }
+        return rawPokemon.getSprite(back) || '';
     } catch (error) {
         return '';
     }
@@ -270,6 +286,9 @@ function renderUnit(side, slot, state) {
 
     unit.unit.classList.toggle('is-empty', !pokemon);
     unit.unit.classList.toggle('is-fainted', !!pokemon && !!pokemon.flags.fainted);
+    unit.unit.classList.toggle('is-gimmick-mega', !!pokemon && !!pokemon.flags.mega);
+    unit.unit.classList.toggle('is-gimmick-dynamax', !!pokemon && !!pokemon.flags.dynamax);
+    unit.unit.classList.toggle('is-gimmick-tera', !!pokemon && !!pokemon.flags.tera);
 
     if (!pokemon) {
         unit.hud.style.visibility = 'hidden';
@@ -301,6 +320,9 @@ function renderUnit(side, slot, state) {
     unit.hpNums.textContent = `${pokemon.hp}/${pokemon.maxHp}`;
 
     const parts = [];
+    if (pokemon.flags?.mega) parts.push('MEGA');
+    if (pokemon.flags?.dynamax) parts.push('极巨化');
+    if (pokemon.flags?.tera) parts.push('太晶化');
     if (pokemon.status) parts.push(STATUS_NAMES[pokemon.status] || pokemon.status);
     if (pokemon.ability) parts.push(pokemon.ability);
     if (pokemon.item) parts.push(pokemon.item);
@@ -332,6 +354,7 @@ function beginTurn() {
     }
     ui.turn = { order, index: 0, phase: 'menu' };
     ui.selections = { 0: null, 1: null };
+    ui.pendingGimmicks = { 0: null, 1: null };
     renderCommands();
 }
 
@@ -362,7 +385,9 @@ function goBack() {
     }
     if (ui.turn.index > 0) {
         ui.turn.index -= 1;
-        ui.selections[ui.turn.order[ui.turn.index]] = null;
+        const previousSlot = ui.turn.order[ui.turn.index];
+        ui.selections[previousSlot] = null;
+        if (ui.pendingGimmicks) ui.pendingGimmicks[previousSlot] = null;
         renderCommands();
     }
 }
@@ -409,7 +434,14 @@ function chooseSwitch(partyIndex) {
 function commitAction(selection) {
     if (!ui || !ui.turn) return;
     const slot = ui.turn.order[ui.turn.index];
-    ui.selections[slot] = selection;
+    const committed = { ...(selection || {}) };
+    if (committed.switchIndex === undefined) {
+        const pending = ui.pendingGimmicks ? ui.pendingGimmicks[slot] : null;
+        if (pending) committed.gimmick = pending;
+    } else if (ui.pendingGimmicks) {
+        ui.pendingGimmicks[slot] = null;
+    }
+    ui.selections[slot] = committed;
     advance();
 }
 
@@ -546,6 +578,11 @@ function applyDisabled() {
         if (btn) btn.disabled = busy || btn.dataset.ppZero === '1';
     }
     if (ui.promptBack) ui.promptBack.disabled = busy;
+    if (ui.specialBar) {
+        ui.specialBar.querySelectorAll('.doubles-gimmick-btn').forEach((btn) => {
+            btn.disabled = busy || btn.dataset.unavailable === '1';
+        });
+    }
     if (ui.switchLayer) {
         ui.switchLayer.querySelectorAll('.party-card-modern').forEach((card) => {
             card.classList.toggle('is-locked', busy);
@@ -635,12 +672,84 @@ function renderCommands() {
 
     if (inMoves) renderMoveButtons(actor);
     if (ui.backBtn) ui.backBtn.onclick = () => goBack();
+    renderSpecialBar(actor);
 
     if (phase === 'switch') openSwitchOverlay(actor);
     else closeSwitchOverlay();
 
     applyTargetHighlight();
     applyDisabled();
+}
+
+function gimmickReadyLog(type, pokemon) {
+    if (typeof window === 'undefined' || typeof window.log !== 'function') return;
+    const name = pokemon ? (pokemon.cn || pokemon.name || '') : '';
+    if (type === 'mega') {
+        window.log(`<span style="color:#a855f7">✦ ${name} Mega 进化就绪！选择招式后将进行 Mega 进化！</span>`);
+    } else if (type === 'dynamax') {
+        window.log(`<span style="color:#e11d48">✦ ${name} 极巨化就绪！选择招式后将进行极巨化！</span>`);
+    } else if (type === 'tera') {
+        window.log(`<span style="color:#22d3ee">💎 ${name} 太晶化就绪！选择招式后将进行太晶化！</span>`);
+    } else if (type === 'zmove') {
+        window.log(`<span style="color:#f59e0b">✨ ${name} Z 招式就绪！选择招式后将释放 Z 力量！</span>`);
+    }
+}
+
+function renderSpecialBar(actor) {
+    if (!ui || !ui.specialBar) return;
+    const bar = ui.specialBar;
+    if (!actor || ui.busy || ui.ended || (ui.turn && ui.turn.phase === 'switch')) {
+        bar.classList.add('hidden');
+        bar.innerHTML = '';
+        return;
+    }
+    const battleInstance = ui.battle;
+    const options = battleInstance && typeof battleInstance.getGimmickButtons === 'function'
+        ? battleInstance.getGimmickButtons(actor.slot)
+        : [];
+    if (!ui.pendingGimmicks) ui.pendingGimmicks = { 0: null, 1: null };
+    const currentPending = ui.pendingGimmicks[actor.slot];
+    if (currentPending) {
+        const stillAvailable = options.some((option) => option.type === currentPending && option.available);
+        if (!stillAvailable) ui.pendingGimmicks[actor.slot] = null;
+    }
+    if (!options.length) {
+        bar.classList.add('hidden');
+        bar.innerHTML = '';
+        return;
+    }
+    bar.classList.remove('hidden');
+    bar.innerHTML = '';
+    for (const option of options) {
+        const available = option.available !== false;
+        const armed = available && ui.pendingGimmicks[actor.slot] === option.type;
+        const btn = makeEl('button', `doubles-gimmick-btn type-${option.type}${armed ? ' is-armed' : ''}`);
+        btn.type = 'button';
+        btn.dataset.gimmick = option.type;
+        btn.setAttribute('aria-pressed', armed ? 'true' : 'false');
+        btn.title = available
+            ? (option.description || option.label)
+            : '当前宝可梦无法使用这个特殊系统（需要对应解锁、机制或尚未使用）';
+        btn.dataset.unavailable = available ? '0' : '1';
+        btn.disabled = Boolean(ui.busy || ui.ended || !available);
+        const label = makeEl('span', 'gimmick-label', option.label);
+        const sub = makeEl('span', 'gimmick-sub', option.sub || option.description || '');
+        btn.append(label, sub);
+        btn.addEventListener('click', () => {
+            if (!ui || ui.busy || ui.ended || !available) return;
+            const current = currentActor();
+            if (!current || current.slot !== actor.slot) return;
+            const previous = ui.pendingGimmicks[actor.slot];
+            ui.pendingGimmicks[actor.slot] = previous === option.type ? null : option.type;
+            if (ui.pendingGimmicks[actor.slot]) {
+                gimmickReadyLog(option.type, current.pokemon);
+            } else if (typeof window !== 'undefined' && typeof window.log === 'function') {
+                window.log(`<span style="color:#94a3b8">取消特殊系统预备。</span>`);
+            }
+            renderSpecialBar(actor);
+        });
+        bar.appendChild(btn);
+    }
 }
 
 function applyTargetHighlight() {
@@ -788,7 +897,8 @@ async function runTurn() {
             actions.push({
                 slot,
                 move: Number.isInteger(selection.moveIndex) ? selection.moveIndex : 0,
-                target: selection.target === 'ally' ? 'ally' : Number(selection.target ?? 0)
+                target: selection.target === 'ally' ? 'ally' : Number(selection.target ?? 0),
+                gimmick: selection.gimmick || null
             });
         }
     }
@@ -833,6 +943,10 @@ function finish(outcome) {
     closeSwitchOverlay();
     setBusy(true);
     if (ui.prompt) ui.prompt.classList.add('hidden');
+    if (ui.specialBar) {
+        ui.specialBar.classList.add('hidden');
+        ui.specialBar.innerHTML = '';
+    }
     const label = outcome === 'win' ? '勝利' : outcome === 'loss' ? '失敗' : String(outcome || '結束');
     if (typeof window.log === 'function') {
         window.log(`<b style="color:#4cc9f0">雙打對戰結束：${label}</b>`);
@@ -866,11 +980,15 @@ export function startDoublesCard(data) {
 
     const prompt = ensurePrompt();
     prompt.classList.remove('hidden');
+    const specialBar = ensureSpecialBar();
+    specialBar.classList.add('hidden');
+    specialBar.innerHTML = '';
 
     ui = {
         battle: instance,
         layer,
         prompt,
+        specialBar,
         promptText: prompt.querySelector('.doubles-prompt-text'),
         promptStep: prompt.querySelector('.doubles-prompt-step'),
         promptBack: prompt.querySelector('.doubles-prompt-back'),
@@ -889,6 +1007,7 @@ export function startDoublesCard(data) {
         state: null,
         turn: { order: [], index: 0, phase: 'menu' },
         selections: { 0: null, 1: null },
+        pendingGimmicks: { 0: null, 1: null },
         busy: false,
         ended: false
     };

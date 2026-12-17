@@ -184,7 +184,7 @@ export class DoublesBattle {
 
         const playerData = data.player || {};
         battle.playerUnlocks = parseUnlocks(playerData.unlocks);
-        battle.setPlayerParty(playerData.party || [], false);
+        battle.setPlayerParty(playerData.party || [], battle.playerUnlocks.enable_mega);
         battle.playerName = playerData.name || 'Player';
 
         battle.loadFromJSON(data);
@@ -394,6 +394,7 @@ export class DoublesBattle {
 
         const move = this.resolveMove(pokemon, request);
         if (!move) return null;
+        const moveIndex = (pokemon.moves || []).indexOf(move);
         const selfTarget = isSelfMove(move);
         const allyTarget = isAllyTargetMove(move);
         const targetSlot = selfTarget
@@ -406,9 +407,11 @@ export class DoublesBattle {
             slot,
             pokemon,
             move,
+            moveIndex,
             targetSlot,
             allyTarget,
             selfTarget,
+            gimmick: request && request.gimmick ? String(request.gimmick).toLowerCase() : null,
             priority: this.movePriority(move, pokemon, activePokemon(battle.enemyParty, battle.enemyActives, targetSlot || 0)),
             speed: this.speedOf(pokemon, 'player')
         };
@@ -433,6 +436,7 @@ export class DoublesBattle {
         }
         const move = this.resolveMove(pokemon, { move: NaN, name: action && action.move ? action.move.name : undefined });
         if (!move) return null;
+        const moveIndex = (pokemon.moves || []).indexOf(move);
 
         const selfTarget = isSelfMove(move);
         const allyTarget = isAllyTargetMove(move);
@@ -441,12 +445,263 @@ export class DoublesBattle {
             slot,
             pokemon,
             move,
+            moveIndex,
             targetSlot: selfTarget ? slot : (allyTarget ? (slot === 0 ? 1 : 0) : targetSlot),
             allyTarget,
             selfTarget,
             priority: this.movePriority(move, pokemon, target),
             speed: this.speedOf(pokemon, 'enemy')
         };
+    }
+
+    /**
+     * 特殊系統：查詢某一方目前這隻寶可夢可用的特殊機制。
+     * 與單打相同：Mega / Dynamax / Tera / Z招式 都必須有對應的 unlock 與
+     * 寶可夢自己的 mechanic 欄位，且一場戰鬥每種機制只能使用一次。
+     */
+    canUseGimmick(side, pokemon, type) {
+        const battle = this.battle;
+        if (!pokemon || !pokemon.isAlive || !pokemon.isAlive()) return false;
+        const isPlayer = side === 'player';
+        const unlocks = (isPlayer ? battle.playerUnlocks : battle.enemyUnlocks) || {};
+        const normalized = String(type || '').toLowerCase();
+        if (!normalized) return false;
+
+        const canActivate = typeof window !== 'undefined' && typeof window.canActivateMechanic === 'function'
+            ? window.canActivateMechanic(pokemon, normalized === 'dynamax' ? 'dynamax' : normalized)
+            : true;
+
+        if (normalized === 'mega') {
+            if (unlocks.enable_mega !== true) return false;
+            if (isPlayer ? battle.playerMegaUsed : battle.enemyMegaUsed) return false;
+            if (pokemon.isMega || pokemon.mechanic !== 'mega') return false;
+            if (!canActivate) return false;
+            return typeof window !== 'undefined' && typeof window.canMegaEvolve === 'function' && window.canMegaEvolve(pokemon);
+        }
+        if (normalized === 'dynamax') {
+            if (unlocks.enable_dynamax !== true) return false;
+            if (isPlayer ? battle.playerMaxUsed : battle.enemyMaxUsed) return false;
+            if (pokemon.isDynamaxed || pokemon.mechanic !== 'dynamax') return false;
+            if (!canActivate) return false;
+            const gmax = pokemon.megaTargetId && String(pokemon.megaTargetId).toLowerCase().includes('gmax');
+            return Boolean(pokemon.canDynamax || gmax);
+        }
+        if (normalized === 'tera') {
+            if (unlocks.enable_tera !== true) return false;
+            if (isPlayer ? battle.playerTeraUsed : battle.enemyTeraUsed) return false;
+            if (pokemon.isTerastallized || pokemon.mechanic !== 'tera') return false;
+            if (!canActivate) return false;
+            return Boolean(pokemon.canTera && pokemon.teraType);
+        }
+        if (normalized === 'zmove') {
+            if (unlocks.enable_z_move !== true) return false;
+            if (isPlayer ? battle.playerZUsed : battle.enemyZUsed) return false;
+            if (pokemon.isMega || pokemon.isDynamaxed || pokemon.hasBondResonance) return false;
+            if (pokemon.mechanic !== 'zmove') return false;
+            if (typeof window === 'undefined' || typeof window.getZMoveTarget !== 'function') return false;
+            return (pokemon.moves || []).some((move) => {
+                const category = move && (move.category || move.cat);
+                if (category === 'Status' || category === 'status') return false;
+                try { return Boolean(window.getZMoveTarget(move, pokemon)); } catch (_) { return false; }
+            });
+        }
+        return false;
+    }
+
+    getGimmickOptions(slot) {
+        const battle = this.battle;
+        const index = battle.playerActives ? battle.playerActives[slot] : null;
+        const pokemon = index === null || index === undefined ? null : battle.playerParty[index];
+        if (!pokemon) return [];
+        const options = [];
+        if (this.canUseGimmick('player', pokemon, 'mega')) {
+            options.push({ type: 'mega', label: 'MEGA', sub: 'Mega 进化', description: 'Mega 进化' });
+        }
+        if (this.canUseGimmick('player', pokemon, 'dynamax')) {
+            const gmax = pokemon.megaTargetId && String(pokemon.megaTargetId).toLowerCase().includes('gmax');
+            options.push({
+                type: 'dynamax',
+                label: gmax ? 'G-MAX' : 'DYNAMAX',
+                sub: gmax ? '超极巨化' : '极巨化',
+                description: gmax ? '超极巨化' : '极巨化'
+            });
+        }
+        if (this.canUseGimmick('player', pokemon, 'tera')) {
+            options.push({
+                type: 'tera',
+                label: 'TERA',
+                sub: `太晶化 · ${pokemon.teraType || '?'}`,
+                description: '太晶化'
+            });
+        }
+        if (this.canUseGimmick('player', pokemon, 'zmove')) {
+            options.push({ type: 'zmove', label: 'Z-POWER', sub: 'Z 招式', description: 'Z 招式' });
+        }
+        return options;
+    }
+
+    /** UI 用：固定列出四種特殊系統按鈕，不可用時標記 available=false。 */
+    getGimmickButtons(slot) {
+        const battle = this.battle;
+        const index = battle.playerActives ? battle.playerActives[slot] : null;
+        const pokemon = index === null || index === undefined ? null : battle.playerParty[index];
+        if (!pokemon) return [];
+        const available = new Set(this.getGimmickOptions(slot).map((option) => option.type));
+        const gmax = pokemon.megaTargetId && String(pokemon.megaTargetId).toLowerCase().includes('gmax');
+        return [
+            { type: 'mega', label: 'MEGA', sub: 'Mega 进化', available: available.has('mega') },
+            {
+                type: 'dynamax',
+                label: gmax ? 'G-MAX' : 'DYNAMAX',
+                sub: gmax ? '超极巨化' : '极巨化',
+                available: available.has('dynamax')
+            },
+            {
+                type: 'tera',
+                label: 'TERA',
+                sub: pokemon.teraType ? `太晶化 · ${pokemon.teraType}` : '太晶化',
+                available: available.has('tera')
+            },
+            { type: 'zmove', label: 'Z-POWER', sub: 'Z 招式', available: available.has('zmove') }
+        ];
+    }
+
+    pickEnemyGimmick(pokemon) {
+        if (!pokemon) return null;
+        for (const type of ['dynamax', 'mega', 'tera']) {
+            if (this.canUseGimmick('enemy', pokemon, type)) return type;
+        }
+        return null;
+    }
+
+    refreshActionMove(action) {
+        if (!action || !action.pokemon) return;
+        const moves = action.pokemon.moves || [];
+        if (Number.isInteger(action.moveIndex) && moves[action.moveIndex]) {
+            action.move = { ...moves[action.moveIndex], target: action.move?.target || moves[action.moveIndex].target };
+            return;
+        }
+        const found = moves.find((move) => move && (
+            move.name === action.move?.name || move.baseMove === action.move?.name
+        ));
+        if (found) action.move = { ...found, target: action.move?.target || found.target };
+    }
+
+    async applyActionGimmick(action, events) {
+        if (!action || !action.gimmick) return;
+        const battle = this.battle;
+        const pokemon = action.pokemon;
+        const side = action.side;
+        const isPlayer = side === 'player';
+        const prefix = isPlayer ? '' : '对手的 ';
+        const type = String(action.gimmick).toLowerCase();
+
+        if (type === 'mega') {
+            if (!this.canUseGimmick(side, pokemon, 'mega')) return;
+            if (isPlayer) battle.playerMegaUsed = true;
+            else battle.enemyMegaUsed = true;
+            const oldName = pokemon.cnName || pokemon.name;
+            const result = typeof window !== 'undefined' && typeof window.performMegaEvolution === 'function'
+                ? window.performMegaEvolution(pokemon)
+                : null;
+            if (!result) {
+                if (isPlayer) battle.playerMegaUsed = false;
+                else battle.enemyMegaUsed = false;
+                return;
+            }
+            logLine(`<b style="color:#d8b4fe">${prefix}${oldName} Mega 进化成了 ${result.newName}！</b>`);
+            if (result.typeChanged) {
+                logLine(`<span style="font-size:0.9em; color:#64748b;">${prefix}${result.newName} 变成了 ${result.newTypes.join('/')} 属性！</span>`);
+            }
+            if (result.abilityChanged && result.newAbility) {
+                logLine(`<span style="font-size:0.9em; color:#64748b;">${prefix}${result.newName} 获得了特性 <b>${result.newAbility}</b>！</span>`);
+            }
+            events.push({ type: 'gimmick', side, slot: action.slot, gimmick: 'mega', name: result.newName });
+            return;
+        }
+
+        if (type === 'dynamax') {
+            if (!this.canUseGimmick(side, pokemon, 'dynamax')) return;
+            if (isPlayer) battle.playerMaxUsed = true;
+            else battle.enemyMaxUsed = true;
+            const oldName = pokemon.cnName || pokemon.name;
+            const result = typeof window !== 'undefined' && typeof window.activateDynamax === 'function'
+                ? window.activateDynamax(pokemon)
+                : null;
+            if (!result || !result.success) {
+                if (isPlayer) battle.playerMaxUsed = false;
+                else battle.enemyMaxUsed = false;
+                return;
+            }
+            logLine(`<b style="color:#e11d48">${prefix}${oldName} 极巨化了！</b>`);
+            logLine(`<span style="color:#fb7185">[${isPlayer ? '' : '对手'}极巨化剩余回合: ${pokemon.dynamaxTurns}]</span>`);
+            this.refreshActionMove(action);
+            events.push({ type: 'gimmick', side, slot: action.slot, gimmick: 'dynamax', name: oldName });
+            return;
+        }
+
+        if (type === 'tera') {
+            if (!this.canUseGimmick(side, pokemon, 'tera')) return;
+            if (isPlayer) battle.playerTeraUsed = true;
+            else battle.enemyTeraUsed = true;
+            const oldName = pokemon.cnName || pokemon.name;
+            const oldTypes = Array.isArray(pokemon.types) ? [...pokemon.types] : [];
+            const teraType = pokemon.teraType;
+            pokemon.isTerastallized = true;
+            pokemon.originalTypes = oldTypes;
+            pokemon.types = [teraType];
+            if (typeof window !== 'undefined' && window.WeatherEffects && typeof window.WeatherEffects.checkNeuroBacklash === 'function') {
+                const neuro = window.WeatherEffects.checkNeuroBacklash(battle.weather || '', 'terastal', pokemon, isPlayer ? null : battle.trainer);
+                if (neuro && neuro.shouldTrigger) {
+                    pokemon.volatile = pokemon.volatile || {};
+                    pokemon.volatile.neuroBacklash = true;
+                    if (neuro.message) logLine(neuro.message);
+                }
+            }
+            logLine(`<b style="color:#22d3ee">${prefix}${oldName} 太晶化了！</b>`);
+            logLine(`<span style="color:#67e8f9">属性变化: ${oldTypes.join('/')} → <b>${teraType}</b></span>`);
+            events.push({ type: 'gimmick', side, slot: action.slot, gimmick: 'tera', name: oldName });
+            return;
+        }
+
+        if (type === 'zmove') {
+            if (!this.canUseGimmick(side, pokemon, 'zmove')) return;
+            const baseMove = action.move;
+            const zTarget = typeof window !== 'undefined' && typeof window.getZMoveTarget === 'function'
+                ? window.getZMoveTarget(baseMove, pokemon)
+                : null;
+            if (!zTarget) return;
+            if (isPlayer) battle.playerZUsed = true;
+            else battle.enemyZUsed = true;
+            const zMoveId = String(zTarget.id || zTarget.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+            const zMoveData = (typeof window !== 'undefined' && window.MOVES && window.MOVES[zMoveId]) ? window.MOVES[zMoveId] : {};
+            action.move = {
+                id: zMoveId,
+                name: zTarget.name,
+                cn: zMoveData.cn || zTarget.name,
+                type: zTarget.type || baseMove?.type || 'Normal',
+                power: zTarget.power || 180,
+                basePower: zTarget.power || 180,
+                accuracy: 100,
+                pp: 1,
+                isZ: true,
+                priority: zMoveData.priority || 0,
+                cat: zMoveData.category === 'Physical' ? 'phys' : 'spec',
+                category: zMoveData.category || 'Special',
+                baseMove: baseMove?.name,
+                target: baseMove?.target || 'normal'
+            };
+            if (typeof window !== 'undefined' && window.WeatherEffects && typeof window.WeatherEffects.checkNeuroBacklash === 'function') {
+                const neuro = window.WeatherEffects.checkNeuroBacklash(battle.weather || '', 'zmove', pokemon, null);
+                if (neuro && neuro.shouldTrigger) {
+                    pokemon.volatile = pokemon.volatile || {};
+                    pokemon.volatile.neuroBacklash = true;
+                    if (neuro.message) logLine(neuro.message);
+                }
+            }
+            logLine(`<b style="font-weight:900; color:#f59e0b;">✨ ${prefix}${pokemon.cnName || pokemon.name} 释放 Z 招式：${action.move.cn}！</b>`);
+            events.push({ type: 'gimmick', side, slot: action.slot, gimmick: 'zmove', name: action.move.name });
+        }
     }
 
     /** 憤怒粉對草系、防塵護目鏡、防塵特性無效 */
@@ -675,7 +930,14 @@ export class DoublesBattle {
     async executeAction(action, target, events) {
         const battle = this.battle;
         const isPlayer = action.side === 'player';
+        // 先以原始招式的目標分類算出範圍，再套用特殊系統（極巨化會替換招式物件）。
         const spreadTargets = this.spreadTargets(action);
+        if (!action.gimmick && action.side === 'enemy') {
+            action.gimmick = this.pickEnemyGimmick(action.pokemon);
+        }
+        if (action.gimmick) {
+            await this.applyActionGimmick(action, events);
+        }
         const primarySlot = target.slot;
         const others = spreadTargets.filter((entry) => {
             if (entry.pokemon === target.pokemon) return false;
@@ -844,6 +1106,19 @@ export class DoublesBattle {
                 }
                 for (const message of logs) logLine(message);
                 if (logs.length) events.push({ type: 'status-tick', name: pokemon.cnName, count: logs.length });
+                if (pokemon.isDynamaxed && pokemon.dynamaxTurns > 0
+                    && typeof window !== 'undefined'
+                    && typeof window.processDynamaxEndTurn === 'function') {
+                    try {
+                        const dynaResult = await window.processDynamaxEndTurn(pokemon, lane.side === 'player', logLine);
+                        for (const message of (dynaResult && dynaResult.logs) || []) logLine(message);
+                        if (dynaResult && dynaResult.ended) {
+                            events.push({ type: 'dynamax-ended', side: lane.side, name: pokemon.cnName });
+                        }
+                    } catch (error) {
+                        console.warn('[DOUBLES] dynamax end turn failed', error);
+                    }
+                }
                 this.noteFaint(pokemon, events);
             }
         }
