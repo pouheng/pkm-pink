@@ -639,11 +639,8 @@ function setBusy(busy) {
     applyTargetHighlight();
 }
 
-function render(state) {
+function renderHud(snapshot) {
     if (!ui) return;
-    const snapshot = state || ui.battle.snapshot();
-    ui.state = snapshot;
-
     if (ui.matchup) {
         const playerName = ui.battle.battle.playerName || '我方';
         const trainerName = (snapshot.trainer && snapshot.trainer.name) || '對手';
@@ -658,6 +655,49 @@ function render(state) {
     for (const side of ['enemy', 'player']) {
         for (const slot of [0, 1]) renderUnit(side, slot, snapshot);
     }
+}
+
+// 戰鬥途中（每隻寶可夢行動完）即時刷新四隻血量／狀態；不動指令面板。
+function refreshDoublesHudLive() {
+    if (!ui || !ui.battle || ui.ended) return;
+    const gameView = document.getElementById('game-view');
+    if (!gameView || !gameView.classList.contains('doubles-mode')) return;
+    try {
+        renderHud(ui.battle.snapshot());
+    } catch (error) {
+        console.warn('[DOUBLES-CARD] live hud refresh failed', error);
+    }
+}
+
+let originalUpdateAllVisuals = null;
+let updateAllVisualsWrapped = false;
+
+function installLiveHudHook() {
+    if (updateAllVisualsWrapped) return;
+    originalUpdateAllVisuals = typeof window.updateAllVisuals === 'function' ? window.updateAllVisuals : null;
+    window.updateAllVisuals = function doublesAwareUpdateAllVisuals(...args) {
+        if (originalUpdateAllVisuals) {
+            try { originalUpdateAllVisuals.apply(this, args); } catch (error) { /* 單打 HUD 失敗不影響雙打 */ }
+        }
+        refreshDoublesHudLive();
+    };
+    updateAllVisualsWrapped = true;
+}
+
+function uninstallLiveHudHook() {
+    if (!updateAllVisualsWrapped) return;
+    if (originalUpdateAllVisuals) window.updateAllVisuals = originalUpdateAllVisuals;
+    else delete window.updateAllVisuals;
+    originalUpdateAllVisuals = null;
+    updateAllVisualsWrapped = false;
+}
+
+function render(state) {
+    if (!ui) return;
+    const snapshot = state || ui.battle.snapshot();
+    ui.state = snapshot;
+
+    renderHud(snapshot);
 
     renderCommands();
     setBusy(ui.busy);
@@ -713,6 +753,7 @@ async function runTurn() {
 function finish(outcome) {
     if (!ui || ui.ended) return;
     ui.ended = true;
+    uninstallLiveHudHook();
     closeSwitchOverlay();
     setBusy(true);
     if (ui.prompt) ui.prompt.classList.add('hidden');
@@ -786,6 +827,7 @@ export function startDoublesCard(data) {
     if (typeof window.syncBattleState === 'function') {
         window.syncBattleState(instance.battle);
     }
+    installLiveHudHook();
     render();
     beginTurn();
     return instance;

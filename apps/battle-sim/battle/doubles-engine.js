@@ -646,6 +646,10 @@ export class DoublesBattle {
             this.noteFaint(extra.pokemon, events);
         }
 
+        if (others.length && typeof window !== 'undefined' && typeof window.updateAllVisuals === 'function') {
+            try { window.updateAllVisuals(); } catch (error) { /* 畫面可選 */ }
+        }
+
         this.noteFaint(action.pokemon, events);
     }
 
