@@ -144,3 +144,33 @@ test('reprocessing repairs a legacy injected double battle frontend', async () =
   assert.match(result.content, /<PKM_FRONTEND>\n/);
   assert.doesNotMatch(result.content, /"battle_type":"double"/);
 });
+
+test('a lazy named Battle Tower opponent still gets its ace gimmick preset', async () => {
+  const battle = await createBattleFrontend();
+  const lazyRedBattle = {
+    difficulty: 'expert',
+    battle_type: 'double',
+    p1: { entrants: [{ name: 'player' }] },
+    p2: {
+      entrants: [
+        {
+          name: 'Red',
+          type: 'trainer',
+          tier: 4,
+          party: ['Pikachu', 'Charizard', 'Blastoise', 'Venusaur', 'Snorlax', 'Lapras']
+        }
+      ],
+      lines: { start: '...', win: '...', lose: '...', escape: '...' }
+    }
+  };
+  const result = await battle.processBattleContent(battleMessage(lazyRedBattle));
+  assert.equal(result.changed, true);
+  const charizard = result.battleJson.party.find((pokemon) => pokemon.name === 'Charizard');
+  assert.ok(charizard, 'Charizard exists in Red party');
+  assert.equal(charizard.mechanic, 'mega');
+  assert.equal(charizard.mega_target, 'charizardmegax');
+  assert.equal(charizard.item, 'Charizardite X');
+  assert.equal(result.battleJson.enemy.unlocks.enable_mega, true);
+  const pikachu = result.battleJson.party.find((pokemon) => pokemon.name === 'Pikachu');
+  assert.equal(pikachu.mechanic, undefined);
+});

@@ -236,6 +236,7 @@ City-Link (区域流)：遍布街道的洛托姆自动驾驶巴士与连接N/B�
 - 乌栗 (Kieran)：Hydrapple 蜜集大蛇（Lv.82，太晶格斗，王牌）、Politoed 蚊香蛙皇（Lv.80）、Dragonite 快龙（Lv.80）、Grimmsnarl 长毛巨魔（Lv.81）、Porygon-Z 多边兽Z（Lv.81）、Incineroar 炽焰咆哮虎（Lv.81）。
 - 满充 (Wally)：Gallade 艾路雷朵（Lv.81，Mega进化，携带艾路雷朵石，王牌）、Roserade 罗丝雷朵（Lv.79）、Talonflame 烈箭鹰（Lv.79）、Azumarill 玛力露丽（Lv.79）、Magnezone 自爆磁怪（Lv.79）、Garchomp 烈咬陆鲨（Lv.79）。
 - 梨花 (Karen)：Umbreon 月亮伊布（Lv.64，王牌）、Weavile 玛狃拉（Lv.62）、Spiritomb 花岩怪（Lv.62）、Honchkrow 乌鸦头头（Lv.64）、Houndoom 黑鲁加（Lv.63）、Absol 阿勃梭鲁（Lv.63）。
+- 战斗数据写作要求：若让下列角色在战斗中实际使用特殊系统，队伍成员请写成完整对象并标明 mechanic 与必要字段，同时在敌方 unlocks 开启对应系统；不要只写名字数组。例：赤红 Charizard 写 {"name":"Charizard","mechanic":"mega","mega_target":"charizardmegax","item":"Charizardite X"} 且 enemy.unlocks.enable_mega 为 true；丹帝 Charizard 写 mechanic:"dynamax","mega_target":"charizardgmax"；奇巴纳 Duraludon 写 mechanic:"dynamax","mega_target":"duraludongmax"；乌栗 Hydrapple 写 mechanic:"tera","teraType":"Fighting"；大吾 Metagross、卡露妮 Gardevoir、满充 Gallade 写 mechanic:"mega" 与对应 Mega 石。系统会在 AI 只写名字时自动为这些已知角色补上王牌机制，但完整写法优先。
 
 [叙事指引]
 - 玩家提到「去对战塔」「登塔」「找青绿」时直接接戏：描写抵达、登记、候场、对战、结算与离开，不要要求玩家先打开未实现的功能菜单。玩家若主动问「塔顶是谁」「是不是赤红」，必须严格遵守 [塔顶的惊喜：分层揭露]：1F–4F只卖关子，5F–8F只给模糊线索，9F击败丹帝或到达10F才正式揭晓。

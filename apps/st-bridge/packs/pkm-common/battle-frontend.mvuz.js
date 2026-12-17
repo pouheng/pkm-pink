@@ -731,6 +731,99 @@
       };
     }
 
+    // 已知角色的特殊系統預設：AI 只寫「Charizard」等名字時，仍補上王牌
+    // 的 mechanic / Mega 目標，讓對手真的能 Mega、極巨化或太晶化。
+    const OPPONENT_GIMMICK_PRESETS = [
+      {
+        names: ['red', '赤红', '赤紅', 'redchampion'],
+        species: ['charizard'],
+        patch(pokemon) {
+          pokemon.mechanic = 'mega';
+          pokemon.mega_target = 'charizardmegax';
+          pokemon.item = pokemon.item || 'Charizardite X';
+        }
+      },
+      {
+        names: ['steven', 'stevenstone', '大吾', 'daigo'],
+        species: ['metagross'],
+        patch(pokemon) {
+          pokemon.mechanic = 'mega';
+          pokemon.mega_target = 'metagrossmega';
+          pokemon.item = pokemon.item || 'Metagrossite';
+        }
+      },
+      {
+        names: ['diantha', '卡露妮', '卡露乃', 'carnet'],
+        species: ['gardevoir'],
+        patch(pokemon) {
+          pokemon.mechanic = 'mega';
+          pokemon.mega_target = 'gardevoirmega';
+          pokemon.item = pokemon.item || 'Gardevoirite';
+        }
+      },
+      {
+        names: ['wally', '满充', '滿充'],
+        species: ['gallade'],
+        patch(pokemon) {
+          pokemon.mechanic = 'mega';
+          pokemon.mega_target = 'gallademega';
+          pokemon.item = pokemon.item || 'Galladite';
+        }
+      },
+      {
+        names: ['leon', '丹帝'],
+        species: ['charizard'],
+        patch(pokemon) {
+          pokemon.mechanic = 'dynamax';
+          pokemon.mega_target = 'charizardgmax';
+        }
+      },
+      {
+        names: ['raihan', '奇巴纳', '奇巴納', 'kibana'],
+        species: ['duraludon'],
+        patch(pokemon) {
+          pokemon.mechanic = 'dynamax';
+          pokemon.mega_target = 'duraludongmax';
+        }
+      },
+      {
+        names: ['kieran', '乌栗', '烏栗'],
+        species: ['hydrapple'],
+        patch(pokemon) {
+          pokemon.mechanic = 'tera';
+          pokemon.teraType = pokemon.teraType || 'Fighting';
+        }
+      }
+    ];
+
+    function normalizeGimmickLookupName(value) {
+      return String(value || '').trim().toLowerCase().replace(/[\s·・_\-]+/g, '');
+    }
+
+    function applyKnownOpponentGimmicks(trainerName, party) {
+      if (!Array.isArray(party) || !party.length) return;
+      const names = (Array.isArray(trainerName) ? trainerName : [trainerName])
+        .map(normalizeGimmickLookupName)
+        .filter(Boolean);
+      if (!names.length) return;
+      const preset = OPPONENT_GIMMICK_PRESETS.find((entry) => entry.names.some((alias) => {
+        const normalizedAlias = normalizeGimmickLookupName(alias);
+        return names.some((name) => name === normalizedAlias || name.includes(normalizedAlias));
+      }));
+      if (!preset) return;
+      for (const pokemon of party) {
+        if (!isObject(pokemon)) continue;
+        const species = normalizeGimmickLookupName(pokemon.name || pokemon.species);
+        if (!species || !preset.species.includes(species)) continue;
+        if (pokemon.mechanic && String(pokemon.mechanic).toLowerCase() !== 'any') continue;
+        try {
+          preset.patch(pokemon);
+        } catch (error) {
+          console.warn(`${PLUGIN_NAME} opponent gimmick preset failed`, error);
+        }
+      }
+    }
+
     function processBattleEntrant(entrant, defaultTier = 2) {
       const src = isObject(entrant) ? entrant : { name: String(entrant || '') };
       const name = normalizeString(src.name, 'Unknown');
@@ -742,6 +835,9 @@
         : Array.isArray(src.party)
           ? src.party.map((pokemon) => normalizeBattlePartyEntry(pokemon, tier, trainerType)).filter(Boolean)
           : [];
+      if (trainerType !== 'player') {
+        applyKnownOpponentGimmicks(dbResult?.name || name, party);
+      }
       const unlocks = mergeUnlocks(dbResult?.unlocks, src.unlocks, detectUnlocksFromParty(party));
 
       return {
@@ -1054,12 +1150,19 @@
         settings,
         baseLevel
       });
+      if (!enemyIsWild) {
+        applyKnownOpponentGimmicks(
+          [resolveSideName(aiEnemy, battleData.enemy_name || 'Opponent'), aiEnemy.name, aiEnemy.id],
+          enemyParty
+        );
+      }
       const playerUnlocks = mergeUnlocks(
         state.player.unlocks,
         aiPlayer.unlocks,
         detectUnlocksFromParty(playerParty)
       );
       const enemyUnlocks = mergeUnlocks(aiEnemy.unlocks, detectUnlocksFromParty(enemyParty));
+      // 確保角色專屬預設（例如 Red 的 Mega Charizard X）能讓前端解鎖對應系統。
       const environment = resolveBattleEnvironment(state, battleData, settings);
       // 只有 AI 明確指定時才帶 battle_type；normalizeBattleInput 對 p1/p2 的
       // 'double' 預設值不再自動外送，避免一般單打被誤判成雙打。
