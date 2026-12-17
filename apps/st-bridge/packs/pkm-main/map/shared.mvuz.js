@@ -405,6 +405,7 @@
         biomeZone: null,
         regionZone: null,
         placeAnchor: null,
+        battleTower: null,
         npcActor: null,
         pokemonCenter: null,
         warp: null,
@@ -435,6 +436,8 @@
             entities.regionZone = fieldValue || id;
           } else if (layerId === 'Place_Anchor' || id === 'Place_Anchor') {
             entities.placeAnchor = fieldValue;
+          } else if (id === 'Battle_Tower') {
+            entities.battleTower = 'Battle_Tower';
           } else if (layerId === 'NPC_Actor' || id === 'NPC_Actor') {
             entities.npcActor = fieldValue;
           } else if (id === 'Pokemon_Centers') {
@@ -480,6 +483,7 @@
           biomeZone: info.biomeZone || entities.biomeZone,
           regionZone: entities.regionZone,
           placeAnchor: entities.placeAnchor,
+          battleTower: entities.battleTower,
           service: entities.service,
           pokemonCenter: entities.pokemonCenter,
           npcActor: entities.npcActor,
@@ -575,7 +579,7 @@
 
     function getRegionLandmarks(regionId, x, y) {
       const prefixes = {
-        Region_Zenith: ['Aether', 'Royal', 'Living', 'Lusamine', 'Eco', 'Academic', 'Zero_Halo', 'Arcadia'],
+        Region_Zenith: ['Aether', 'Royal', 'Living', 'Lusamine', 'Eco', 'Academic', 'Zero_Halo', 'Arcadia', 'Battle'],
         Region_Neon: ['Iono', 'Toxic', 'Cyber', 'Port', 'Glitch', 'Skyline', 'Synth', 'Golden', 'Radiant', 'Chrome'],
         Region_Bloom: ['Pearl', 'Sunflora', 'Marina', 'Sapphire', 'Hermit', 'Aroma', 'Jade', 'Deep_Root', 'Silt', 'Breeze', 'Prism', 'Crystal', 'Mirror'],
         Region_Shadow: ['Grim', 'Venom', 'Frost', 'Requiem', 'Canal', 'Kamunagi', 'Cinder', 'Silent', 'Spirit', 'Twilight', 'Crimson_Peat', 'Ginkgo', 'Mercury'],

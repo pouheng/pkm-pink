@@ -3309,6 +3309,7 @@ const MAP_TRANSLATIONS = {
     "Lusamine_Gardens": "露莎米奈花园",
     "Eco_Subject_Delta": "生态实验区Δ",
     "Academic_Plaza": "学术广场",
+    "Battle_Tower": "对战塔",
     "Iono_Stream_Tower": "奇树直播塔",
     "Toxic_Industrial_Park": "毒系工业园",
     "Cyber_Shopping_District": "电子商业区",

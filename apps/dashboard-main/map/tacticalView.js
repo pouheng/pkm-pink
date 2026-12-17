@@ -68,7 +68,8 @@ const ENTITY_ICONS = {
     PC: new Path2D("M20,18c1.1,0,2-0.9,2-2V6c0-1.1-0.9-2-2-2H4C2.9,4,2,4.9,2,6v10c0,1.1,0.9,2,2,2H0v2h24v-2H20z M4,6h16v10H4V6z"),
     POLICE: new Path2D("M12,1L3,5v6c0,5.55,3.84,10.74,9,12c5.16-1.26,9-6.45,9-12V5L12,1z M12,11.99h7c-0.53,4.12-3.28,7.79-7,8.94V12H5V6.3l7-3.11V11.99z"),
     WARP: new Path2D("M12,2L4.5,20.29l0.71,0.71L12,18l6.79,3l0.71-0.71L12,2z M12,16c-1.1,0-2-0.9-2-2s0.9-2,2-2s2,0.9,2,2S13.1,16,12,16z"),
-    GATE: new Path2D("M19,3H5C3.9,3,3,3.9,3,5v14c0,1.1,0.9,2,2,2h14c1.1,0,2-0.9,2-2V5C21,3.9,20.1,3,19,3z M17,19h-2v-8H9v8H7V5h10V19z")
+    GATE: new Path2D("M19,3H5C3.9,3,3,3.9,3,5v14c0,1.1,0.9,2,2,2h14c1.1,0,2-0.9,2-2V5C21,3.9,20.1,3,19,3z M17,19h-2v-8H9v8H7V5h10V19z"),
+    TOWER: new Path2D("M21,11V4h-2v3h-2V4h-2v3h-2V4H9v3H7V4H5v7H3v2h2v9h10v-9h2v-2h-2z M11,18H9v-4h2v4z M17,14h-2v2h2v-2z M11,6H9v2h2V6z M17,6h-2v2h2V6z")
 };
 
 const NPC_BASE_URL = "https://raw.githack.com/hasheeper/pkm33/main/data/avatar/";
@@ -1274,6 +1275,7 @@ const TacticalSystem = {
         else if (upName.includes("CENTER") || upName.includes("CP")) { drawResource = ENTITY_ICONS.HEAL; color = "#e74c3c"; }
         else if (upName.includes("PC") || upName.includes("TERMINAL")) { drawResource = ENTITY_ICONS.PC; color = "#3498db"; }
         else if (upName.includes("POLICE")) { drawResource = ENTITY_ICONS.POLICE; color = "#34495e"; }
+        else if (upName.includes("BATTLE") || upName.includes("TOWER")) { drawResource = ENTITY_ICONS.TOWER; color = "#C0392B"; }
         else if (layerName === "Core_Logic") drawResource = ENTITY_ICONS.WARP;
 
         // 使用日系圆体字体显示地标名称

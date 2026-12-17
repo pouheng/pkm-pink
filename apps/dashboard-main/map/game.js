@@ -443,8 +443,8 @@ let geometryLayers = [];
 let isGlobalRenderPaused = false;
 
 // --- 资源 URL ---（默认使用本地 data 目录，相对路径可被外部覆盖）
-const MAPDATA_URL = window.MAPDATA_URL || './data/mapdata.json';
-const MAPINFO_URL = window.MAPINFO_URL || './data/mapinfo.json';
+const MAPDATA_URL = window.MAPDATA_URL || './data/mapdata.json?v=20261217-battle-tower-marker';
+const MAPINFO_URL = window.MAPINFO_URL || './data/mapinfo.json?v=20261217-battle-tower-marker';
 
 // --- 系统入口 ---
 async function loadMapData() {
@@ -1020,6 +1020,67 @@ const PHENOMENON_MAP_COLORS = {
     ultra: "#6A1B9A"     // 究极异兽：深紫
 };
 
+function drawBattleTowerPin(x, y, color, pinFloatY) {
+    const cx = x + 8;
+    const cy = y + 8;
+
+    ctx.save();
+    ctx.translate(0, pinFloatY);
+
+    // 外发光菱形底座
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = color;
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 10);
+    ctx.lineTo(cx + 10, cy);
+    ctx.lineTo(cx, cy + 10);
+    ctx.lineTo(cx - 10, cy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 白色塔形标记
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.moveTo(cx - 4.5, cy + 5);
+    ctx.lineTo(cx - 4.5, cy - 1);
+    ctx.lineTo(cx - 5.5, cy - 1);
+    ctx.lineTo(cx - 5.5, cy - 5.5);
+    ctx.lineTo(cx - 2.5, cy - 5.5);
+    ctx.lineTo(cx - 2.5, cy - 3.5);
+    ctx.lineTo(cx, cy - 3.5);
+    ctx.lineTo(cx, cy - 5.5);
+    ctx.lineTo(cx + 2.5, cy - 5.5);
+    ctx.lineTo(cx + 2.5, cy - 3.5);
+    ctx.lineTo(cx + 4.5, cy - 3.5);
+    ctx.lineTo(cx + 4.5, cy - 5.5);
+    ctx.lineTo(cx + 5.5, cy - 5.5);
+    ctx.lineTo(cx + 5.5, cy - 1);
+    ctx.lineTo(cx + 4.5, cy - 1);
+    ctx.lineTo(cx + 4.5, cy + 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = color;
+    ctx.fillRect(cx - 1.5, cy + 2, 3, 3);
+
+    // 常驻地标标签
+    const label = typeof translateMapName === 'function' ? translateMapName("Battle_Tower") : "对战塔";
+    ctx.font = "bold 10px 'M PLUS Rounded 1c', sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(255,255,255,0.92)";
+    ctx.strokeText(label, cx, cy + 12);
+    ctx.fillStyle = "#7b241c";
+    ctx.fillText(label, cx, cy + 12);
+
+    ctx.restore();
+}
+
 function drawModernPin(ent) {
     if(ent._groupIdRef) return;
 
@@ -1041,6 +1102,11 @@ function drawModernPin(ent) {
 
     const color = ent.__smartColor || "#fff";
     const pinFloatY = window.isDashboardPerformanceMode ? 0 : -Math.sin(Date.now()/300) * 2;
+    if(ent.__identifier === "Battle_Tower") {
+        drawBattleTowerPin(x, y, color, pinFloatY);
+        ctx.restore();
+        return;
+    }
     ctx.translate(0, pinFloatY);
 
     if(ent.__identifier === "NPC_Actor") {

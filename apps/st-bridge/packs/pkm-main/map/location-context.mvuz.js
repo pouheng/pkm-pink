@@ -96,6 +96,13 @@
         }
       }
 
+      if (entities.battleTower) {
+        const towerDesc = mapShared.state.regionZones?.Battle_Tower;
+        lines.push('【地标】对战塔（洛迪亚对战塔 / Rhodia Battle Tower）');
+        if (towerDesc?.exterior_view) lines.push(`  ${towerDesc.exterior_view}`);
+        if (towerDesc?.internal_reality) lines.push(`  ${towerDesc.internal_reality}`);
+      }
+
       addNamedDescription(lines, '宝可梦中心', entities.pokemonCenter, mapShared.state.service);
       addNamedDescription(lines, '服务设施', entities.service, mapShared.state.service);
       addNamedDescription(lines, '场所类型', entities.placeAnchor, mapShared.state.placeAnchor);
@@ -142,6 +149,7 @@
         if (item.pokemonCenter) facilities.push({ dir: item.direction, type: 'PC', name: item.pokemonCenter });
         if (item.service) facilities.push({ dir: item.direction, type: '商店', name: item.service });
         if (item.placeAnchor) facilities.push({ dir: item.direction, type: '场所', name: item.placeAnchor });
+        if (item.battleTower) facilities.push({ dir: item.direction, type: '地标', name: '对战塔' });
         if (item.warp) facilities.push({ dir: item.direction, type: '传送', name: item.warp });
         if (item.npcActor) facilities.push({ dir: item.direction, type: 'NPC', name: item.npcActor });
         if (item.transitStation) facilities.push({ dir: item.direction, type: '交通', name: item.transitStation });
