@@ -447,7 +447,7 @@ export class Pokemon {
     _initFromConfig(config) {
         const name = config.name;
         const level = config.lv || config.level || 50;
-        const moveNames = config.moves || [];
+        let moveNames = config.moves || [];
         
         // === 創造模式：暱稱導向的種族值 / 屬性 / 特性覆蓋 ===
         // 只有創造模式開啟且該暱稱有對應規則時才生效，否則完全不影響原流程。
@@ -485,6 +485,9 @@ export class Pokemon {
                 }
                 if (nicknameOverride.mechanic) {
                     effectiveConfig = Object.assign({}, effectiveConfig, { mechanic: nicknameOverride.mechanic });
+                }
+                if (nicknameOverride.overrideMoves === true && Array.isArray(nicknameOverride.moves) && nicknameOverride.moves.length) {
+                    moveNames = nicknameOverride.moves.slice(0, 4);
                 }
                 if (nicknameOverride.species) {
                     effectiveName = data.name;
@@ -2019,9 +2022,22 @@ export class BattleState {
         const enemyCanMega = this.enemyUnlocks.enable_mega || 
             (enemyObj.canMega !== false && (enemyObj.canMega === true || isBossTrainer));
         
+        // 創造模式：赤紅的皮卡丘自動套用搭檔皮卡丘覆蓋（僅在玩家開啟創造模式時生效）
+        const trainerIdentity = `${this.trainer?.name || ''} ${this.trainer?.id || ''}`.toLowerCase();
+        const isRedOpponent = !isWild && (
+            /(^|[^a-z])red([^a-z]|$)|redchampion|赤红|赤紅/.test(trainerIdentity)
+        );
+        const creativeRedPikachu = isRedOpponent && typeof window !== 'undefined' && window.CreativeMode
+            && typeof window.CreativeMode.resolveNickname === 'function'
+            && window.CreativeMode.resolveNickname('赤紅的皮卡丘');
+
         this.enemyParty = validPartyData.map(p => {
             // 使用新版构造方式：传入完整配置对象
-            const poke = new Pokemon(p);
+            const speciesId = String(p?.name || p?.species || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+            const enemyConfig = (creativeRedPikachu && !p.nickname && (speciesId === 'pikachu' || speciesId.startsWith('pikachupartner')))
+                ? Object.assign({}, p, { nickname: '赤紅的皮卡丘' })
+                : p;
+            const poke = new Pokemon(enemyConfig);
             
             // 【修复】即使 enemyCanMega=false，如果宝可梦有 mechanic='dynamax'，也需要检测形态
             // autoDetectMegaEligibility 不仅处理 Mega，还处理 Dynamax/GMax 形态

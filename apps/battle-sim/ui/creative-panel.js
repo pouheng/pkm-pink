@@ -1003,7 +1003,7 @@ function renderNicknameTab(container) {
     form.appendChild(el('h3', { text: '暱稱導向的種族值 / 特性 / 技能池覆蓋' }));
     form.appendChild(el('p', {
         class: 'cm-hint',
-        text: '當寶可夢的 nickname 等於設定值時，戰鬥時自動改用另一套種族值與特性；這裡指定的招式會加入該寶可夢的「技能池」，可在調整招式時選用（不會直接取代現有招式）。'
+        text: '當寶可夢的 nickname 等於設定值時，戰鬥時自動改用另一套種族值與特性；這裡指定的招式預設加入「技能池」，勾選下方「直接取代戰鬥招式」則會強制替換上場招式。'
     }));
 
     const nickname = el('input', { type: 'text', placeholder: '小智版甲賀忍蛙' });
@@ -1047,6 +1047,8 @@ function renderNicknameTab(container) {
         el('span', { class: 'cm-field', text: '加入技能池的招式（可選，最多 4；可輸入 ID 或名稱）' }, [])
     ]));
     form.appendChild(el('div', { class: 'cm-row' }, moveInputs.map((inp) => el('label', { class: 'cm-field', text: '' }, [inp]))));
+    const replaceMoves = el('input', { type: 'checkbox' });
+    form.appendChild(el('label', { class: 'cm-field', text: '直接取代戰鬥招式（勾選時上面的招式會強制替換原招式）' }, [replaceMoves]));
     form.appendChild(moveList);
 
     let editingKey = null;
@@ -1064,6 +1066,7 @@ function renderNicknameTab(container) {
             if (note.value) data.note = note.value;
             const moves = moveInputs.map((inp) => inp.value.trim()).filter(Boolean).slice(0, 4);
             if (moves.length) data.moves = moves;
+            if (moves.length && replaceMoves.checked) data.overrideMoves = true;
             if (editingKey && editingKey.toLowerCase() !== nick.toLowerCase()) {
                 CreativeMode.removeNicknameOverride(editingKey);
             }
@@ -1085,6 +1088,7 @@ function renderNicknameTab(container) {
         mechanic.value = '';
         note.value = '';
         moveInputs.forEach((inp) => { inp.value = ''; });
+        replaceMoves.checked = false;
         submitBtn.textContent = '新增覆蓋';
         cancelBtn.style.display = 'none';
     }
@@ -1099,6 +1103,7 @@ function renderNicknameTab(container) {
         stats.set(entry.baseStats || { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 });
         const moves = Array.isArray(entry.moves) ? entry.moves : [];
         moveInputs.forEach((inp, i) => { inp.value = moves[i] || ''; });
+        replaceMoves.checked = entry.overrideMoves === true;
         speciesPicker.setValue(entry.species || '');
         targetSpecies = entry.species || '';
         nickPreview.setUrl(entry.species ? speciesPreviewUrl(entry.species) : '');
@@ -1121,7 +1126,7 @@ function renderNicknameTab(container) {
             const statsText = entry.baseStats
                 ? `BST ${CreativeMode.calcBST(entry.baseStats)}`
                 : '沿用原種族值';
-            const movesText = Array.isArray(entry.moves) && entry.moves.length ? ' · 招式:' + entry.moves.join('/') : '';
+            const movesText = Array.isArray(entry.moves) && entry.moves.length ? ' · 招式:' + entry.moves.join('/') + (entry.overrideMoves ? '（直接替換）' : '') : '';
             list.appendChild(el('div', { class: 'cm-list-item' }, [
                 el('span', {
                     text: `「${entry.nickname}」${entry.species ? ' → ' + entry.species : ''} · ${statsText}${entry.ability ? ' · 特性:' + entry.ability : ''}${movesText}`
@@ -1170,10 +1175,10 @@ function renderDataTab(container) {
     toggleSection.appendChild(el('div', { class: 'cm-row' }, [
         el('button', {
             class: 'cm-btn',
-            text: '載入預設資料（搭檔伊布）',
+            text: '載入預設資料（搭檔伊布／赤紅的皮卡丘）',
             onclick: () => {
                 CreativeMode.loadDefaults();
-                toast('已載入預設資料：活活氣泡 / 麻麻電擊 / 搭檔伊布');
+                toast('已載入預設資料：活活氣泡 / 麻麻電擊 / 搭檔伊布 / 赤紅的皮卡丘');
                 refreshPanel();
             }
         })

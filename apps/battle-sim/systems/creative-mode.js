@@ -21,6 +21,8 @@
 const STORAGE_KEY = 'pkm-creative-mode-v1';
 const PACK_FORMAT = 'pkm-creative-pack';
 const PACK_VERSION = 1;
+const DEFAULT_SEED_VERSION = 2;
+const RED_PIKACHU_NICKNAME = '赤紅的皮卡丘';
 
 export const STAT_KEYS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
 
@@ -89,6 +91,19 @@ export const DEFAULT_CREATIVE_DATA = {
             zBaseMove: 'lastresort',
             self: { boosts: { def: 1, spd: 1, spe: 1 } },
             description: 'Z 招式（羈絆圍巾）。必中。招式發動後，自己的防禦、特防與速度各提升 1 級（羈絆防護）。'
+        },
+        pikapapow: {
+            num: 732,
+            name: '皮卡皮卡必殺',
+            type: 'Electric',
+            category: 'Special',
+            basePower: 120,
+            accuracy: true,
+            pp: 10,
+            priority: 0,
+            target: 'normal',
+            flags: { protect: 1, mirror: 1 },
+            description: '搭檔皮卡丘的專屬招式。必中，威力 120。'
         }
     },
     nicknameOverrides: {
@@ -100,6 +115,16 @@ export const DEFAULT_CREATIVE_DATA = {
             mechanic: 'zmove',
             moves: ['bouncybubble', 'buzzybuzz', 'lastresort'],
             note: 'Let\'s Go 搭檔伊布（攜帶伊布Z，珍藏可昇華為九彩昇華齊聚頂）'
+        },
+        [RED_PIKACHU_NICKNAME]: {
+            nickname: RED_PIKACHU_NICKNAME,
+            species: 'pikachu',
+            baseStats: { hp: 45, atk: 80, def: 50, spa: 75, spd: 60, spe: 120 },
+            ability: 'Lightning Rod',
+            item: 'Light Ball',
+            moves: ['Zippy Zap', 'Splishy Splash', 'Floaty Fall', 'Pika Papow'],
+            overrideMoves: true,
+            note: '創造模式限定：赤紅的搭檔皮卡丘（Let\'s Go 種族值 + 電氣球 + 專屬招式；對戰赤紅時自動套用）'
         }
     }
 };
@@ -174,6 +199,7 @@ function hasStorage() {
 
 const state = {
     enabled: false,
+    defaultSeedVersion: 0,
     species: {},          // id -> { name?, types?, baseStats?, abilities? }
     moves: {},            // id -> { name?, type?, category?, basePower?, accuracy?, pp? }
     customSpecies: {},    // id -> 完整 POKEDEX 條目
@@ -319,6 +345,7 @@ function restoreAll() {
 function serialize() {
     return {
         enabled: state.enabled,
+        defaultSeedVersion: state.defaultSeedVersion,
         species: clone(state.species),
         moves: clone(state.moves),
         customSpecies: clone(state.customSpecies),
@@ -343,6 +370,7 @@ function loadFromStorage() {
     try {
         const parsed = JSON.parse(raw);
         state.enabled = !!parsed.enabled;
+        state.defaultSeedVersion = Number(parsed.defaultSeedVersion) || 1;
         state.species = parsed.species || {};
         state.moves = parsed.moves || {};
         state.customSpecies = parsed.customSpecies || {};
@@ -350,6 +378,9 @@ function loadFromStorage() {
         state.nicknameOverrides = parsed.nicknameOverrides || {};
         if (!Object.keys(state.customMoves).length && !Object.keys(state.nicknameOverrides).length) {
             seedDefaults();
+        } else if (state.defaultSeedVersion < DEFAULT_SEED_VERSION) {
+            mergeMissingDefaults();
+            saveToStorage();
         }
     } catch (e) {
         console.warn('[CREATIVE] 存檔解析失敗，已忽略:', e);
@@ -357,11 +388,30 @@ function loadFromStorage() {
 }
 
 /**
- * 將預設資料包（搭檔伊布）併入目前設定。
+ * 將預設資料包（搭檔伊布、赤紅的皮卡丘）併入目前設定。
  */
 function seedDefaults() {
     state.customMoves = Object.assign({}, state.customMoves, clone(DEFAULT_CREATIVE_DATA.customMoves));
     state.nicknameOverrides = Object.assign({}, state.nicknameOverrides, clone(DEFAULT_CREATIVE_DATA.nicknameOverrides));
+    state.defaultSeedVersion = DEFAULT_SEED_VERSION;
+}
+
+/**
+ * 舊存檔升級：只補上尚未存在的預設項目，不覆蓋玩家已修改的設定。
+ */
+function mergeMissingDefaults() {
+    for (const id of Object.keys(DEFAULT_CREATIVE_DATA.customMoves)) {
+        if (!Object.prototype.hasOwnProperty.call(state.customMoves, id)) {
+            state.customMoves[id] = clone(DEFAULT_CREATIVE_DATA.customMoves[id]);
+        }
+    }
+    for (const key of Object.keys(DEFAULT_CREATIVE_DATA.nicknameOverrides)) {
+        const normalized = normalizeNickname(key);
+        if (!Object.prototype.hasOwnProperty.call(state.nicknameOverrides, normalized)) {
+            state.nicknameOverrides[normalized] = clone(DEFAULT_CREATIVE_DATA.nicknameOverrides[key]);
+        }
+    }
+    state.defaultSeedVersion = DEFAULT_SEED_VERSION;
 }
 
 function saveToStorage() {
@@ -389,6 +439,7 @@ function normalizeNicknameEntry(raw, fallbackSpecies) {
     if (ability) out.ability = ability;
     if (raw.item) out.item = String(raw.item);
     if (raw.mechanic) out.mechanic = String(raw.mechanic);
+    if (raw.overrideMoves === true) out.overrideMoves = true;
     const moves = raw.moves || raw.customMoves;
     if (Array.isArray(moves)) {
         const list = moves.map((move) => String(move || '').trim()).filter(Boolean).slice(0, 4);
@@ -960,6 +1011,7 @@ const CreativeMode = {
                         customStats: clone(entry.baseStats || species.baseStats),
                         customAbility: entry.ability || undefined,
                         customMoves: Array.isArray(entry.moves) && entry.moves.length ? clone(entry.moves) : undefined,
+                        overrideMoves: entry.overrideMoves === true ? true : undefined,
                         note: entry.note || undefined
                     }
                 ]
@@ -984,6 +1036,7 @@ const CreativeMode = {
         state.customSpecies = {};
         state.customMoves = {};
         state.nicknameOverrides = {};
+        state.defaultSeedVersion = 0;
         saveToStorage();
         emitChange();
     }

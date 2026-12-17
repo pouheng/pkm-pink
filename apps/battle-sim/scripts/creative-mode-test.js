@@ -16,7 +16,7 @@ import './test-shim.js';
 // 1. 載入全域資料
 import '../../shared/pokedex-data.js';
 import { MOVES } from '../data/moves-data.js';
-import { getPokemonData, getMoveData, Pokemon } from '../engine/battle-engine.js';
+import { BattleState, getPokemonData, getMoveData, Pokemon } from '../engine/battle-engine.js';
 import CreativeMode from '../systems/creative-mode.js';
 
 // 讓引擎以裸全域變數找到資料
@@ -311,6 +311,7 @@ function testDefaultPack() {
     CreativeMode.loadDefaults();
     const overrides = CreativeMode.getNicknameOverrides();
     assert(overrides['搭檔伊布'], 'default nickname override loaded');
+    assert(overrides['赤紅的皮卡丘'], 'default Red Pikachu override loaded');
     const moves = {};
     for (const row of CreativeMode.listCustomMoves()) moves[row.id] = row.entry;
     assert(moves.bouncybubble && moves.buzzybuzz, 'default custom moves loaded');
@@ -323,6 +324,50 @@ function testDefaultPack() {
     assertEqual(moves.rainbownebulanova.zBaseMove, 'lastresort', 'default rainbow nebula nova base move');
     assertEqual(overrides['搭檔伊布'].mechanic, 'zmove', 'default partner eevee is set to Z-move');
     assertEqual(overrides['搭檔伊布'].baseStats.atk, 75, 'default partner eevee stats');
+    assertEqual(moves.pikapapow.basePower, 120, 'default Pika Papow has 120 power');
+    assertEqual(overrides['赤紅的皮卡丘'].overrideMoves, true, 'default Red Pikachu replaces battle moves');
+    assertEqual(overrides['赤紅的皮卡丘'].baseStats.spe, 120, 'default Red Pikachu partner speed');
+    CreativeMode.resetAll();
+}
+
+function testRedPikachuCreativeBuff() {
+    if (typeof globalThis.autoDetectMegaEligibility !== 'function') {
+        globalThis.autoDetectMegaEligibility = () => {};
+        globalThis.window.autoDetectMegaEligibility = globalThis.autoDetectMegaEligibility;
+    }
+    CreativeMode.resetAll();
+    CreativeMode.loadDefaults();
+    CreativeMode.enable();
+
+    const encounter = (trainerName) => {
+        const battle = new BattleState();
+        battle.loadFromJSON({
+            enemy: { name: trainerName, id: trainerName.toLowerCase(), type: 'trainer' },
+            party: [{ name: 'Pikachu', lv: 50, moves: ['Thunderbolt'] }]
+        });
+        return battle.enemyParty[0];
+    };
+
+    const redPikachu = encounter('Red');
+    assertEqual(redPikachu.baseStats.hp, 45, 'Red Pikachu gets partner HP');
+    assertEqual(redPikachu.baseStats.atk, 80, 'Red Pikachu gets partner Atk');
+    assertEqual(redPikachu.baseStats.spe, 120, 'Red Pikachu gets partner Spe');
+    assertEqual(redPikachu.ability, 'Lightning Rod', 'Red Pikachu gets Lightning Rod');
+    assertEqual(redPikachu.item, 'Light Ball', 'Red Pikachu holds Light Ball');
+    assertEqual(redPikachu.moves.length, 4, 'Red Pikachu gets four signature moves');
+    assert(redPikachu.moves.some((move) => move.id === 'zippyzap'), 'Red Pikachu knows Zippy Zap');
+    const papow = redPikachu.moves.find((move) => move.id === 'pikapapow');
+    assert(papow && papow.power === 120 && getMoveData('Pika Papow').accuracy === true, 'Pika Papow uses creative 120 sure-hit data');
+
+    const bluePikachu = encounter('Blue');
+    assertEqual(bluePikachu.baseStats.hp, 35, 'non-Red Pikachu stays normal');
+    assertEqual(bluePikachu.ability, 'Static', 'non-Red Pikachu keeps Static');
+    assertEqual(bluePikachu.moves[0].name, 'Thunderbolt', 'non-Red Pikachu keeps original moves');
+
+    CreativeMode.disable();
+    const redDisabled = encounter('Red');
+    assertEqual(redDisabled.baseStats.hp, 35, 'disabled creative mode leaves Red Pikachu normal');
+    assertEqual(redDisabled.moves[0].name, 'Thunderbolt', 'disabled creative mode keeps original moves');
     CreativeMode.resetAll();
 }
 
@@ -338,6 +383,7 @@ async function main() {
     testMediaAndKindResolvers();
     testListSelectors();
     testDefaultPack();
+    testRedPikachuCreativeBuff();
 
     if (failures.length > 0) {
         console.error(`\n[FAIL] creative-mode-test failed: ${passedTests}/${totalTests} passed`);
