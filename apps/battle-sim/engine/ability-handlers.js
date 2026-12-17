@@ -2339,9 +2339,10 @@ export const AbilityHandlers = {
             // 攻击招式 -> 刀剑形态
             if (isAttack && !baseId.includes('blade')) {
                 if (typeof window.performFormChange === 'function') {
+                    const oldName = user.cnName || user.name;
                     const res = window.performFormChange(user, 'aegislashblade', 'stancechange');
                     if (res && res.success) {
-                        logs.push(`<span style="color:#dc2626">⚔️ ${user.cnName} 变成了刀剑形态！</span>`);
+                        logs.push(`<span style="color:#dc2626">⚔️ ${oldName} 变成了刀剑形态！</span>`);
                         if (typeof window.updateAllVisuals === 'function') {
                             window.updateAllVisuals();
                         }
@@ -2351,9 +2352,10 @@ export const AbilityHandlers = {
             // 王者盾牌 -> 盾牌形态
             else if (isKingsShield && baseId.includes('blade')) {
                 if (typeof window.performFormChange === 'function') {
+                    const oldName = user.cnName || user.name;
                     const res = window.performFormChange(user, 'aegislash', 'stancechange');
                     if (res && res.success) {
-                        logs.push(`<span style="color:#3b82f6">🛡️ ${user.cnName} 变成了盾牌形态！</span>`);
+                        logs.push(`<span style="color:#3b82f6">🛡️ ${oldName} 变成了盾牌形态！</span>`);
                         if (typeof window.updateAllVisuals === 'function') {
                             window.updateAllVisuals();
                         }

@@ -2204,7 +2204,7 @@ function calcMoveScore(attacker, defender, move, aiParty = null) {
             // 已经 +2 或更高，停止强化
             if (currentBoost >= 2) {
                 console.log(`[AI TACTIC] ${attacker.cnName} 已强化 ${currentBoost} 级，停止强化`);
-                return -100;
+                return -2000;
             }
             
             // 血量健康时强化
@@ -3486,18 +3486,27 @@ function calcMoveScore(attacker, defender, move, aiParty = null) {
     
     // 从 PS 数据获取反伤信息
     let recoilRatio = 0;
-    if (fullMoveData.recoil) {
-        // PS 格式: recoil: [分子, 分母]，如 [1, 3] 表示 1/3
+    let fixedRecoilDamage = 0;
+    let fixedRecoilLabel = '';
+    if (fullMoveData.mindBlownRecoil) {
+        // 精神击破／钢光线：固定失去最大 HP 的 50%（与造成伤害无关）
+        fixedRecoilDamage = Math.floor((attacker.maxHp || 0) * 0.5);
+        fixedRecoilLabel = '最大HP50%';
+    } else if (fullMoveData.struggleRecoil) {
+        // 挣扎：固定失去最大 HP 的 25%
+        fixedRecoilDamage = Math.floor((attacker.maxHp || 0) * 0.25);
+        fixedRecoilLabel = '最大HP25%';
+    } else if (fullMoveData.recoil) {
+        // PS 格式: recoil: [分子, 分母]，如 [1, 3] 表示伤害的 1/3
         const [num, den] = fullMoveData.recoil;
         recoilRatio = num / den;
-    } else if (fullMoveData.mindBlownRecoil || fullMoveData.struggleRecoil) {
-        // 特殊反伤类型（精神击破、挣扎）
-        recoilRatio = 0.50;
     }
     
-    if (recoilRatio > 0) {
+    if (recoilRatio > 0 || fixedRecoilDamage > 0) {
         const moveDamage = impact.rawDamage || 0;
-        const expectedRecoil = Math.floor(moveDamage * recoilRatio);
+        const expectedRecoil = fixedRecoilDamage > 0
+            ? fixedRecoilDamage
+            : Math.floor(moveDamage * recoilRatio);
         
         // 【核心逻辑】如果反伤会致死
         if (expectedRecoil >= attacker.currHp) {
@@ -3525,7 +3534,11 @@ function calcMoveScore(attacker, defender, move, aiParty = null) {
             }
         } else if (expectedRecoil >= attacker.currHp * 0.5) {
             // 反伤会掉一半血以上 -> 谨慎使用
-            if (myHpPercent < 0.5) {
+            if (fixedRecoilDamage > 0 && moveDamage < defender.currHp) {
+                // 固定高额反伤即使现在不会致死也很亏，除非能击杀目标
+                score -= 700;
+                console.log(`[AI RECOIL] ${moveName} 固定反伤 ${fixedRecoilLabel} 且无法击杀，减分 (-700)`);
+            } else if (myHpPercent < 0.5) {
                 score -= 400;
             }
         } else if (myHpPercent < 0.4) {

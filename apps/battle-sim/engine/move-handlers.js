@@ -1269,7 +1269,6 @@ export const MoveHandlers = {
                 }
             }
             attacker.protectCounter = counter + 1;
-            logs.push(`${attacker.cnName} 使用了王者盾牌!`);
             if (attacker.volatile) {
                 attacker.volatile.protect = true;
                 attacker.volatile.kingsShield = true; // 接触攻击降攻

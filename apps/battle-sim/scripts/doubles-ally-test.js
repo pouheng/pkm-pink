@@ -79,6 +79,24 @@ function makeBattle() {
     };
 }
 
+function testAllyTargetsBestMatchup() {
+    const inst = new DoublesBattle({ battle_type: 'double_ally' });
+    const battle = makeBattle();
+    battle.enemyParty = [
+        mon('Skarmory', { types: ['Steel', 'Flying'] }),
+        mon('Aggron', { types: ['Steel', 'Rock'] })
+    ];
+    inst.battle = battle;
+    const excadrill = mon('Excadrill', {
+        types: ['Ground', 'Steel'],
+        moves: [
+            { name: 'Earthquake', cn: '地震', type: 'Ground', category: 'Physical', power: 100, pp: 10, target: 'allAdjacent' },
+            { name: 'Megahorn', cn: '超级角击', type: 'Bug', category: 'Physical', power: 120, pp: 10, target: 'normal' }
+        ]
+    });
+    assertEqual(inst.pickAllyTargetSlot(excadrill), 1, 'ally AI targets the foe weak to its available moves (Aggron over Skarmory)');
+}
+
 function testFormatDetection() {
     assert(isDoubleAllyData({ battle_type: 'double_ally' }), 'double_ally is detected');
     assert(isDoubleAllyData({ battleType: 'partner-double' }), 'partner-double alias is detected');
@@ -204,6 +222,7 @@ await testTakeTurnBuildsAllyAiAction();
 await testAllyAutoReplaceUsesOwnBench();
 await testAllyPivotAutoSwitches();
 testFormatDetection();
+testAllyTargetsBestMatchup();
 
 if (failed > 0) {
     console.error(`[FAIL] doubles-ally-test: ${passed} passed, ${failed} failed`);

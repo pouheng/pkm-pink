@@ -20,7 +20,7 @@
  * - 敵方 AI 不會主動換人，只在倒下後自動補位。
  */
 
-import { BattleState } from '../engine/battle-engine.js';
+import { BattleState, getTypeEffectiveness } from '../engine/battle-engine.js';
 import { executePlayerTurn, executeEnemyTurn, getEndTurnStatusLogs } from './battle-turns.js';
 import { applyDamage } from './battle-damage.js';
 import { getAiAction } from '../engine/ai-engine.js';
@@ -326,12 +326,35 @@ export class DoublesBattle {
         return !!pokemon && !!pokemon.isAllyTeammate;
     }
 
-    pickAllyTargetSlot() {
+    pickAllyTargetSlot(attacker = null) {
         const battle = this.battle;
         const candidates = [0, 1]
             .map((slot) => ({ slot, pokemon: activePokemon(battle.enemyParty, battle.enemyActives, slot) }))
             .filter((entry) => entry.pokemon && entry.pokemon.isAlive());
         if (!candidates.length) return null;
+        const attackMoves = ((attacker && attacker.moves) || []).filter((move) => {
+            const category = String(move?.cat || move?.category || '').toLowerCase();
+            return category !== 'status' && Number(move?.power || move?.basePower || 0) > 0;
+        });
+        if (attackMoves.length && typeof getTypeEffectiveness === 'function') {
+            for (const candidate of candidates) {
+                const types = candidate.pokemon.types || ['Normal'];
+                let best = 0;
+                for (const move of attackMoves) {
+                    const power = Number(move.power || move.basePower || 0);
+                    const eff = Number(getTypeEffectiveness(move.type || 'Normal', types, move.name || '')) || 0;
+                    if (power * eff > best) best = power * eff;
+                }
+                candidate.bestDamageScore = best;
+            }
+            candidates.sort((a, b) => {
+                if (b.bestDamageScore !== a.bestDamageScore) return b.bestDamageScore - a.bestDamageScore;
+                const ratioA = a.pokemon.maxHp > 0 ? a.pokemon.currHp / a.pokemon.maxHp : 0;
+                const ratioB = b.pokemon.maxHp > 0 ? b.pokemon.currHp / b.pokemon.maxHp : 0;
+                return ratioA - ratioB;
+            });
+            return candidates[0].slot;
+        }
         candidates.sort((a, b) => {
             const ratioA = a.pokemon.maxHp > 0 ? a.pokemon.currHp / a.pokemon.maxHp : 0;
             const ratioB = b.pokemon.maxHp > 0 ? b.pokemon.currHp / b.pokemon.maxHp : 0;
@@ -480,7 +503,7 @@ export class DoublesBattle {
         if (!pokemon || !pokemon.isAlive()) return null;
 
         battle.playerActive = battle.playerActives[slot] ?? 0;
-        const targetSlot = this.pickAllyTargetSlot();
+        const targetSlot = this.pickAllyTargetSlot(pokemon);
         if (targetSlot === null) return null;
         battle.enemyActive = battle.enemyActives[targetSlot] ?? 0;
         const target = activePokemon(battle.enemyParty, battle.enemyActives, targetSlot);
