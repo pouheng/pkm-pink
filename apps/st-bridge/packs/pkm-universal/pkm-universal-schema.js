@@ -75,8 +75,20 @@ function parseCommandNumber(raw) {
 }
 
 function normalizeCommandPath(raw) {
-  return String(raw || '')
-    .trim()
+  let path = String(raw || '').trim();
+  if (!path) return '';
+  // Newer MagVarUpdate versions emit bracket paths like ["pkm"]["npcs"][...]
+  // for json_patch commands, while older versions emitted pkm.npcs...
+  path = path.replace(/\[\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|(\d+))\s*\]/g, (_, doubleQuoted, singleQuoted, index) => {
+    const segment = doubleQuoted !== undefined
+      ? doubleQuoted
+      : singleQuoted !== undefined
+        ? singleQuoted
+        : index;
+    return '.' + segment.replace(/\\(["'\\])/g, '$1');
+  });
+  return path
+    .replace(/^\./, '')
     .replace(/^\/+/, '')
     .replace(/\//g, '.')
     .replace(/^(?:stat_data|status_current_variables)\./, '');
@@ -165,9 +177,14 @@ function repairNpcLovePatchCommands(variables, commands) {
   return changed;
 }
 
-function installNpcLovePatchRepair() {
+function installNpcLovePatchRepair(attempt = 0) {
   const host = typeof window !== 'undefined' ? window : globalThis;
-  if (typeof host.eventOn !== 'function') return false;
+  if (typeof host.eventOn !== 'function') {
+    if (attempt < 30 && typeof host.setTimeout === 'function') {
+      host.setTimeout(() => installNpcLovePatchRepair(attempt + 1), 100);
+    }
+    return false;
+  }
   const previous = host.__PKM_NPC_LOVE_PATCH_REPAIR__;
   if (previous?.listener && typeof host.eventRemoveListener === 'function') {
     try {

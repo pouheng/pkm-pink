@@ -84,6 +84,41 @@ test('delta love for an NPC missing from records becomes an insert record', asyn
   assert.equal(normalized.npcs.records.gloria.love, 10);
 });
 
+test('newer MagVarUpdate bracket paths are repaired too', async () => {
+  const { context, listeners } = await createSchemaWithEvents('main');
+  const variables = {
+    stat_data: {
+      pkm: {
+        npcs: {
+          records: {
+            gloria: { love: 10 }
+          }
+        }
+      }
+    }
+  };
+  const commands = [
+    {
+      type: 'add',
+      args: ['["pkm"]["npcs"]["records"]["steven"]["love"]', '2'],
+      full_match: '{"op":"delta","path":"/pkm/npcs/records/steven/love","value":2}',
+      reason: 'json_patch'
+    }
+  ];
+
+  emitMagicCommandParsed(listeners, variables, commands);
+
+  assert.equal(commands.length, 1);
+  assert.equal(commands[0].type, 'insert');
+  assert.deepEqual(Array.from(commands[0].args), ['pkm.npcs.records.steven', '{"love":2}']);
+
+  const value = JSON.parse(commands[0].args[1]);
+  setPath(variables.stat_data, commands[0].args[0], value);
+  const normalized = context.PKMMainSchemaRuntime.normalizePkmState(variables.stat_data.pkm);
+  assert.equal(normalized.npcs.records.steven.love, 2);
+  assert.equal(normalized.npcs.records.gloria.love, 10);
+});
+
 test('delta love for an existing NPC stays a plain delta', async () => {
   const { context, listeners } = await createSchemaWithEvents('main');
   const variables = {
@@ -151,4 +186,17 @@ test('universal schema also repairs missing NPC love deltas', async () => {
 
   assert.equal(commands[0].type, 'insert');
   assert.deepEqual(Array.from(commands[0].args), ['pkm.npcs.records.raihan', '{"love":5}']);
+});
+
+test('universal schema repairs newer bracket paths', async () => {
+  const { listeners } = await createSchemaWithEvents('universal');
+  const variables = { stat_data: { pkm: { npcs: { records: {} } } } };
+  const commands = [
+    { type: 'add', args: ['["pkm"]["npcs"]["records"]["steven"]["love"]', '2'], reason: 'json_patch' }
+  ];
+
+  emitMagicCommandParsed(listeners, variables, commands);
+
+  assert.equal(commands[0].type, 'insert');
+  assert.deepEqual(Array.from(commands[0].args), ['pkm.npcs.records.steven', '{"love":2}']);
 });
