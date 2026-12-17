@@ -56,15 +56,15 @@ function makeBattle(overrides = {}) {
     };
 }
 
-// Playlist catalog (11 original + 11 opponent theme tracks)
+// Playlist catalog (11 original + 16 opponent theme tracks)
 const playlist = BgmPlayer.getPlaylist();
-assert.equal(playlist.length, 22);
-assert.equal(new Set(playlist.map((track) => track.key)).size, 22);
+assert.equal(playlist.length, 27);
+assert.equal(new Set(playlist.map((track) => track.key)).size, 27);
 assert.ok(playlist.every((track) => track.title && track.filename && track.group));
-for (const key of ['LUSAMINE', 'CYNTHIA_BW', 'CYNTHIA_DP', 'RED_GSC', 'RED_HGSS', 'BLUE_FRLG', 'STEVEN_ORAS', 'LEON_SWSH', 'MARNIE', 'MARNIE_FINAL', 'DIANTHA']) {
+for (const key of ['LUSAMINE', 'CYNTHIA_BW', 'CYNTHIA_DP', 'RED_GSC', 'RED_HGSS', 'BLUE_FRLG', 'STEVEN_ORAS', 'LEON_SWSH', 'MARNIE', 'MARNIE_FINAL', 'DIANTHA', 'NEMONA', 'NEMONA_FINAL', 'IONO', 'KIERAN', 'LACEY_BLUEBERRY']) {
     assert.ok(sandbox.BGM_TRACK_BY_KEY[key], `missing track ${key}`);
 }
-assert.equal(Object.keys(sandbox.BGM_VOLUME_CONFIG).length, 22);
+assert.equal(Object.keys(sandbox.BGM_VOLUME_CONFIG).length, 27);
 assert.ok(Object.values(sandbox.BGM_VOLUME_CONFIG).every((volume) => volume === 0.55));
 
 // Level based fallback
@@ -96,6 +96,27 @@ assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: '竹兰', id: 
 assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: 'Raihan', id: 'generated_enemy' } })).themeTitle, '奇巴纳 · 塔顶守关');
 assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: '奇巴納', id: 'generated_enemy' } })).key, 'TIER_4');
 assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: 'Erika', id: 'erika' } })).key, 'TIER_3_MAIN');
+
+// Paldea / Blueberry opponent themes
+const nemonaNormal = resolveBattleSelection(makeBattle({
+    trainer: { name: 'Nemona', id: 'nemona' },
+    party: [{ name: 'Pawmot', lv: 55 }]
+}));
+assert.equal(nemonaNormal.key, 'NEMONA');
+assert.equal(nemonaNormal.themeTitle, '妮莫 · 三皇战');
+const nemonaFinal = resolveBattleSelection(makeBattle({
+    trainer: { name: 'Nemona', id: 'nemona', tier: 4 },
+    party: [{ name: 'Pawmot', lv: 90 }]
+}));
+assert.equal(nemonaFinal.key, 'NEMONA_FINAL');
+assert.equal(nemonaFinal.themeTitle, '妮莫 · 最终对战');
+assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: '奇树', id: 'iono' } })).key, 'IONO');
+assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: '奇树', id: 'generated_enemy' } })).key, 'IONO');
+assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: 'Kieran', id: 'kieran' } })).key, 'KIERAN');
+assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: '乌栗', id: 'generated_enemy' } })).key, 'KIERAN');
+assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: 'Lacey', id: 'lacey' } })).key, 'LACEY_BLUEBERRY');
+assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: '紫芋', id: 'generated_enemy' } })).key, 'LACEY_BLUEBERRY');
+assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: '紫竽', id: 'generated_enemy' } })).key, 'LACEY_BLUEBERRY');
 
 // Dedicated opponent songs
 assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: 'Lusamine', id: 'lusamine' } })).key, 'LUSAMINE');
