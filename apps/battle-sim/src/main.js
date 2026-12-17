@@ -66,8 +66,8 @@ import '../battle/battle-damage.js';
 import '../battle/battle-switch.js';
 import '../battle/battle-turns.js';
 import '../battle/battle-weather.js';
-import '../battle/doubles-engine.js?v=20261217-doubles-gimmick-v3';
-import '../battle/doubles-card.js?v=20261217-doubles-gimmick-v3';
+import '../battle/doubles-engine.js?v=20261217-doubles-gimmick-v4';
+import '../battle/doubles-card.js?v=20261217-doubles-gimmick-v4';
 
 // ============================================
 // 6. AI 引擎

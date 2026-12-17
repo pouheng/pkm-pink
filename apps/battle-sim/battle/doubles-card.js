@@ -16,7 +16,7 @@
  * 這裡只做「畫面 + 指令」，回合規則全部交給 doubles-engine.js。
  */
 
-import { DoublesBattle, isDoublesData } from './doubles-engine.js?v=20261217-doubles-gimmick-v3';
+import { DoublesBattle, isDoublesData } from './doubles-engine.js?v=20261217-doubles-gimmick-v4';
 
 const WEATHER_NAMES = {
     rain: '下雨',
@@ -178,13 +178,115 @@ function ensurePrompt() {
 }
 
 function ensureSpecialBar() {
-    let bar = document.getElementById('doubles-special-bar');
-    if (bar) return bar;
+    let trigger = document.getElementById('doubles-special-trigger');
+    if (trigger) return trigger;
     const stage = document.querySelector('.battle-stage') || document.getElementById('game-view');
-    bar = makeEl('div', 'doubles-special-bar hidden');
-    bar.id = 'doubles-special-bar';
-    stage.appendChild(bar);
-    return bar;
+    trigger = makeEl('button', 'doubles-special-trigger');
+    trigger.id = 'doubles-special-trigger';
+    trigger.type = 'button';
+    trigger.setAttribute('aria-label', '打开特殊系统菜单');
+    trigger.title = '特殊系统：Mega 进化 / 极巨化 / 太晶化 / Z 招式';
+    const icon = makeEl('span', 'special-trigger-icon', '✦');
+    const text = makeEl('span', 'special-trigger-text');
+    const label = makeEl('span', 'special-trigger-label', '特殊系统');
+    const sub = makeEl('span', 'special-trigger-sub', 'SPECIAL');
+    text.append(label, sub);
+    trigger.append(icon, text);
+    trigger.addEventListener('click', () => {
+        if (!ui || ui.busy || ui.ended) return;
+        const actor = currentActor();
+        if (!actor) return;
+        if (isSpecialOverlayOpen()) closeSpecialOverlay();
+        else openSpecialOverlay(actor);
+    });
+    stage.appendChild(trigger);
+    return trigger;
+}
+
+function ensureSpecialOverlay() {
+    let overlay = document.getElementById('doubles-special-overlay');
+    if (overlay) return overlay;
+    const host = document.getElementById('game-view') || document.querySelector('.battle-stage') || document.body;
+    overlay = makeEl('div', 'hidden');
+    overlay.id = 'doubles-special-overlay';
+    overlay.innerHTML = `
+        <div class="commander-container">
+            <div class="commander-wheel" id="doubles-special-wheel">
+                <button class="cmd-btn pos-top theme-mega" type="button" data-gimmick="mega">
+                    <div class="cmd-content">
+                        <span class="cmd-label">MEGA</span>
+                        <span class="cmd-sub">Mega 进化</span>
+                    </div>
+                </button>
+                <button class="cmd-btn pos-right theme-tera" type="button" data-gimmick="tera">
+                    <div class="cmd-content">
+                        <span class="cmd-label">TERA</span>
+                        <span class="cmd-sub">太晶化</span>
+                    </div>
+                </button>
+                <button class="cmd-btn pos-bottom theme-dyna" type="button" data-gimmick="dynamax">
+                    <div class="cmd-content">
+                        <span class="cmd-label">DYNAMAX</span>
+                        <span class="cmd-sub">极巨化</span>
+                    </div>
+                </button>
+                <button class="cmd-btn pos-left theme-zmove" type="button" data-gimmick="zmove">
+                    <div class="cmd-content">
+                        <span class="cmd-label">Z-POWER</span>
+                        <span class="cmd-sub">Z 招式</span>
+                    </div>
+                </button>
+                <div class="cmd-hub">
+                    <div class="pulse-ring"></div>
+                </div>
+            </div>
+            <div class="cmd-cancel-hint" id="doubles-special-cancel">
+                <span class="key">X</span>
+                <span>关闭特殊系统</span>
+            </div>
+        </div>
+    `;
+    overlay.addEventListener('click', (event) => {
+        if (event.target === overlay) closeSpecialOverlay();
+    });
+    const cancel = overlay.querySelector('#doubles-special-cancel');
+    cancel?.addEventListener('click', closeSpecialOverlay);
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && isSpecialOverlayOpen()) closeSpecialOverlay();
+    });
+    overlay.querySelectorAll('.cmd-btn[data-gimmick]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            if (btn.disabled || !ui || !ui.turn) return;
+            const type = btn.dataset.gimmick;
+            const actor = currentActor();
+            if (!actor) return;
+            const option = btn._option || null;
+            if (!option || !option.available) return;
+            const previous = ui.pendingGimmicks ? ui.pendingGimmicks[actor.slot] : null;
+            const next = previous === type ? null : type;
+            if (!ui.pendingGimmicks) ui.pendingGimmicks = { 0: null, 1: null };
+            ui.pendingGimmicks[actor.slot] = next;
+            if (next) {
+                gimmickReadyLog(type, actor.pokemon);
+            } else if (typeof window !== 'undefined' && typeof window.log === 'function') {
+                window.log(`<span style="color:#94a3b8">取消特殊系统预备。</span>`);
+            }
+            closeSpecialOverlay();
+            renderSpecialBar(actor);
+        });
+    });
+    host.appendChild(overlay);
+    return overlay;
+}
+
+function isSpecialOverlayOpen() {
+    const overlay = document.getElementById('doubles-special-overlay');
+    return Boolean(overlay && !overlay.classList.contains('hidden'));
+}
+
+function closeSpecialOverlay() {
+    const overlay = document.getElementById('doubles-special-overlay');
+    if (overlay) overlay.classList.add('hidden');
 }
 
 function buildHud(side) {
@@ -578,11 +680,8 @@ function applyDisabled() {
         if (btn) btn.disabled = busy || btn.dataset.ppZero === '1';
     }
     if (ui.promptBack) ui.promptBack.disabled = busy;
-    if (ui.specialBar) {
-        ui.specialBar.querySelectorAll('.doubles-gimmick-btn').forEach((btn) => {
-            btn.disabled = busy || btn.dataset.unavailable === '1';
-        });
-    }
+    if (ui.specialBar) ui.specialBar.disabled = busy;
+    if (busy) closeSpecialOverlay();
     if (ui.switchLayer) {
         ui.switchLayer.querySelectorAll('.party-card-modern').forEach((card) => {
             card.classList.toggle('is-locked', busy);
@@ -695,12 +794,39 @@ function gimmickReadyLog(type, pokemon) {
     }
 }
 
+function openSpecialOverlay(actor) {
+    if (!ui || !actor) return;
+    const overlay = ensureSpecialOverlay();
+    const buttons = ui.battle && typeof ui.battle.getGimmickButtons === 'function'
+        ? ui.battle.getGimmickButtons(actor.slot)
+        : [];
+    const byType = new Map(buttons.map((option) => [option.type, option]));
+    const pending = ui.pendingGimmicks ? ui.pendingGimmicks[actor.slot] : null;
+    overlay.querySelectorAll('.cmd-btn[data-gimmick]').forEach((btn) => {
+        const type = btn.dataset.gimmick;
+        const option = byType.get(type) || { type, available: false, label: '', sub: '' };
+        const available = option.available !== false;
+        const armed = available && pending === type;
+        btn._option = option;
+        btn.disabled = !available;
+        btn.setAttribute('aria-pressed', armed ? 'true' : 'false');
+        btn.classList.toggle('is-armed', armed);
+        const labelEl = btn.querySelector('.cmd-label');
+        const subEl = btn.querySelector('.cmd-sub');
+        if (labelEl && option.label) labelEl.textContent = option.label;
+        if (subEl) subEl.textContent = option.sub || option.description || '';
+    });
+    overlay.classList.remove('hidden');
+    ui.specialOverlayOpen = true;
+}
+
 function renderSpecialBar(actor) {
     if (!ui || !ui.specialBar) return;
-    const bar = ui.specialBar;
+    const trigger = ui.specialBar;
     if (!actor || ui.busy || ui.ended || (ui.turn && ui.turn.phase === 'switch')) {
-        bar.classList.add('hidden');
-        bar.innerHTML = '';
+        trigger.disabled = true;
+        trigger.classList.add('is-hidden');
+        closeSpecialOverlay();
         return;
     }
     const battleInstance = ui.battle;
@@ -708,48 +834,26 @@ function renderSpecialBar(actor) {
         ? battleInstance.getGimmickButtons(actor.slot)
         : [];
     if (!ui.pendingGimmicks) ui.pendingGimmicks = { 0: null, 1: null };
-    const currentPending = ui.pendingGimmicks[actor.slot];
-    if (currentPending) {
-        const stillAvailable = options.some((option) => option.type === currentPending && option.available);
-        if (!stillAvailable) ui.pendingGimmicks[actor.slot] = null;
+    const pending = ui.pendingGimmicks[actor.slot];
+    if (pending && !options.some((option) => option.type === pending && option.available)) {
+        ui.pendingGimmicks[actor.slot] = null;
     }
-    if (!options.length) {
-        bar.classList.add('hidden');
-        bar.innerHTML = '';
-        return;
-    }
-    bar.classList.remove('hidden');
-    bar.innerHTML = '';
-    for (const option of options) {
-        const available = option.available !== false;
-        const armed = available && ui.pendingGimmicks[actor.slot] === option.type;
-        const btn = makeEl('button', `doubles-gimmick-btn type-${option.type}${armed ? ' is-armed' : ''}`);
-        btn.type = 'button';
-        btn.dataset.gimmick = option.type;
-        btn.setAttribute('aria-pressed', armed ? 'true' : 'false');
-        btn.title = available
-            ? (option.description || option.label)
-            : '当前宝可梦无法使用这个特殊系统（需要对应解锁、机制或尚未使用）';
-        btn.dataset.unavailable = available ? '0' : '1';
-        btn.disabled = Boolean(ui.busy || ui.ended || !available);
-        const label = makeEl('span', 'gimmick-label', option.label);
-        const sub = makeEl('span', 'gimmick-sub', option.sub || option.description || '');
-        btn.append(label, sub);
-        btn.addEventListener('click', () => {
-            if (!ui || ui.busy || ui.ended || !available) return;
-            const current = currentActor();
-            if (!current || current.slot !== actor.slot) return;
-            const previous = ui.pendingGimmicks[actor.slot];
-            ui.pendingGimmicks[actor.slot] = previous === option.type ? null : option.type;
-            if (ui.pendingGimmicks[actor.slot]) {
-                gimmickReadyLog(option.type, current.pokemon);
-            } else if (typeof window !== 'undefined' && typeof window.log === 'function') {
-                window.log(`<span style="color:#94a3b8">取消特殊系统预备。</span>`);
-            }
-            renderSpecialBar(actor);
-        });
-        bar.appendChild(btn);
-    }
+    const activeType = ui.pendingGimmicks[actor.slot];
+    const activeOption = activeType ? options.find((option) => option.type === activeType) : null;
+    const availableOptions = options.filter((option) => option.available);
+    trigger.disabled = Boolean(ui.busy || ui.ended);
+    trigger.classList.remove('is-hidden');
+    trigger.classList.toggle('is-armed', Boolean(activeOption));
+    trigger.classList.toggle('has-options', availableOptions.length > 0);
+    trigger.setAttribute('aria-expanded', isSpecialOverlayOpen() ? 'true' : 'false');
+    const labelEl = trigger.querySelector('.special-trigger-label');
+    const subEl = trigger.querySelector('.special-trigger-sub');
+    if (labelEl) labelEl.textContent = activeOption ? activeOption.label : '特殊系统';
+    if (subEl) subEl.textContent = activeOption ? `${activeOption.sub || activeOption.description || ''} 就绪` : (availableOptions.length ? 'SPECIAL' : '不可用');
+    trigger.title = activeOption
+        ? `${activeOption.description || activeOption.label}已就绪，选择招式后发动`
+        : (availableOptions.length ? '打开特殊系统菜单' : '当前宝可梦没有可用的特殊系统');
+    if (isSpecialOverlayOpen()) openSpecialOverlay(actor);
 }
 
 function applyTargetHighlight() {
@@ -943,10 +1047,8 @@ function finish(outcome) {
     closeSwitchOverlay();
     setBusy(true);
     if (ui.prompt) ui.prompt.classList.add('hidden');
-    if (ui.specialBar) {
-        ui.specialBar.classList.add('hidden');
-        ui.specialBar.innerHTML = '';
-    }
+    if (ui.specialBar) ui.specialBar.classList.add('is-hidden');
+    closeSpecialOverlay();
     const label = outcome === 'win' ? '勝利' : outcome === 'loss' ? '失敗' : String(outcome || '結束');
     if (typeof window.log === 'function') {
         window.log(`<b style="color:#4cc9f0">雙打對戰結束：${label}</b>`);
@@ -981,8 +1083,8 @@ export function startDoublesCard(data) {
     const prompt = ensurePrompt();
     prompt.classList.remove('hidden');
     const specialBar = ensureSpecialBar();
-    specialBar.classList.add('hidden');
-    specialBar.innerHTML = '';
+    specialBar.classList.remove('is-hidden');
+    closeSpecialOverlay();
 
     ui = {
         battle: instance,
