@@ -50,6 +50,138 @@ function normalizeString(value, fallback = '') {
   return typeof value === 'string' && value.trim() ? value.trim() : fallback;
 }
 
+function readPathValue(root, path) {
+  let current = root;
+  for (const part of String(path || '').split('.')) {
+    if (current === undefined || current === null) return undefined;
+    current = current[part];
+  }
+  return current;
+}
+
+function parseCommandNumber(raw) {
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
+  if (typeof raw !== 'string') return null;
+  const text = raw.trim();
+  if (!text) return null;
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch (_) {
+    parsed = text.replace(/^['"]|['"]$/g, '');
+  }
+  const number = Number(parsed);
+  return Number.isFinite(number) ? number : null;
+}
+
+function normalizeCommandPath(raw) {
+  return String(raw || '')
+    .trim()
+    .replace(/^\/+/, '')
+    .replace(/\//g, '.')
+    .replace(/^(?:stat_data|status_current_variables)\./, '');
+}
+
+/**
+ * Convert `delta`/`replace` love commands for an NPC missing from
+ * `npcs.records` into an insert of the whole record so MVU / MVU-Zod does not
+ * fail with "不能对非数字类型 'undefined' 进行加减运算".
+ */
+function repairNpcLovePatchCommands(variables, commands) {
+  if (!Array.isArray(commands)) return 0;
+  const statData = isObject(variables?.stat_data) ? variables.stat_data : null;
+  if (!statData || !isObject(statData.pkm)) return 0;
+
+  const nextCommands = [];
+  const pendingDeltas = new Map();
+  let changed = 0;
+
+  for (const command of commands) {
+    if (!isObject(command) || !Array.isArray(command.args)) {
+      nextCommands.push(command);
+      continue;
+    }
+    const path = normalizeCommandPath(command.args[0]);
+    const match = path.match(/^pkm\.npcs\.records\.([^.]+)\.love$/);
+    if (!match) {
+      nextCommands.push(command);
+      continue;
+    }
+
+    const current = readPathValue(statData, path);
+    if (typeof current === 'number' && Number.isFinite(current)) {
+      nextCommands.push(command);
+      continue;
+    }
+
+    const npcKey = match[1];
+    const recordPath = `pkm.npcs.records.${npcKey}`;
+
+    if (command.type === 'add') {
+      const delta = parseCommandNumber(command.args[1]);
+      if (delta === null) {
+        nextCommands.push(command);
+        continue;
+      }
+      const pending = pendingDeltas.get(npcKey);
+      if (pending) {
+        pending.total += delta;
+        pending.command.args[1] = JSON.stringify({ love: pending.total });
+        changed += 1;
+        continue;
+      }
+      const converted = {
+        ...command,
+        type: 'insert',
+        args: [recordPath, JSON.stringify({ love: delta })]
+      };
+      pendingDeltas.set(npcKey, { command: converted, total: delta });
+      nextCommands.push(converted);
+      changed += 1;
+      continue;
+    }
+
+    if (command.type === 'set') {
+      const value = parseCommandNumber(command.args[command.args.length - 1]);
+      if (value === null) {
+        nextCommands.push(command);
+        continue;
+      }
+      nextCommands.push({
+        ...command,
+        type: 'insert',
+        args: [recordPath, JSON.stringify({ love: value })]
+      });
+      changed += 1;
+      continue;
+    }
+
+    nextCommands.push(command);
+  }
+
+  if (changed > 0) {
+    commands.splice(0, commands.length, ...nextCommands);
+  }
+  return changed;
+}
+
+function installNpcLovePatchRepair() {
+  const host = typeof window !== 'undefined' ? window : globalThis;
+  if (typeof host.eventOn !== 'function') return false;
+  const previous = host.__PKM_NPC_LOVE_PATCH_REPAIR__;
+  if (previous?.listener && typeof host.eventRemoveListener === 'function') {
+    try {
+      host.eventRemoveListener('mag_command_parsed', previous.listener);
+    } catch (_) {}
+  }
+  const listener = (variables, commands) => {
+    repairNpcLovePatchCommands(variables, commands);
+  };
+  host.eventOn('mag_command_parsed', listener);
+  host.__PKM_NPC_LOVE_PATCH_REPAIR__ = { listener };
+  return true;
+}
+
 function makeEmptySlot(slot) {
   return CORE.createEmptySlot(slot);
 }
@@ -246,6 +378,7 @@ export const PKMUniversalStatDataSchema = z.object({
 }));
 
 function registerSchemaWhenReady() {
+  installNpcLovePatchRepair();
   if (typeof registerMvuSchema !== 'function') {
     console.warn('[PKM-Universal-Schema] registerMvuSchema 不可用');
     return;
@@ -258,6 +391,7 @@ const host = typeof window !== 'undefined' ? window : globalThis;
 host.PKMUniversalSchemaRuntime = {
   product: PRODUCT,
   normalizePkmState,
+  repairNpcLovePatchCommands,
   PKMUniversalSchema,
   PKMUniversalStatDataSchema
 };
