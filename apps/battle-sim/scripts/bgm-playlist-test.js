@@ -56,11 +56,16 @@ function makeBattle(overrides = {}) {
     };
 }
 
-// Playlist catalog
+// Playlist catalog (11 original + 10 opponent theme tracks)
 const playlist = BgmPlayer.getPlaylist();
-assert.equal(playlist.length, 11);
-assert.equal(new Set(playlist.map((track) => track.key)).size, 11);
+assert.equal(playlist.length, 21);
+assert.equal(new Set(playlist.map((track) => track.key)).size, 21);
 assert.ok(playlist.every((track) => track.title && track.filename && track.group));
+for (const key of ['LUSAMINE', 'CYNTHIA_BW', 'CYNTHIA_DP', 'RED_GSC', 'RED_HGSS', 'STEVEN_ORAS', 'LEON_SWSH', 'MARNIE', 'MARNIE_FINAL', 'DIANTHA']) {
+    assert.ok(sandbox.BGM_TRACK_BY_KEY[key], `missing track ${key}`);
+}
+assert.equal(Object.keys(sandbox.BGM_VOLUME_CONFIG).length, 21);
+assert.ok(Object.values(sandbox.BGM_VOLUME_CONFIG).every((volume) => volume === 0.55));
 
 // Level based fallback
 assert.equal(resolveBattleSelection(makeBattle({ party: [{ name: 'Pikachu', lv: 12 }] })).key, 'TIER_1');
@@ -77,18 +82,50 @@ assert.equal(wild.isWild, true);
 assert.equal(wild.key, 'WILD_MID');
 
 // Opponent themes by English / Chinese / Traditional aliases
-const cynthia = resolveBattleSelection(makeBattle({
+const cynthiaBattle = makeBattle({
     trainer: { name: 'Cynthia', id: 'cynthia' },
     party: [{ name: 'Garchomp', lv: 78 }]
-}));
-assert.equal(cynthia.key, 'TIER_5_BOSS');
+});
+const cynthia = resolveBattleSelection(cynthiaBattle);
+assert.ok(['CYNTHIA_BW', 'CYNTHIA_DP'].includes(cynthia.key));
 assert.equal(cynthia.themeTitle, '竹兰 · 冠军战');
 assert.ok(cynthia.label.includes('竹兰'));
-assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: '竹兰', id: 'generated_enemy' } })).key, 'TIER_5_BOSS');
+assert.equal(resolveBattleSelection(cynthiaBattle, { previousTrack: 'CYNTHIA_BW' }).key, 'CYNTHIA_DP');
+assert.equal(resolveBattleSelection(cynthiaBattle, { previousTrack: 'CYNTHIA_DP' }).key, 'CYNTHIA_BW');
+assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: '竹兰', id: 'generated_enemy' } })).themeTitle, '竹兰 · 冠军战');
 assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: 'Raihan', id: 'generated_enemy' } })).themeTitle, '奇巴纳 · 塔顶守关');
 assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: '奇巴納', id: 'generated_enemy' } })).key, 'TIER_4');
 assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: 'Erika', id: 'erika' } })).key, 'TIER_3_MAIN');
-assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: '露莎米奈', id: 'lusamine' } })).key, 'TIER_4');
+
+// Dedicated opponent songs
+assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: 'Lusamine', id: 'lusamine' } })).key, 'LUSAMINE');
+assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: '露莎米奈', id: 'generated_enemy' } })).key, 'LUSAMINE');
+assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: 'Diantha', id: 'generated_enemy' } })).key, 'DIANTHA');
+assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: 'Leon', id: 'generated_enemy' } })).key, 'LEON_SWSH');
+assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: 'Steven', id: 'generated_enemy' } })).key, 'STEVEN_ORAS');
+assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: 'Red', id: 'generated_enemy' } }), { previousTrack: 'RED_GSC' }).key, 'RED_HGSS');
+assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: 'Red', id: 'generated_enemy' } }), { previousTrack: 'RED_HGSS' }).key, 'RED_GSC');
+
+// Marnie: normal battle song for lower tiers, final battle song at Tier 4
+const marnieNormal = resolveBattleSelection(makeBattle({
+    trainer: { name: 'Marnie', id: 'generated_enemy' },
+    party: [{ name: 'Morpeko', lv: 50 }]
+}));
+assert.equal(marnieNormal.key, 'MARNIE');
+assert.equal(marnieNormal.opponentTier, 2);
+assert.equal(marnieNormal.themeTitle, '玛俐 · 馆主战');
+const marnieFinal = resolveBattleSelection(makeBattle({
+    trainer: { name: 'Marnie', id: 'generated_enemy' },
+    party: [{ name: 'Grimmsnarl', lv: 90 }]
+}));
+assert.equal(marnieFinal.key, 'MARNIE_FINAL');
+assert.equal(marnieFinal.opponentTier, 4);
+assert.equal(marnieFinal.themeTitle, '玛俐 · 最终决战');
+const marnieExplicitTier = resolveBattleSelection(makeBattle({
+    trainer: { name: '玛俐', id: 'generated_enemy', tier: 4 },
+    party: [{ name: 'Morpeko', lv: 50 }]
+}));
+assert.equal(marnieExplicitTier.key, 'MARNIE_FINAL');
 
 // Crisis switches gym / elite themes to crisis track
 const crisisBattle = makeBattle({
@@ -110,8 +147,9 @@ sandbox.battle = makeBattle({
 });
 playBattleBgm();
 assert.equal(BgmPlayer.autoMode, true);
-assert.equal(BgmPlayer.currentKey, 'TIER_5_BOSS');
+assert.ok(['CYNTHIA_BW', 'CYNTHIA_DP'].includes(BgmPlayer.currentKey));
 assert.equal(BgmPlayer.isPlaying(), true);
+assert.equal(BgmPlayer.getState().currentTrack.volume, 0.55);
 
 // Manual selection and prev/next
 BgmPlayer.selectTrack('WILD_LOW');

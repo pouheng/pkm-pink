@@ -33,7 +33,98 @@ function getBgmBasePath() {
 }
 
 // 歌单目录（顺序即歌单显示顺序，也是上一首/下一首的顺序）
+// 所有音频已统一做响度平衡（约 -16 LUFS / TP <= -1.5 dBTP）。
 const BGM_TRACK_LIST = [
+    {
+        key: 'LUSAMINE',
+        filename: 'opp_lusamine.mp3',
+        title: '露莎米奈 · 以太理事长',
+        subtitle: 'Aether President Lusamine',
+        group: 'opponent',
+        groupLabel: '对手主题',
+        accent: '#f472b6'
+    },
+    {
+        key: 'CYNTHIA_BW',
+        filename: 'opp_cynthia_bw.mp3',
+        title: '竹兰 · 合众冠军战',
+        subtitle: 'Champion Cynthia (BW)',
+        group: 'opponent',
+        groupLabel: '对手主题',
+        accent: '#fde047'
+    },
+    {
+        key: 'CYNTHIA_DP',
+        filename: 'opp_cynthia_dp.mp3',
+        title: '竹兰 · 神奥冠军战',
+        subtitle: 'Champion Cynthia (DPPt)',
+        group: 'opponent',
+        groupLabel: '对手主题',
+        accent: '#facc15'
+    },
+    {
+        key: 'RED_GSC',
+        filename: 'opp_red_gsc.mp3',
+        title: '赤红 · 金银冠军战',
+        subtitle: 'Champion Red (GSC)',
+        group: 'opponent',
+        groupLabel: '对手主题',
+        accent: '#f87171'
+    },
+    {
+        key: 'RED_HGSS',
+        filename: 'opp_red_hgss.mp3',
+        title: '赤红 · 心金魂银',
+        subtitle: 'Champion Red (HGSS)',
+        group: 'opponent',
+        groupLabel: '对手主题',
+        accent: '#ef4444'
+    },
+    {
+        key: 'STEVEN_ORAS',
+        filename: 'opp_steven_oras.mp3',
+        title: '大吾 · 丰缘冠军战',
+        subtitle: 'Champion Steven (ORAS)',
+        group: 'opponent',
+        groupLabel: '对手主题',
+        accent: '#60a5fa'
+    },
+    {
+        key: 'LEON_SWSH',
+        filename: 'opp_leon_swsh.mp3',
+        title: '丹帝 · 伽勒尔冠军战',
+        subtitle: 'Champion Leon (SwSh)',
+        group: 'opponent',
+        groupLabel: '对手主题',
+        accent: '#a78bfa'
+    },
+    {
+        key: 'MARNIE',
+        filename: 'opp_marnie.mp3',
+        title: '玛俐 · 尖钉镇之战',
+        subtitle: 'Marnie Battle (SwSh)',
+        group: 'opponent',
+        groupLabel: '对手主题',
+        accent: '#ec4899'
+    },
+    {
+        key: 'MARNIE_FINAL',
+        filename: 'opp_marnie_final.mp3',
+        title: '玛俐 · 最终决战',
+        subtitle: 'Marnie Final Battle (SwSh)',
+        group: 'opponent',
+        groupLabel: '对手主题',
+        accent: '#f43f5e'
+    },
+    {
+        key: 'DIANTHA',
+        filename: 'opp_diantha.mp3',
+        title: '卡露妮 · 卡洛斯冠军战',
+        subtitle: 'Champion Diantha (XY)',
+        group: 'opponent',
+        groupLabel: '对手主题',
+        accent: '#fb7185'
+    },
     {
         key: 'WILD_LOW',
         filename: 'wild_01_low_unova.mp3',
@@ -147,40 +238,35 @@ BGM_TRACK_LIST.forEach((track) => {
 });
 
 // BGM 音量配置表 (0.0 - 1.0)
-const BGM_VOLUME_CONFIG = {
-    'WILD_LOW':     0.25,
-    'WILD_MID':     0.28,
-    'WILD_HIGH':    0.20,
-    'TIER_1':       0.22,
-    'TIER_2':       0.25,
-    'TIER_3_MAIN':  0.28,
-    'TIER_3_LAST':  0.32,
-    'TIER_4':       0.30,
-    'TIER_5_BOSS':  0.35,
-    'WIN_WILD':     0.20,
-    'WIN_TRAINER':  0.27
-};
+// 全部曲目已统一做响度平衡（约 -16 LUFS），因此使用相同播放音量即可保持一致响度。
+const BGM_MASTER_VOLUME = 0.55;
+const BGM_VOLUME_CONFIG = {};
+BGM_TRACK_LIST.forEach((track) => {
+    BGM_VOLUME_CONFIG[track.key] = BGM_MASTER_VOLUME;
+});
 
 // ============================================
 // 对手主题曲配置
 // ============================================
 // 命中时系统会优先播放对手专属主题（按名字 / 别名匹配）。
-// 以后要新增真正的独立曲目，只要把 mp3 放进 data/bgm、登记进
-// BGM_TRACK_LIST，再把这里的 track 改成新 key 即可。
+// 同一角色有多首主题曲时用 `tracks` 随机抽取；想按 Tier 指定（例如玛俐
+// 普通战 / 最终决战）就用 `tierTracks` / `tierTitles`。
+// 以后要新增曲目，只要把 mp3 放进 data/bgm、登记进 BGM_TRACK_LIST，
+// 再把这里的 tracks 或 track 改成新 key 即可。
 
 const OPPONENT_THEMES = [
-    { track: 'TIER_5_BOSS', title: '赤红 · 塔顶最终试炼', aliases: ['red', '赤红', '赤紅', 'redchampion'] },
+    { tracks: ['RED_HGSS', 'RED_GSC'], title: '赤红 · 塔顶最终试炼', aliases: ['red', '赤红', '赤紅', 'redchampion'] },
     { track: 'TIER_5_BOSS', title: '青绿 · 宿敌决战', aliases: ['blue', 'green', '青绿', '青綠', 'oakrival'] },
-    { track: 'TIER_5_BOSS', title: '竹兰 · 冠军战', aliases: ['cynthia', 'shirona', '竹兰', '竹蘭', '希罗娜', '希羅娜', '辛西娅'] },
-    { track: 'TIER_5_BOSS', title: '大吾 · 冠军战', aliases: ['steven', 'stevenstone', '大吾', 'daigo'] },
-    { track: 'TIER_5_BOSS', title: '丹帝 · 冠军战', aliases: ['leon', '丹帝'] },
+    { tracks: ['CYNTHIA_BW', 'CYNTHIA_DP'], title: '竹兰 · 冠军战', aliases: ['cynthia', 'shirona', '竹兰', '竹蘭', '希罗娜', '希羅娜', '辛西娅'] },
+    { tracks: ['STEVEN_ORAS'], title: '大吾 · 冠军战', aliases: ['steven', 'stevenstone', '大吾', 'daigo'] },
+    { tracks: ['LEON_SWSH'], title: '丹帝 · 冠军战', aliases: ['leon', '丹帝'] },
     { track: 'TIER_5_BOSS', title: '小优 · 冠军战', aliases: ['gloria', '小优', '小優', 'yuuri'] },
     { track: 'TIER_5_BOSS', title: '妮莫 · 三皇战', aliases: ['nemona', '妮莫', 'ネモ'] },
     { track: 'TIER_5_BOSS', title: '乌栗 · 蓝之圆盘', aliases: ['kieran', '乌栗', '烏栗'] },
     { track: 'TIER_4', title: '阿渡 · 龙之冠军', aliases: ['lance', '阿渡', 'wataru'] },
-    { track: 'TIER_4', title: '卡露妮 · 冠军战', aliases: ['diantha', '卡露妮', '卡露乃', 'carnet'] },
+    { tracks: ['DIANTHA'], title: '卡露妮 · 冠军战', aliases: ['diantha', '卡露妮', '卡露乃', 'carnet'] },
     { track: 'TIER_4', title: '艾莉丝 · 三皇战', aliases: ['iris', '艾莉丝', '艾莉絲', '爱丽丝', '愛麗絲'] },
-    { track: 'TIER_4', title: '露莎米奈 · 理事长战', aliases: ['lusamine', '露莎米奈', '露莎米那', '露莎米恩', '卢莎米奈', 'ルザミーネ'] },
+    { tracks: ['LUSAMINE'], title: '露莎米奈 · 理事长战', aliases: ['lusamine', '露莎米奈', '露莎米那', '露莎米恩', '卢莎米奈', 'ルザミーネ'] },
     { track: 'TIER_4', title: '奇巴纳 · 塔顶守关', aliases: ['raihan', '奇巴纳', '奇巴納', 'kibana'] },
     { track: 'TIER_4', title: '梨花 · 四天王战', aliases: ['karen', '梨花'] },
     { track: 'TIER_4', title: '小光 · 神奥冠军', aliases: ['dawn', '小光', 'ヒカリ'] },
@@ -193,7 +279,7 @@ const OPPONENT_THEMES = [
     { track: 'TIER_3_MAIN', title: '奇树 · 馆主战', aliases: ['iono', '奇树', '奇樹', 'ナンジャモ'] },
     { track: 'TIER_3_MAIN', title: '霍米加 · 馆主战', aliases: ['roxie', 'homika', '霍米加', '霍米卡', 'ホミカ'] },
     { track: 'TIER_3_MAIN', title: '露璃娜 · 馆主战', aliases: ['nessa', '露璃娜', 'ルリナ'] },
-    { track: 'TIER_3_MAIN', title: '玛俐 · 馆主战', aliases: ['marnie', '玛俐', '瑪俐', '真俐', 'マリィ'] },
+    { tracks: ['MARNIE'], tierTracks: { 4: ['MARNIE_FINAL'] }, title: '玛俐 · 馆主战', tierTitles: { 4: '玛俐 · 最终决战' }, aliases: ['marnie', '玛俐', '瑪俐', '真俐', 'マリィ'] },
     { track: 'TIER_3_MAIN', title: '彩豆 · 馆主战', aliases: ['bea', 'saito', '彩豆', 'サイトウ'] },
     { track: 'TIER_3_MAIN', title: '风露 · 馆主战', aliases: ['skyla', '风露', '風露', 'フウロ'] },
     { track: 'TIER_3_MAIN', title: '阿塞萝拉 · 馆主战', aliases: ['acerola', '阿塞萝拉', '阿塞蘿拉', 'アセロラ'] },
@@ -215,6 +301,7 @@ function resolveExplicitTrack(value) {
     const raw = String(value).trim();
     if (!raw) return null;
     const upper = raw.toUpperCase().replace(/[\s-]+/g, '_');
+    if (BGM_TRACK_BY_KEY[upper]) return upper;
     // 直接 key 或常见别名
     const keyAliases = {
         WILD: 'WILD_LOW',
@@ -240,9 +327,47 @@ function resolveExplicitTrack(value) {
     if (keyAliases[upper] && BGM_TRACK_BY_KEY[keyAliases[upper]]) return keyAliases[upper];
     const lower = raw.toLowerCase();
     for (const theme of OPPONENT_THEMES) {
-        if (opponentMatchesAlias(lower, raw, theme.aliases)) return theme.track;
+        if (opponentMatchesAlias(lower, raw, theme.aliases)) {
+            const tracks = theme.tracks || (theme.track ? [theme.track] : []);
+            return tracks.length ? tracks[0] : null;
+        }
     }
     return null;
+}
+
+function inferOpponentTier(avgLevel, trainer = {}) {
+    const explicitTier = Number(trainer && trainer.tier);
+    if (Number.isFinite(explicitTier) && explicitTier >= 1) {
+        return Math.max(1, Math.min(4, Math.round(explicitTier)));
+    }
+    if (avgLevel >= 85) return 4;
+    if (avgLevel >= 65) return 3;
+    if (avgLevel >= 40) return 2;
+    return 1;
+}
+
+function pickThemeTrack(theme, tier = null, options = {}) {
+    const tierKey = tier === null || tier === undefined ? null : String(tier);
+    let candidates = [];
+    if (theme && theme.tierTracks) {
+        if (tierKey && Array.isArray(theme.tierTracks[tierKey])) {
+            candidates = theme.tierTracks[tierKey];
+        } else if (Array.isArray(theme.tierTracks.default)) {
+            candidates = theme.tierTracks.default;
+        }
+    }
+    if (!candidates.length) {
+        candidates = Array.isArray(theme && theme.tracks)
+            ? theme.tracks
+            : (theme && theme.track ? [theme.track] : []);
+    }
+    let pool = candidates.filter((key) => Boolean(BGM_TRACK_BY_KEY[key]));
+    if (!pool.length) return null;
+    if (pool.length > 1 && options.previousTrack && pool.includes(options.previousTrack)) {
+        const filtered = pool.filter((key) => key !== options.previousTrack);
+        if (filtered.length) pool = filtered;
+    }
+    return pool[Math.floor(Math.random() * pool.length)];
 }
 
 function normalizeSourceForms(text) {
@@ -309,7 +434,8 @@ function getPlaylistTracks() {
 const BgmPlayer = {
     currentAudio: null,
     currentKey: null,
-    defaultVolume: 0.25,
+    defaultVolume: 0.55,
+    _lastThemeTrack: null,
     paused: false,
     loop: true,
     autoMode: true,
@@ -583,8 +709,16 @@ const BgmPlayer = {
         const battleObj = getBattleObject();
         if (battleObj) {
             const wasCrisis = Boolean(this.autoSelection && this.autoSelection.isCrisis);
-            this.autoSelection = resolveBattleSelection(battleObj, { isCrisis: wasCrisis });
-            this.play(this.autoSelection.key, true, 400);
+            if (this.autoSelection && !this.autoSelection.victory && !wasCrisis) {
+                // 同一场战斗保留一开始抽到的对手主题，避免切回 AUTO 时重抽
+                this.play(this.autoSelection.key, true, 400);
+            } else {
+                this.autoSelection = resolveBattleSelection(battleObj, {
+                    isCrisis: wasCrisis,
+                    previousTrack: this._lastThemeTrack
+                });
+                this.play(this.autoSelection.key, true, 400);
+            }
         } else if (this.currentAudio && !this.isPlaying()) {
             this.resume();
         }
@@ -746,6 +880,7 @@ function resolveBattleSelection(battleObj, options = {}) {
     const trainerTitle = String(trainer.title || '').toLowerCase();
     const isWild = !battleObj || !trainer.id || trainer.id === 'wild' || trainerTitle === 'wild';
     const opponentName = trainer.name || trainer.title || 'Unknown';
+    const opponentTier = inferOpponentTier(avgLevel, trainer);
 
     if (isWild) {
         const key = getBattleBgm(avgLevel, false, false);
@@ -759,6 +894,7 @@ function resolveBattleSelection(battleObj, options = {}) {
             isWild: true,
             isCrisis: false,
             opponentName,
+            opponentTier: null,
             avgLevel
         };
     }
@@ -773,8 +909,10 @@ function resolveBattleSelection(battleObj, options = {}) {
         key = explicitKey;
         reason = 'explicit';
     } else if (matchedTheme) {
-        key = matchedTheme.track;
-        themeTitle = matchedTheme.title;
+        key = pickThemeTrack(matchedTheme, opponentTier, { previousTrack: options.previousTrack });
+        if (!key) key = getBattleBgm(avgLevel, true, false);
+        const tierKey = String(opponentTier);
+        themeTitle = (matchedTheme.tierTitles && matchedTheme.tierTitles[tierKey]) || matchedTheme.title;
         reason = 'theme';
     } else {
         key = getBattleBgm(avgLevel, true, false);
@@ -818,6 +956,7 @@ function resolveBattleSelection(battleObj, options = {}) {
         isWild: false,
         isCrisis,
         opponentName,
+        opponentTier,
         avgLevel
     };
 }
@@ -839,8 +978,14 @@ function playBattleBgm() {
     BgmPlayer.autoMode = true;
     BgmPlayer.manualKey = null;
     BgmPlayer.victoryPlaying = false;
-    const selection = resolveBattleSelection(battleObj, { isCrisis: false });
+    const selection = resolveBattleSelection(battleObj, {
+        isCrisis: false,
+        previousTrack: BgmPlayer._lastThemeTrack
+    });
     BgmPlayer.autoSelection = selection;
+    if (selection.reason === 'theme' || selection.reason === 'explicit') {
+        BgmPlayer._lastThemeTrack = selection.key;
+    }
 
     const isTrainer = !selection.isWild;
     console.log(`[BGM] 战斗开始 - 平均等级: ${selection.avgLevel}, 训练家: ${isTrainer}, 队伍数: ${enemyParty.length}, 选中: ${selection.key} (${selection.label})`);
@@ -910,12 +1055,15 @@ if (typeof window !== 'undefined') {
     window.BGM_INDEX = BGM_INDEX;
     window.BGM_TRACK_LIST = BGM_TRACK_LIST;
     window.BGM_TRACK_BY_KEY = BGM_TRACK_BY_KEY;
+    window.BGM_VOLUME_CONFIG = BGM_VOLUME_CONFIG;
     window.BgmPlayer = BgmPlayer;
     window.getBattleBgm = getBattleBgm;
     window.getPartyAvgLevel = getPartyAvgLevel;
     window.resolveBattleSelection = resolveBattleSelection;
     window.resolveExplicitTrack = resolveExplicitTrack;
     window.findOpponentTheme = findOpponentTheme;
+    window.inferOpponentTier = inferOpponentTier;
+    window.pickThemeTrack = pickThemeTrack;
     window.playBattleBgm = playBattleBgm;
     window.checkCrisisBgm = checkCrisisBgm;
     window.playVictoryBgm = playVictoryBgm;

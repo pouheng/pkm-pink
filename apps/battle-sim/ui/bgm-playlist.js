@@ -64,8 +64,9 @@ const BGMPlaylistUI = (() => {
         const player = getPlayer();
         if (!player || !els.list) return;
         const tracks = player.getPlaylist();
-        const groupOrder = ['wild', 'trainer', 'victory'];
+        const groupOrder = ['opponent', 'wild', 'trainer', 'victory'];
         const groupTitles = {
+            opponent: '对手主题',
             wild: '野外战',
             trainer: '训练家战',
             victory: '胜利曲'
