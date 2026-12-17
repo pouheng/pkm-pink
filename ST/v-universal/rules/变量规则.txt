@@ -31,7 +31,6 @@
 - `delta`: 仅用于数字增减；优先用于 `/pkm/player/proficiency`、`/pkm/party/slots/*/stats_meta/ev_level`、`/pkm/party/slots/*/bonds`。
 - `insert`: 用于创建新的 `/pkm/npcs/records/<npcKey>`，或插入明确的数组项。队伍空槽新增通常用 `replace` 写整个槽位对象。
 - 不新增未声明路径，不整段替换 `/pkm`、`/pkm/player`、`/pkm/party`、`/pkm/world`、`/pkm/npcs`。
-- 无变量变化则不输出 `<UpdateVariable>`
 
 队伍槽位约定
 - `party.slots` 是长度 6 的数组。
@@ -68,6 +67,11 @@
 - 进化: `replace` `/pkm/party/slots/<i>/name`，必要时同步 `species`、`ability`、`moves`
 - 获得 Mega 石/Z 晶/太晶能力: 写 `item`、`mechanic`、必要时写 `teraType`
 
+解锁
+- 合法的 unlockKey 只有 8 个：`enable_bond`、`enable_styles`、`enable_insight`、`enable_mega`、`enable_z_move`、`enable_dynamax`、`enable_tera`、`enable_proficiency_cap`；不要自创 `tera`、`mega` 之类的简写。
+- 解锁能力：`replace` `/pkm/player/unlocks/<unlockKey>` 为 true。Universal 没有 `/pkm/player/bonds/<key>` 路径。
+- 通常应让玩家通过剧情/羁绊取得解锁；仅在玩家明确要求或剧情确有必要时直接写入 unlocks。
+
 世界状态
 - 地点:
   - `/pkm/world/location/region`: 地区名，自由文本，例如 `"Kanto"`、`"Paldea"`、`"Lumiose Region"`。
@@ -91,7 +95,7 @@ NPC 好感度
 - 末尾输出 `<UpdateVariable>`
 - 使用 JSONPatch 数组
 - `<Analysis>` 用一句英文概括本轮变量变化。
-- 没有变量变化则不输出。
+- 即使没有变量变化也要输出 `<UpdateVariable>`，`<JSONPatch>` 写 `[]`。
 
 参考格式:
 ```xml
