@@ -65,7 +65,8 @@
             let src3 = `https://play.pokemonshowdown.com/sprites/gen5/${showdownMenuSlug}.png`;
             let src4 = `https://play.pokemonshowdown.com/sprites/menu/${showdownMenuSlug}.png`;
             let src5 = `https://img.pokemondb.net/sprites/scarlet-violet/icon/${spriteSlug}.png`;
-            const src6 = 'https://img.pokemondb.net/sprites/black-white/anim/normal/unown-q.gif';
+            let src6 = `https://play.pokemonshowdown.com/sprites/home/${spriteSlug}.png`;
+            const src7 = 'https://img.pokemondb.net/sprites/black-white/anim/normal/unown-q.gif';
             if (spriteSlug === 'zorua-hisui') {
                 src1 = 'https://raw.githubusercontent.com/msikma/pokesprite/master/pokemon-gen8/regular/zorua-hisui.png';
                 src2 = 'https://play.pokemonshowdown.com/sprites/gen5/zorua-hisui.png';
@@ -81,7 +82,8 @@
                     else if(this.dataset.step == 1){ this.dataset.step = 2; this.src='${src3}'; }
                     else if(this.dataset.step == 2){ this.dataset.step = 3; this.src='${src4}'; }
                     else if(this.dataset.step == 3){ this.dataset.step = 4; this.src='${src5}'; }
-                    else { this.onerror = null; this.style.opacity = 0.5; this.src='${src6}'; }
+                    else if(this.dataset.step == 4){ this.dataset.step = 5; this.src='${src6}'; }
+                    else { this.onerror = null; this.style.opacity = 0.5; this.src='${src7}'; }
                 ">`;
         }
 
