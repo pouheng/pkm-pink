@@ -118,7 +118,7 @@
         for (const candidate of candidates) {
           try {
             const parsed = JSON.parse(stripJsonComments(candidate));
-            if (isBattlePayloadRoot(parsed)) return normalizeBattleInput(parsed);
+            if (isBattlePayloadRoot(parsed)) return parsed;
           } catch (error) {
             lastError = error;
           }
