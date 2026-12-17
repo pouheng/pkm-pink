@@ -1,6 +1,6 @@
 <variable_rule>
 变量指令规则
-只在本轮剧情确实改变变量时输出 `<UpdateVariable><JSONPatch>`；没有变化就不输出。
+每一轮回复的正文结束后，都必须在回复的最末尾输出一个 `<UpdateVariable>` 区块（含 `<Analysis>` 与 `<JSONPatch>`）；没有变化时也要输出，`<JSONPatch>` 写 `[]`，不要省略。
 禁止整段覆写，只写发生变化的最小路径。
 
 格式

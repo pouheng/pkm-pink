@@ -102,10 +102,16 @@ E.【语言协议锁】
 
 <!-- 正文/战斗界面 -->
 
-<!-- 在输出正文结束后，在末尾，战斗界面前输出<UpdateVariable>的相关内容 -->
+<!-- 正文结束之后：在回复的最末尾输出新的 <UpdateVariable>（每次回复都必须输出） -->
 
-<UpdateVariable>
-<Analysis>
+【正文结束后的变量更新】
+写完正文后，必须在回复的最末尾输出一个全新的 `<UpdateVariable>` 区块，包含 `<Analysis>` 与 `<JSONPatch>`：
+- 格式与可用路径以 `<variable_rule>` 为准；不要把本段指示当成已经输出，也不要省略 `<UpdateVariable>`。
+- 即使没有任何变化也要输出：`<JSONPatch>` 写 `[]`。
+- 时间或地点有移动时，必须更新 `/pkm/world/location/x`、`/pkm/world/location/y` 与 `/pkm/world/time/day_advance`。
+- `<UpdateVariable>` 只能出现在回复最末尾，不要放在思考/planning 里，正文也不要提到变量更新。
+
+在 `<Analysis>` 中逐项思考并写出以下检查结果（不得遗漏）：
 【变量变更】
 **Analysis内容必须逐步思考和输出，不得遗漏任何内容**
 
@@ -159,15 +165,9 @@ E.【语言协议锁】
 
 7. [最终执行]
    - 汇总所有变更
-   - 若无变化 → Skipping，不输出 UpdateVariable
-   - 若有变化 → 输出 `<UpdateVariable>`，包含 `<Analysis>` 与 `<JSONPatch>`
+   - 即使没有任何变化，也必须在正文最后的 <UpdateVariable> 里输出（<JSONPatch> 写 []）
+   - 有变化时把所有 patch 放进 <JSONPatch>
    - 不要整段覆写对象
    - JSONPatch op 只使用 `replace`、`insert`、`delta`、`remove`
-</Analysis>
-<JSONPatch>
-[
-  { "op": "delta|replace|insert|remove", "path": "/pkm/...", "value": ... },
-  ………………
-]
-</JSONPatch>
-</UpdateVariable>
+
+写完正文后，在回复的最末尾输出新的 <UpdateVariable> 区块（不要省略；格式见 <variable_rule>）。
