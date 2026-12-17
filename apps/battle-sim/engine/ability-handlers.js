@@ -44,6 +44,14 @@ export function moveHasFlag(move, flag) {
     return false;
 }
 
+function getAbilityHandler(pokemon) {
+    if (!pokemon || !pokemon.ability) return null;
+    const handlers = (typeof AbilityHandlers !== 'undefined')
+        ? AbilityHandlers
+        : (typeof window !== 'undefined' ? window.AbilityHandlers : null);
+    return handlers ? handlers[pokemon.ability] || null : null;
+}
+
 export const AbilityHandlers = {
     // ============================================
     // A. 暴力数值修正
@@ -396,16 +404,49 @@ export const AbilityHandlers = {
     'Intimidate': {
         onStart: (self, enemy, logs, battle) => {
             if (!enemy || !enemy.isAlive()) return;
+            const enemyHandler = getAbilityHandler(enemy);
+
+            // 【看门犬】被威吓时攻击+1，不下降
+            if (enemyHandler && typeof enemyHandler.onIntimidated === 'function') {
+                const override = enemyHandler.onIntimidated(enemy, self, logs);
+                if (override === 0) return;
+            }
+
             // 检查对方是否有防止下降的特性
             const safe = ['Clear Body', 'White Smoke', 'Full Metal Body', 'Inner Focus', 'Oblivious', 'Hyper Cutter', 'Scrappy', 'Own Tempo'];
             if (enemy.ability && safe.includes(enemy.ability)) {
                 logs.push(`(对方的 ${enemy.ability} 免疫了威吓!)`);
                 return;
             }
+
+            // 【镜甲】等 onTryBoost 特性可在实际下降前拦截／反弹
+            let stages = -1;
+            if (enemyHandler && typeof enemyHandler.onTryBoost === 'function') {
+                const adjusted = enemyHandler.onTryBoost(stages, enemy, self, 'atk', logs);
+                if (typeof adjusted === 'number') stages = adjusted;
+            }
+            if (stages === 0) {
+                logs.push(`(对方的 ${enemy.ability} 免疫了威吓!)`);
+                return;
+            }
+            if (stages > 0) {
+                if (typeof enemy.applyBoost === 'function') enemy.applyBoost('atk', stages);
+                logs.push(`${enemy.cnName} 的攻击提升了!`);
+                return;
+            }
+
             if (typeof enemy.applyBoost === 'function') {
-                enemy.applyBoost('atk', -1);
-                logs.push(`${self.cnName} 的威吓让对手稍微退缩了! (攻击降低)`);
-                if (typeof window.playSFX === 'function') window.playSFX('STAT_DOWN');
+                const diff = enemy.applyBoost('atk', stages);
+                if (diff < 0) {
+                    logs.push(`${self.cnName} 的威吓让对手稍微退缩了! (攻击降低)`);
+                    if (typeof window.playSFX === 'function') window.playSFX('STAT_DOWN');
+                    // 【不服输／好胜】被对手降低能力后触发
+                    if (enemyHandler && typeof enemyHandler.onAfterStatDrop === 'function') {
+                        enemyHandler.onAfterStatDrop(enemy, 'atk', diff, logs);
+                    }
+                } else if (diff === 0) {
+                    logs.push(`${enemy.cnName} 的攻击已经无法再降低了!`);
+                }
             }
         }
     },

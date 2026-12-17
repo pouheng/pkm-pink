@@ -449,6 +449,10 @@ export function applyMoveSecondaryEffects(user, target, move, damageDealt = 0, b
     // helper：修改指定对象的能力
     const changeStats = (subject, boostsObj, isSelfInflicted = false) => {
         if (!boostsObj) return;
+        const abilityHandler = (typeof AbilityHandlers !== 'undefined' && subject.ability)
+            ? AbilityHandlers[subject.ability]
+            : null;
+        const source = isSelfInflicted ? subject : user;
         for (const [stat, val] of Object.entries(boostsObj)) {
             if (typeof val !== 'number') continue;
             
@@ -461,8 +465,21 @@ export function applyMoveSecondaryEffects(user, target, move, damageDealt = 0, b
                     continue; // 跳过此项能力下降
                 }
             }
-            
-            const diff = subject.applyBoost(stat, val);
+
+            // 【特性拦截】清除之躯、镜甲、怪力钳等 onTryBoost 钩子
+            let stages = val;
+            if (abilityHandler && typeof abilityHandler.onTryBoost === 'function') {
+                const adjusted = abilityHandler.onTryBoost(stages, subject, source, stat, logs);
+                if (typeof adjusted === 'number') stages = adjusted;
+                if (stages === 0) {
+                    if (val < 0 && !isSelfInflicted) {
+                        logs.push(`${subject.cnName} 的特性阻止了能力下降!`);
+                    }
+                    continue;
+                }
+            }
+
+            const diff = subject.applyBoost(stat, stages);
             if (diff === 0) {
                 const currentBoost = subject.boosts[stat] || 0;
                 if (currentBoost >= 6) {
@@ -489,6 +506,10 @@ export function applyMoveSecondaryEffects(user, target, move, damageDealt = 0, b
                         const _b = window.battle;
                         const _isSubjectPlayer = _b && _b.playerParty && _b.playerParty.includes(subject);
                         window.BattleVFX.triggerStatVFX('DEBUFF', _isSubjectPlayer ? 'player-sprite' : 'enemy-sprite');
+                    }
+                    // 【不服输／好胜】被对手降低能力后触发（自己招式造成的下降不触发）
+                    if (!isSelfInflicted && abilityHandler && typeof abilityHandler.onAfterStatDrop === 'function') {
+                        abilityHandler.onAfterStatDrop(subject, stat, diff, logs);
                     }
                 }
             }
