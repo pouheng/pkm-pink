@@ -221,6 +221,34 @@ test('a double_ally alias is normalized to double_ally', async () => {
   assert.equal(result.battleJson.battle_type, 'double_ally');
 });
 
+test('Steven named Metagross preset always marks it shiny and mega', async () => {
+  const battle = await createBattleFrontend();
+  const stevenBattle = {
+    difficulty: 'expert',
+    battle_type: 'double',
+    p1: { entrants: [{ name: 'player' }] },
+    p2: {
+      entrants: [
+        {
+          name: 'Steven',
+          type: 'trainer',
+          tier: 4,
+          party: ['Metagross', 'Skarmory']
+        }
+      ],
+      lines: { start: '...', win: '...', lose: '...', escape: '...' }
+    }
+  };
+  const result = await battle.processBattleContent(battleMessage(stevenBattle));
+  assert.equal(result.changed, true);
+  const metagross = result.battleJson.party.find((pokemon) => pokemon.name === 'Metagross');
+  assert.ok(metagross, 'Metagross exists in Steven party');
+  assert.equal(metagross.shiny, true);
+  assert.equal(metagross.mechanic, 'mega');
+  assert.equal(metagross.mega_target, 'metagrossmega');
+  assert.equal(metagross.item, 'Metagrossite');
+});
+
 test('a lazy named Battle Tower opponent still gets its ace gimmick preset', async () => {
   const battle = await createBattleFrontend();
   const lazyRedBattle = {

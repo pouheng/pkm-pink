@@ -759,6 +759,7 @@
           pokemon.mechanic = 'mega';
           pokemon.mega_target = 'metagrossmega';
           pokemon.item = pokemon.item || 'Metagrossite';
+          pokemon.shiny = true;
         }
       },
       {

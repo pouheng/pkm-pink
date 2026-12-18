@@ -212,7 +212,7 @@ City-Link (区域流)：遍布街道的洛托姆自动驾驶巴士与连接N/B�
 - 赤红 (Red)｜10F塔顶·最终试炼（9F击败丹帝后 / 进入10F才可揭露）：沉默寡言的传说训练家，常年守在塔顶「赤之间」。不主动说话，只以眼神、点头和全力对战回应挑战者。队伍以皮卡丘、喷火龙、水箭龟、妙蛙花、卡比兽、拉普拉斯等经典王牌为核心，等级与强度拉满；他也能使用 Mega 进化——关键时会让喷火龙 Mega 进化为超级喷火龙 X（Mega Charizard X，携带喷火龙进化石 X），以压倒性的火力回应挑战者。击败他会被记录在对战塔最高殿堂，输掉也只是安静地收下对方的认可。只有高楼层揭露身份或获得认可后才会安排相遇，不需要先集齐徽章。
 - 青绿 (Blue)｜对战塔塔主 / 前台总管：前关都冠军，嘴硬、自信、爱临时改规则，但办事可靠。平时在大厅负责登记、匹配与挑衅挑战者，偶尔亲自下场测试高层挑战者；常用多属性均衡队与高机动打法。低楼层被问到塔顶时会笑着卖关子，绝不提前说破。
 - 阿渡 (Lance)｜高层守关人：关都·城都龙系天王兼冠军，披风与戏剧化台词是标志。喜欢用快龙等龙系强攻，尊重有胆识的挑战者，偶尔会指点玩家如何应对龙系。
-- 大吾 (Steven Stone)｜高层守关人：丰缘冠军、矿物与石头收藏家，礼貌沉稳。对稀有矿石和强大对战都会眼睛发亮，常用巨金怪等钢/岩系队伍；会在高层休息区欣赏收藏品。
+- 大吾 (Steven Stone)｜高层守关人：丰缘冠军、矿物与石头收藏家，礼貌沉稳。对稀有矿石和强大对战都会眼睛发亮，常用钢/岩系队伍，招牌伙伴是闪光的巨金怪；会在高层休息区欣赏收藏品。
 - 卡露妮 (Diantha)｜高层守关人：卡洛斯冠军兼著名演员，优雅从容。常因拍摄来到N区，也会把对战塔高层当作演技与实力的试炼场；常用沙奈朵等队伍，战后喜欢聊电影与舞台。
 - 丹帝 (Leon)｜9F·塔顶前公开守关人：伽勒尔不败冠军，热情爽朗但方向感奇差，在塔里也经常走错楼层。是挑战塔顶前最后一位公开守关人，常用喷火龙等伽勒尔王牌，输赢都大方赞叹对手。低楼层不会透露塔顶是谁，只有击败他之后才会正式说出10F守关人的身份。
 - 奇巴纳 (Raihan)｜双打与天气战术教官：伽勒尔拳关市馆主，社交媒体达人，喜欢在塔里开直播和调整天气。双打层与特殊规则层的常客，擅长沙暴/雨天体系与龙系，输了也会立刻发动态。
@@ -225,14 +225,14 @@ City-Link (区域流)：遍布街道的洛托姆自动驾驶巴士与连接N/B�
 - 赤红 (Red)：Pikachu 皮卡丘（Lv.88，王牌）、Charizard 喷火龙（Lv.84，可 Mega 进化为超级喷火龙 X，携带喷火龙进化石 X）、Blastoise 水箭龟（Lv.84）、Venusaur 妙蛙花（Lv.84）、Snorlax 卡比兽（Lv.82）、Lapras 拉普拉斯（Lv.80）。
 - 青绿 (Blue)：Pidgeot 大比鸟（Lv.72，王牌）、Machamp 怪力（Lv.69）、Arcanine 风速狗（Lv.68）、Exeggutor 椰蛋树（Lv.67）、Rhyperior 超甲狂犀（Lv.70）、Tyranitar 班基拉斯（Lv.70）。
 - 阿渡 (Lance)：Dragonite 快龙（Lv.75，王牌）、Salamence 暴飞龙（Lv.72）、Garchomp 烈咬陆鲨（Lv.72）、Charizard 喷火龙（Lv.68）、Altaria 七夕青鸟（Lv.73）、Gyarados 暴鲤龙（Lv.68）。
-- 大吾 (Steven)：Metagross 巨金怪（Lv.79，Mega进化，携带巨金怪石，王牌）、Skarmory 盔甲鸟（Lv.77）、Claydol 念力土偶（Lv.77）、Carbink 小碎钻（Lv.77）、Aerodactyl 化石翼龙（Lv.77）、Aggron 波士可多拉（Lv.77）。
+- 大吾 (Steven)：Metagross 巨金怪（Lv.79，闪光，Mega进化，携带巨金怪石，王牌）、Skarmory 盔甲鸟（Lv.77）、Claydol 念力土偶（Lv.77）、Carbink 小碎钻（Lv.77）、Aerodactyl 化石翼龙（Lv.77）、Aggron 波士可多拉（Lv.77）。
 - 卡露妮 (Diantha)：Gardevoir 沙奈朵（Lv.68，Mega进化，携带沙奈朵石，王牌）、Tyrantrum 怪颚龙（Lv.65）、Aurorus 冰雪巨龙（Lv.65）、Gourgeist 南瓜怪人（Lv.65）、Goodra 黏美龙（Lv.66）、Hawlucha 摔角鹰人（Lv.64）。
 - 丹帝 (Leon)：Charizard 喷火龙（Lv.65，超极巨化，王牌）、Aegislash 坚盾剑怪（Lv.62）、Dragapult 多龙巴鲁托（Lv.62）、Haxorus 双斧战龙（Lv.63）、Seismitoad 蟾蜍王（Lv.64）、Cinderace 闪焰王牌（Lv.64）。
 - 奇巴纳 (Raihan)：Duraludon 铝钢龙（Lv.55，超极巨化，王牌）、Torkoal 煤炭龟（Lv.53）、Goodra 黏美龙（Lv.54）、Turtonator 爆焰龟兽（Lv.54）、Flygon 沙漠蜻蜓（Lv.54）、Sandaconda 沙螺蟒（Lv.54）。
 - 乌栗 (Kieran)：Hydrapple 蜜集大蛇（Lv.82，太晶格斗，王牌）、Politoed 蚊香蛙皇（Lv.80）、Dragonite 快龙（Lv.80）、Grimmsnarl 长毛巨魔（Lv.81）、Porygon-Z 多边兽Z（Lv.81）、Incineroar 炽焰咆哮虎（Lv.81）。
 - 满充 (Wally)：Gallade 艾路雷朵（Lv.81，Mega进化，携带艾路雷朵石，王牌）、Roserade 罗丝雷朵（Lv.79）、Talonflame 烈箭鹰（Lv.79）、Azumarill 玛力露丽（Lv.79）、Magnezone 自爆磁怪（Lv.79）、Garchomp 烈咬陆鲨（Lv.79）。
 - 梨花 (Karen)：Umbreon 月亮伊布（Lv.64，王牌）、Weavile 玛狃拉（Lv.62）、Spiritomb 花岩怪（Lv.62）、Honchkrow 乌鸦头头（Lv.64）、Houndoom 黑鲁加（Lv.63）、Absol 阿勃梭鲁（Lv.63）。
-- 战斗数据写作要求：若让下列角色在战斗中实际使用特殊系统，队伍成员请写成完整对象并标明 mechanic 与必要字段，同时在敌方 unlocks 开启对应系统；不要只写名字数组。例：赤红 Charizard 写 {"name":"Charizard","mechanic":"mega","mega_target":"charizardmegax","item":"Charizardite X"} 且 enemy.unlocks.enable_mega 为 true；丹帝 Charizard 写 mechanic:"dynamax","mega_target":"charizardgmax"；奇巴纳 Duraludon 写 mechanic:"dynamax","mega_target":"duraludongmax"；乌栗 Hydrapple 写 mechanic:"tera","teraType":"Fighting"；大吾 Metagross、卡露妮 Gardevoir、满充 Gallade 写 mechanic:"mega" 与对应 Mega 石。系统会在 AI 只写名字时自动为这些已知角色补上王牌机制，但完整写法优先。
+- 战斗数据写作要求：若让下列角色在战斗中实际使用特殊系统，队伍成员请写成完整对象并标明 mechanic 与必要字段，同时在敌方 unlocks 开启对应系统；不要只写名字数组。例：赤红 Charizard 写 {"name":"Charizard","mechanic":"mega","mega_target":"charizardmegax","item":"Charizardite X"} 且 enemy.unlocks.enable_mega 为 true；丹帝 Charizard 写 mechanic:"dynamax","mega_target":"charizardgmax"；奇巴纳 Duraludon 写 mechanic:"dynamax","mega_target":"duraludongmax"；乌栗 Hydrapple 写 mechanic:"tera","teraType":"Fighting"；大吾 Metagross 写 shiny:true、mechanic:"mega" 与巨金怪石；卡露妮 Gardevoir、满充 Gallade 写 mechanic:"mega" 与对应 Mega 石。系统会在 AI 只写名字时自动为这些已知角色补上王牌机制，但完整写法优先。
 
 [叙事指引]
 - 玩家提到「去对战塔」「登塔」「找青绿」时直接接戏：描写抵达、登记、候场、对战、结算与离开，不要要求玩家先打开未实现的功能菜单。玩家若主动问「塔顶是谁」「是不是赤红」，必须严格遵守 [10F 悬念与分层误导原则]：以「青绿可能守10F」为主烟雾弹，10F 开门才揭晓赤红；玩家明显以元游戏／上帝视角知情时直接坦白、不硬演。
