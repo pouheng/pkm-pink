@@ -63,6 +63,202 @@ function formatCoords(internalX, internalY) {
     return `[${display.x}, ${display.y}] ${quadrant}`;
 }
 
+// --- 移動方式規劃（徒步／腳踏車／飛翔／交通）---
+window.pkmMapPlayerState = window.pkmMapPlayerState || { party: {}, bag: {} };
+
+function getMapTravelState() {
+    var state = window.pkmMapPlayerState || {};
+    var hasParty = state.party && typeof state.party === 'object' && Object.keys(state.party).length > 0;
+    var hasBag = state.bag && typeof state.bag === 'object' && Object.keys(state.bag).length > 0;
+    if (!hasParty && !hasBag) {
+        try {
+            var parentData = window.parent && window.parent.pkmBridgeData;
+            if (parentData) {
+                state = {
+                    party: parentData.player?.party || parentData.party || {},
+                    bag: parentData.bag?.items || parentData.player?.bag?.items || parentData.bag || parentData.player?.bag || {}
+                };
+            }
+        } catch (_) {}
+    }
+    return state || {};
+}
+
+window.buildMapTravelPlan = function(fromCtx, toCtx, travelMode) {
+    var planner = window.PKMMapTransport;
+    if (!planner || typeof planner.planTravel !== 'function') return null;
+    var state = getMapTravelState();
+    return planner.planTravel({
+        from: fromCtx,
+        to: toCtx,
+        party: state.party || {},
+        bag: state.bag || {},
+        levelData: window.levelData,
+        mode: travelMode || 'auto'
+    });
+};
+
+function appendMapTravelPlan(lines, fromCtx, toCtx, travelMode) {
+    var planner = window.PKMMapTransport;
+    if (!planner || typeof planner.formatTravelPlanLines !== 'function') return;
+    var plan = window.buildMapTravelPlan(fromCtx, toCtx, travelMode);
+    var planLines = planner.formatTravelPlanLines(plan);
+    if (planLines.length) {
+        lines.push('');
+        lines.push.apply(lines, planLines);
+    }
+}
+
+var mapTravelChoice = { finish: null, keyHandler: null };
+
+function ensureTravelChoiceModal() {
+    var modal = document.getElementById('travel-choice-modal');
+    if (modal) return modal;
+    modal = document.createElement('div');
+    modal.id = 'travel-choice-modal';
+    modal.className = 'travel-choice-modal hidden';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.innerHTML =
+        '<div class="travel-choice-card">' +
+            '<div class="travel-choice-header">' +
+                '<div class="travel-choice-title">' +
+                    '<i class="ri-route-line"></i>' +
+                    '<span id="travel-choice-title">選擇移動方式</span>' +
+                '</div>' +
+                '<button type="button" id="travel-choice-close-btn" class="travel-choice-close" aria-label="關閉">&times;</button>' +
+            '</div>' +
+            '<div id="travel-choice-route" class="travel-choice-route"></div>' +
+            '<label class="travel-choice-label" for="travel-choice-select">移動方式</label>' +
+            '<select id="travel-choice-select" class="travel-choice-select"></select>' +
+            '<div id="travel-choice-preview" class="travel-choice-preview"></div>' +
+            '<div class="travel-choice-actions">' +
+                '<button type="button" id="travel-choice-cancel-btn" class="action-btn-mini reset"><i class="ri-close-line"></i> 取消</button>' +
+                '<button type="button" id="travel-choice-confirm-btn" class="action-btn-mini commit"><i class="ri-check-line"></i> 確定出發</button>' +
+            '</div>' +
+        '</div>';
+    document.body.appendChild(modal);
+    return modal;
+}
+
+function travelChoiceCoords(ctx) {
+    var source = ctx || {};
+    if (source.displayX != null && source.displayY != null) {
+        return { x: source.displayX, y: source.displayY };
+    }
+    if (source.gx != null && source.gy != null && typeof toDisplayCoords === 'function') {
+        var display = toDisplayCoords(source.gx, source.gy);
+        return { x: display.x, y: display.y };
+    }
+    return { x: 0, y: 0 };
+}
+
+window.openMapTravelChoiceDialog = function(options) {
+    var opts = options || {};
+    var planner = window.PKMMapTransport;
+    if (!planner || typeof planner.planTravel !== 'function' || typeof document === 'undefined') {
+        return Promise.resolve({ mode: 'auto', plan: window.buildMapTravelPlan ? window.buildMapTravelPlan(opts.fromCtx, opts.toCtx, 'auto') : null });
+    }
+    if (mapTravelChoice.finish) mapTravelChoice.finish(null);
+
+    var modal = ensureTravelChoiceModal();
+    var titleEl = document.getElementById('travel-choice-title');
+    var routeEl = document.getElementById('travel-choice-route');
+    var select = document.getElementById('travel-choice-select');
+    var preview = document.getElementById('travel-choice-preview');
+    var confirmBtn = document.getElementById('travel-choice-confirm-btn');
+    var cancelBtn = document.getElementById('travel-choice-cancel-btn');
+    var closeBtn = document.getElementById('travel-choice-close-btn');
+    if (!titleEl || !routeEl || !select || !preview || !confirmBtn || !cancelBtn || !closeBtn) {
+        return Promise.resolve({ mode: 'auto', plan: window.buildMapTravelPlan ? window.buildMapTravelPlan(opts.fromCtx, opts.toCtx, 'auto') : null });
+    }
+
+    var state = getMapTravelState();
+    var baseOptions = {
+        from: opts.fromCtx || {},
+        to: opts.toCtx || {},
+        party: state.party || {},
+        bag: state.bag || {},
+        levelData: window.levelData
+    };
+    var optionsList = typeof planner.buildTravelOptions === 'function'
+        ? planner.buildTravelOptions(baseOptions)
+        : [{ mode: 'auto', value: 'auto', label: '系統自動演算' }, { mode: 'walk', value: 'walk', label: '徒步' }];
+
+    titleEl.textContent = opts.title || '選擇移動方式';
+    var fromCoord = travelChoiceCoords(opts.fromCtx);
+    var toCoord = travelChoiceCoords(opts.toCtx);
+    var distance = typeof planner.distanceBetween === 'function' ? planner.distanceBetween(opts.fromCtx, opts.toCtx) : 0;
+    routeEl.textContent = '[' + fromCoord.x + ', ' + fromCoord.y + '] → [' + toCoord.x + ', ' + toCoord.y + '] · 距離 ' + distance + ' 格';
+
+    select.innerHTML = '';
+    optionsList.forEach(function (item) {
+        var option = document.createElement('option');
+        option.value = item.value || item.mode;
+        option.textContent = item.label || item.mode;
+        select.appendChild(option);
+    });
+    select.value = 'auto';
+
+    return new Promise(function (resolve) {
+        var settled = false;
+        function cleanup() {
+            modal.classList.add('hidden');
+            if (mapTravelChoice.finish === finish) mapTravelChoice.finish = null;
+            if (mapTravelChoice.keyHandler) {
+                document.removeEventListener('keydown', mapTravelChoice.keyHandler, true);
+                mapTravelChoice.keyHandler = null;
+            }
+            select.onchange = null;
+            confirmBtn.onclick = null;
+            cancelBtn.onclick = null;
+            closeBtn.onclick = null;
+            modal.onclick = null;
+        }
+        function buildSelectedPlan(mode) {
+            var selectedMode = typeof planner.normalizeRequestedMode === 'function'
+                ? planner.normalizeRequestedMode(mode)
+                : (mode || 'auto');
+            return planner.planTravel(Object.assign({}, baseOptions, { mode: selectedMode }));
+        }
+        function updatePreview() {
+            var plan = buildSelectedPlan(select.value);
+            var lines = planner.formatTravelPlanLines(plan);
+            if (lines.length && lines[0] === '【移動方式】') lines = lines.slice(1);
+            preview.textContent = lines.join('\n');
+        }
+        function finish(value) {
+            if (settled) return;
+            settled = true;
+            cleanup();
+            resolve(value);
+        }
+        function confirmChoice() {
+            var mode = select.value || 'auto';
+            finish({ mode: mode, plan: buildSelectedPlan(mode) });
+        }
+        mapTravelChoice.finish = finish;
+        select.onchange = updatePreview;
+        confirmBtn.onclick = confirmChoice;
+        cancelBtn.onclick = function () { finish(null); };
+        closeBtn.onclick = function () { finish(null); };
+        modal.onclick = function (event) {
+            if (event.target === modal) finish(null);
+        };
+        mapTravelChoice.keyHandler = function (event) {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                finish(null);
+            }
+        };
+        document.addEventListener('keydown', mapTravelChoice.keyHandler, true);
+        updatePreview();
+        modal.classList.remove('hidden');
+        if (typeof select.focus === 'function') select.focus();
+    });
+};
+
 // --- 全局状态 ---
 let mapRawData = null;
 let levelData = null;
@@ -184,6 +380,10 @@ window.addEventListener('message', function(event) {
     if (event.data && event.data.type === 'PKM_MAP_STATE') {
         const mapState = event.data.data || {};
         const isRefresh = event.data.reason !== 'mapIframeLoad';
+        window.pkmMapPlayerState = {
+            party: mapState.party || mapState.player?.party || {},
+            bag: mapState.bag || mapState.player?.bag || {}
+        };
         
         console.log('[MAP] 收到 main map state:', mapState);
         if (typeof mapState.performanceMode === 'boolean') {
@@ -1822,19 +2022,47 @@ const RouteSystem = {
 
     toggle() {
         this.ensureDom();
-        this.isPanelVisible = !this.isPanelVisible;
-        if(this.isPanelVisible) {
-            this.dom.panel.classList.remove('hidden');
-            if(this.markers.length === 0) this.reset();
-        } else {
-            // 关闭面板时，如果有多个点，生成旅途叙事
-            if(this.markers.length > 1) {
-                this.confirmJourney();
-            }
-            this.dom.panel.classList.add('hidden');
-            this.isExpanded = false;
-            this.dom.panel.classList.remove('expanded');
+        if(this.isPanelVisible && this.markers.length > 1) {
+            // 关闭面板前先让玩家选择移动方式（预设为系统自动演算）
+            this._requestJourneyConfirm();
+            return;
         }
+        if(this.isPanelVisible) {
+            this._hidePanel();
+            return;
+        }
+        this.isPanelVisible = true;
+        this.dom.panel.classList.remove('hidden');
+        if(this.markers.length === 0) this.reset();
+    },
+
+    _hidePanel() {
+        this.isPanelVisible = false;
+        if (this.dom.panel) this.dom.panel.classList.add('hidden');
+        this.isExpanded = false;
+        if (this.dom.panel) this.dom.panel.classList.remove('expanded');
+    },
+
+    _requestJourneyConfirm() {
+        if (this._confirmingJourney || this.markers.length < 2) return;
+        const start = this.markers[0];
+        const end = this.markers[this.markers.length - 1];
+        const startDisplay = toDisplayCoords(start.gx, start.gy);
+        const endDisplay = toDisplayCoords(end.gx, end.gy);
+        const fromCtx = { gx: start.gx, gy: start.gy, displayX: startDisplay.x, displayY: startDisplay.y };
+        const toCtx = { gx: end.gx, gy: end.gy, displayX: endDisplay.x, displayY: endDisplay.y };
+        this._confirmingJourney = true;
+        const openDialog = typeof window.openMapTravelChoiceDialog === 'function'
+            ? window.openMapTravelChoiceDialog({ fromCtx: fromCtx, toCtx: toCtx, title: '旅途移動方式' })
+            : Promise.resolve({ mode: 'auto' });
+        openDialog.then((choice) => {
+            this._confirmingJourney = false;
+            if (!choice) return;
+            this.confirmJourney(choice.mode);
+            this._hidePanel();
+        }, () => {
+            this._confirmingJourney = false;
+        });
     },
 
     toggleExpand() {
@@ -2009,10 +2237,10 @@ const RouteSystem = {
     },
     
     // 生成旅途叙事并确认
-    confirmJourney() {
+    confirmJourney(travelMode) {
         if(this.markers.length < 2) return;
         
-        const journeyText = this.generateJourneyNarrative();
+        const journeyText = this.generateJourneyNarrative(travelMode);
         const destination = this.markers[this.markers.length - 1];
         const destDisplay = toDisplayCoords(destination.gx, destination.gy);
         window.parent?.postMessage({
@@ -2030,7 +2258,7 @@ const RouteSystem = {
     },
     
     // 生成旅途叙事
-    generateJourneyNarrative() {
+    generateJourneyNarrative(travelMode) {
         const lines = [];
         const destination = this.markers[this.markers.length - 1];
         const destDisplay = toDisplayCoords(destination.gx, destination.gy);
@@ -2043,6 +2271,17 @@ const RouteSystem = {
         // 旅途标题
         const legCount = this.markers.length - 1;
         lines.push(`【旅途记录】共 ${legCount} 段行程，从 ${this.getLocationName(0)} 前往 ${this.getLocationName(this.markers.length - 1)}。`);
+        const journeyStart = this.markers[0];
+        const journeyEnd = this.markers[this.markers.length - 1];
+        if (journeyStart && journeyEnd) {
+            const startDisplay = toDisplayCoords(journeyStart.gx, journeyStart.gy);
+            const endDisplay = toDisplayCoords(journeyEnd.gx, journeyEnd.gy);
+            appendMapTravelPlan(lines,
+                { gx: journeyStart.gx, gy: journeyStart.gy, displayX: startDisplay.x, displayY: startDisplay.y },
+                { gx: journeyEnd.gx, gy: journeyEnd.gy, displayX: endDisplay.x, displayY: endDisplay.y },
+                travelMode
+            );
+        }
         lines.push('');
         
         // 逐段描述环境变化
@@ -2467,13 +2706,14 @@ const BigMapRelocate = {
         }
     },
 
-    generateMovePrompt(fromCtx, toCtx) {
+    generateMovePrompt(fromCtx, toCtx, travelMode) {
         const lines = [];
         lines.push('[System Event: Map relocation confirmed]');
         lines.push('Variables have already been updated in the current message MVU state (stat_data.pkm) by the dashboard.');
         lines.push('Do not output any variable update block.');
         lines.push('');
         lines.push(`【位置移动】玩家从 [${fromCtx.displayX}, ${fromCtx.displayY}] 移动到了 [${toCtx.displayX}, ${toCtx.displayY}]。`);
+        appendMapTravelPlan(lines, fromCtx, toCtx, travelMode);
 
         const changes = [];
         if (fromCtx.regionKey !== toCtx.regionKey) {
@@ -2531,15 +2771,28 @@ const BigMapRelocate = {
         return lines.join('\n');
     },
 
-    confirm() {
+    async confirm() {
         if (!this.active || !this.target || !levelData) return;
+        if (this._confirming) return;
         const toGx = this.target.gx;
         const toGy = this.target.gy;
         if (toGx === playerState.gx && toGy === playerState.gy) return;
 
         const fromCtx = this._getGridContext(playerState.gx, playerState.gy);
         const toCtx = this._getGridContext(toGx, toGy);
-        const prompt = this.generateMovePrompt(fromCtx, toCtx);
+        this._confirming = true;
+        let choice = null;
+        try {
+            choice = typeof window.openMapTravelChoiceDialog === 'function'
+                ? await window.openMapTravelChoiceDialog({ fromCtx: fromCtx, toCtx: toCtx, title: '大地圖移動方式' })
+                : { mode: 'auto' };
+        } finally {
+            this._confirming = false;
+        }
+        if (!choice || !this.active || !this.target) return;
+        if (toGx !== this.target.gx || toGy !== this.target.gy) return;
+
+        const prompt = this.generateMovePrompt(fromCtx, toCtx, choice.mode);
         const toDisplay = toDisplayCoords(toGx, toGy);
 
         // 本地立即更新玩家位置；父页面收到 journey confirm 后会更新 MVU 并推送地图状态
@@ -2570,7 +2823,8 @@ const BigMapRelocate = {
         this.exit();
         console.log('[BigMapRelocate] 移动确认:', {
             from: [fromCtx.displayX, fromCtx.displayY],
-            to: [toCtx.displayX, toCtx.displayY]
+            to: [toCtx.displayX, toCtx.displayY],
+            mode: choice.mode
         });
     },
 

@@ -1854,6 +1854,7 @@ const TacticalSystem = {
     // ========== 移动模式状态 ==========
     _movementMode: false, // 是否处于移动模式
     _movementTarget: null, // 选中的目标格子 { gx, gy }
+    _movementConfirming: false, // 移动确认选单开启中
     _moveButtonRect: null, // 移动按钮区域
     _confirmButtonRect: null, // 确认按钮区域
     _cancelButtonRect: null, // 取消按钮区域
@@ -1902,7 +1903,7 @@ const TacticalSystem = {
     },
     
     // 生成移动变更文本
-    _generateMoveChangeText: function(fromInfo, toInfo) {
+    _generateMoveChangeText: function(fromInfo, toInfo, travelMode) {
         const lines = [];
 
         lines.push('[System Event: Tactical relocation confirmed]');
@@ -1911,6 +1912,14 @@ const TacticalSystem = {
         lines.push('');
         lines.push('[Narrative Request]');
         lines.push(`【位置移动】玩家从 [${fromInfo.displayX}, ${fromInfo.displayY}] 移动到了 [${toInfo.displayX}, ${toInfo.displayY}]。`);
+        if (typeof window.buildMapTravelPlan === 'function' && window.PKMMapTransport) {
+            const travelPlan = window.buildMapTravelPlan(fromInfo, toInfo, travelMode);
+            const planLines = window.PKMMapTransport.formatTravelPlanLines(travelPlan);
+            if (planLines.length) {
+                lines.push('');
+                lines.push.apply(lines, planLines);
+            }
+        }
         
         // 检查是否有变更
         const changes = [];
@@ -2841,13 +2850,25 @@ const TacticalSystem = {
     },
     
     // 确认移动
-    _confirmMovement: function() {
-        if (!this._movementTarget) return;
-        
+    _confirmMovement: async function() {
+        if (!this._movementTarget || this._movementConfirming) return;
+        const target = { gx: this._movementTarget.gx, gy: this._movementTarget.gy };
         const fromInfo = this._getGridFullInfo(this.playerGrid.x, this.playerGrid.y);
-        const toInfo = this._getGridFullInfo(this._movementTarget.gx, this._movementTarget.gy);
+        const toInfo = this._getGridFullInfo(target.gx, target.gy);
+        this._movementConfirming = true;
+        let choice = null;
+        try {
+            choice = typeof window.openMapTravelChoiceDialog === 'function'
+                ? await window.openMapTravelChoiceDialog({ fromCtx: fromInfo, toCtx: toInfo, title: '戰術移動方式' })
+                : { mode: 'auto' };
+        } finally {
+            this._movementConfirming = false;
+        }
+        if (!choice) return;
+        if (!this._movementMode || !this._movementTarget) return;
+        if (this._movementTarget.gx !== target.gx || this._movementTarget.gy !== target.gy) return;
         
-        const inputText = this._generateMoveChangeText(fromInfo, toInfo);
+        const inputText = this._generateMoveChangeText(fromInfo, toInfo, choice.mode);
         this._sendMovementConfirm(inputText, toInfo);
         
         // 显示弹窗通知
@@ -2857,7 +2878,7 @@ const TacticalSystem = {
         this._movementMode = false;
         this._movementTarget = null;
         
-        console.log('[Tactical] 移动确认，已发送到 dashboard');
+        console.log('[Tactical] 移动确认，已发送到 dashboard', { mode: choice.mode });
     },
     
     // 显示移动通知弹窗 - 使用 app.js 样式

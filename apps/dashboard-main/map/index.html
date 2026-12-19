@@ -7,7 +7,7 @@
     <!-- M PLUS Rounded 1c - 日系圆体，完美契合宝可梦UI风格 -->
     <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800;900&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
-    <link rel="stylesheet" href="scifi.css?v=20261217-bigmap-relocate">
+    <link rel="stylesheet" href="scifi.css?v=20261219-travel-choice">
     <link rel="stylesheet" href="../../shared/dashboard/notification.css">
 </head>
 <body>
@@ -163,7 +163,7 @@
             </div>
             <div class="relocate-panel-body">
                 <div id="bigmap-relocate-target" class="relocate-target">CLICK THE MAP TO SET DESTINATION</div>
-                <div id="bigmap-relocate-sub" class="relocate-sub">任意距離 · 確認後寫入移動提示</div>
+                <div id="bigmap-relocate-sub" class="relocate-sub">任意距離 · 確認時選擇移動方式</div>
             </div>
             <div class="relocate-panel-actions">
                 <button id="bigmap-relocate-cancel-btn" class="action-btn-mini reset" onclick="window.BigMapRelocate && BigMapRelocate.cancel()">
@@ -176,13 +176,39 @@
         </div>
     </div>
 
+    <!-- TRAVEL MODE CHOICE MODAL -->
+    <div id="travel-choice-modal" class="travel-choice-modal hidden" role="dialog" aria-modal="true" aria-labelledby="travel-choice-title">
+        <div class="travel-choice-card">
+            <div class="travel-choice-header">
+                <div class="travel-choice-title">
+                    <i class="ri-route-line"></i>
+                    <span id="travel-choice-title">選擇移動方式</span>
+                </div>
+                <button type="button" id="travel-choice-close-btn" class="travel-choice-close" aria-label="關閉">&times;</button>
+            </div>
+            <div id="travel-choice-route" class="travel-choice-route"></div>
+            <label class="travel-choice-label" for="travel-choice-select">移動方式</label>
+            <select id="travel-choice-select" class="travel-choice-select"></select>
+            <div id="travel-choice-preview" class="travel-choice-preview"></div>
+            <div class="travel-choice-actions">
+                <button type="button" id="travel-choice-cancel-btn" class="action-btn-mini reset">
+                    <i class="ri-close-line"></i> 取消
+                </button>
+                <button type="button" id="travel-choice-confirm-btn" class="action-btn-mini commit">
+                    <i class="ri-check-line"></i> 確定出發
+                </button>
+            </div>
+        </div>
+    </div>
+
     <div id="tooltip"></div>
 
     <script src="../../shared/translations.js?v=20261217-battle-tower-marker"></script>
-    <script src="tacticalView.js?v=20261217-battle-tower-marker"></script>
+    <script src="transport-planner.js?v=20261219-travel-choice"></script>
+    <script src="tacticalView.js?v=20261219-travel-choice"></script>
     <script src="data/pkmdata.js"></script>
     <script src="../../shared/pokedex-data.js"></script>
-    <script src="game.js?v=20261217-battle-tower-mystery"></script>
+    <script src="game.js?v=20261219-travel-choice"></script>
     <script src="pokemonEngine.js"></script>
 
     <script>

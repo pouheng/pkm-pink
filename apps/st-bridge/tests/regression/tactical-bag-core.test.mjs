@@ -371,7 +371,7 @@ test('bag catalog keeps item lookups unique and maps Chinese aliases correctly',
   assert.ok(catalog);
 
   const items = Object.values(catalog.ITEMS);
-  assert.equal(items.length, 212);
+  assert.equal(items.length, 213);
   const lookup = new Map();
   for (const item of items) {
     assert.equal(item.id, item.id.toLowerCase());
@@ -395,6 +395,10 @@ test('bag catalog keeps item lookups unique and maps Chinese aliases correctly',
   assert.equal(catalog.getItem('妖精石板').id, 'pixieplate');
   assert.equal(catalog.getItem('莓榴果').id, 'habanberry');
   assert.equal(catalog.getItem('哈密果').id, 'hondewberry');
+  assert.equal(catalog.getItem('bicycle').category, 'key');
+  assert.equal(catalog.getItem('腳踏車').id, 'bicycle');
+  assert.equal(catalog.getItem('自行车').id, 'bicycle');
+  assert.equal(catalog.normalizeItemId('Bike'), 'bicycle');
   assert.equal(catalog.normalizeItemId(' leftovers '), 'leftovers');
   assert.equal(catalog.normalizeItemId('不存在'), '不存在');
   assert.equal(catalog.getItem('不存在'), null);

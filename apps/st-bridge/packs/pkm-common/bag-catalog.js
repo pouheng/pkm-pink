@@ -831,6 +831,18 @@
     "bpOnly": false,
     "desc": "妖精属性招式威力x1.2，阿尔宙斯变为妖精属性"
   },
+  "bicycle": {
+    "id": "bicycle",
+    "name": "Bicycle",
+    "cn": "腳踏車",
+    "category": "key",
+    "icon": "bicycle",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "aliases": ["bike", "bicycle", "自行車", "自行车", "腳踏車", "鐵馬"],
+    "desc": "可折疊的腳踏車。中短距離地圖移動時會自動騎乘；距離太短仍會徒步，長距離則依是否有飛翔招式或交通路線決定。"
+  },
   "teraorb": {
     "id": "teraorb",
     "name": "Tera Orb",
@@ -2761,7 +2773,7 @@
   }
   const lookup = {};
   Object.values(ITEMS).forEach((item) => {
-    [item.id, item.name, item.cn].forEach((key) => {
+    [item.id, item.name, item.cn].concat(Array.isArray(item.aliases) ? item.aliases : []).forEach((key) => {
       const norm = normalizeLookup(key);
       if (norm && !lookup[norm]) lookup[norm] = item;
     });

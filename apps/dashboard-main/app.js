@@ -976,6 +976,11 @@ function buildMapStatePayload() {
     const world = db?.world || {};
     const worldState = db?.world_state || {};
     const npcs = db?.npcs?.records || worldState.npcs || {};
+    const party = db?.player?.party || db?.party || {};
+    const rawBag = db?.bag?.items || db?.player?.bag?.items || db?.bag || db?.player?.bag || {};
+    const bagItems = rawBag && typeof rawBag === 'object' && rawBag.items && typeof rawBag.items === 'object'
+        ? rawBag.items
+        : rawBag;
     return {
         location: world.location || worldState.location || {},
         time: world.time || worldState.time || {},
@@ -983,6 +988,8 @@ function buildMapStatePayload() {
         pokemonSpawns: world.pokemonSpawns || worldState.pokemon_spawns || {},
         phenomenon: world.phenomenon || worldState.phenomenon || {},
         npcs,
+        party,
+        bag: bagItems && typeof bagItems === 'object' ? bagItems : {},
         performanceMode: db?.settings?.enableBattlePerformanceMode === true
     };
 }
@@ -1600,7 +1607,7 @@ window.openMapSystem = function() {
         
         // 使用外部文件加载（更稳定）
         console.log('[PKM] 加载 MAP 文件');
-        iframe.src = 'map/index.html?v=20261217-battle-tower-mystery';
+        iframe.src = 'map/index.html?v=20261219-travel-choice';
         iframe.onload = function() {
             setupMapCallbacks(iframe);
             if (typeof syncDashboardPerformanceMode === 'function') syncDashboardPerformanceMode(db);

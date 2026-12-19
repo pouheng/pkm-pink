@@ -1432,7 +1432,7 @@
                 }
             }
             var bagIds = Object.keys(work.bag).filter(function (id) { return work.bag[id] > 0; }).sort(function (a, b) {
-                var catOrder = { held: 0, berry: 1, ball: 2, ev: 3, crown: 4, ability: 5, mint: 6, pp: 7, medicine: 8 };
+                var catOrder = { key: 0, held: 1, berry: 2, ball: 3, ev: 4, crown: 5, ability: 6, mint: 7, pp: 8, medicine: 9 };
                 var da = itemDef(a) || {};
                 var db = itemDef(b) || {};
                 var ca = catOrder[da.category] != null ? catOrder[da.category] : 99;
