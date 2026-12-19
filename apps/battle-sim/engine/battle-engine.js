@@ -2023,6 +2023,18 @@ export class BattleState {
         if (!displayName) displayName = "Unknown";
 
         const lines = enemyObj.lines || {};
+        const trainerLines = {
+            start: lines.start || enemyObj.line || "",
+            win: lines.win || "",
+            lose: lines.lose || "",
+            escape: lines.escape || "",
+            ace: lines.ace || lines.aceLine || lines.aceLineStart || lines.ace_switch || lines.aceSwitch || enemyObj.aceLine || "",
+            gmax_trigger: lines.gmax_trigger || lines.gmaxTrigger || ""
+        };
+        if (!isWild) {
+            if (!trainerLines.start) trainerLines.start = '來吧，讓我見識你的實力！';
+            if (!trainerLines.ace) trainerLines.ace = '交給你了，我的王牌！';
+        }
 
         this.trainer = {
             name: displayName,
@@ -2030,12 +2042,7 @@ export class BattleState {
             id: imgId,
             tier: enemyObj.tier ?? json.tier ?? null,
             bgm: enemyObj.bgm || enemyObj.music || enemyObj.theme || enemyObj.bgmKey || null,
-            lines: {
-                start: lines.start || enemyObj.line || "",
-                win: lines.win || "",
-                lose: lines.lose || "",
-                escape: lines.escape || ""
-            }
+            lines: trainerLines
         };
 
         this.scriptedResult = json.script || null;
@@ -2142,6 +2149,15 @@ export class BattleState {
             }
             return poke;
         });
+        
+        // 對手至少要有一隻王牌標記；若資料未指定，預設將最後一隻標記為王牌。
+        if (!isWild && this.enemyParty.length > 0 && !this.enemyParty.some(p => p.isAce === true)) {
+            const fallbackAce = this.enemyParty[this.enemyParty.length - 1];
+            if (fallbackAce) {
+                fallbackAce.isAce = true;
+                console.log(`[ACE] Enemy has no isAce flag; defaulting last party member ${fallbackAce.name}`);
+            }
+        }
         
         // 【isLead 首发逻辑】检查是否有标记为 isLead 的宝可梦，自动将其移到第一位
         const leadIndex = this.enemyParty.findIndex(p => p.isLead === true);

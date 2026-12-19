@@ -499,12 +499,15 @@ async function initGame() {
     }
     
     // === 触发双方入场特性 (威吓、天气等) ===
+    // 开局只播放开场台词，避免王牌台词与开场 Cut-in 重叠
+    battle._suppressAceLine = true;
     if (openingEnemy) {
         triggerEntryAbilities(openingEnemy, openingPoke);
     }
     if (openingPoke) {
         triggerEntryAbilities(openingPoke, openingEnemy);
     }
+    battle._suppressAceLine = false;
 
     const trainerHud = document.getElementById('trainer-hud');
     if (trainerHud) {

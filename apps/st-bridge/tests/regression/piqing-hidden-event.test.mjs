@@ -79,6 +79,10 @@ test('Piqing hidden event data defines the double battle team and narrative-only
   const zoroark = entrant.party.find((p) => p.name === 'Zoroark');
   assert.equal(zoroark.shiny, true);
   assert.equal(zoroark.ability, 'Illusion');
+  assert.equal(zoroark.isAce, true, 'Zoroark is Piqing ace');
+  assert.equal(tier3Party.filter((p) => p.isAce === true).map((p) => p.name).join(','), 'Zoroark', 'only Zoroark is marked ace');
+  assert.equal(tier4Party.filter((p) => p.isAce === true).map((p) => p.name).join(','), 'Zoroark', 'Tier 4 keeps the same ace');
+  assert.equal(data.battle.p2.lines.ace, '……去吧，索羅亞克。讓對手沉醉在優雅的幻覺裡。');
   const gardevoir = entrant.party.find((p) => p.name === 'Gardevoir');
   assert.equal(gardevoir.mechanic, 'mega');
   assert.equal(gardevoir.item, 'Gardevoirite');
@@ -126,6 +130,8 @@ test('Piqing battle JSON keeps double format, illusion shiny, Mega Gardevoir and
   assert.equal(battleJson.party.length, 6);
   assert.equal(battleJson.party[2].name, 'Zoroark');
   assert.equal(battleJson.party[2].shiny, true);
+  assert.equal(battleJson.party[2].isAce, true, 'frontend preserves ace marker');
+  assert.equal(battleJson.party.filter((p) => p.isAce === true).map((p) => p.name).join(','), 'Zoroark', 'frontend keeps exactly one enemy ace');
   assert.equal(battleJson.party[4].name, 'Gardevoir');
   assert.equal(battleJson.party[4].mechanic, 'mega');
   assert.equal(battleJson.enemy.unlocks.enable_mega, true);
@@ -211,7 +217,9 @@ test('Piqing is gated behind the exact northwest map tile and hidden NPC record'
   assert.match(worldbook.content, /p2 訓練家：name「皮慶」、id「piqing」、type「trainer」、difficulty「expert」、tier 3 或 4/);
   assert.match(worldbook.content, /Tier 3 全隊 Lv\.75/);
   assert.match(worldbook.content, /Tier 4（最高 Tier）全隊 Lv\.95/);
-  assert.match(worldbook.content, /Zoroark 索羅亞克/);
+  assert.match(worldbook.content, /Zoroark 索羅亞克（perfect、isAce:true、shiny:true/);
+  assert.match(worldbook.content, /p2 lines：start/);
+  assert.match(worldbook.content, /ace「……去吧，索羅亞克/);
   assert.match(worldbook.content, /shiny:true/);
   assert.match(worldbook.content, /mechanic "mega"/);
   assert.match(worldbook.content, /玩家尚未選擇對戰時，不要自行輸出 <PKM_BATTLE>/);

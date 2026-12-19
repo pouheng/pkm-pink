@@ -29,11 +29,13 @@ PKM引擎协议是一个宝可梦对战的场景模拟器，用在实际发生�
     "entrants": [ {ENTITY}, ... ],
      // 可能更多
     "lines": { 
-       "start": "start P2 dialog", 
-       "win": "Text when P1 wins", 
-       "lose": "Text when P1 lose", 
+       "start": "start P2 dialog",
+       "ace": "Text when trainer sends out ace",
+       "win": "Text when P1 wins",
+       "lose": "Text when P1 lose",
        "escape": "Text/Feedback when P1 running away"
-    }
+    },
+    // 對手王牌：至少一隻寶可夢標記 "isAce": true；派出王牌時顯示 lines.ace（未寫時系統會給預設台詞）
   },
   "environment": {ENVIRONMENT}  // (可选) 自定义战场环境
 }

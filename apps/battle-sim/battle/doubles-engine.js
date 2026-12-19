@@ -20,8 +20,9 @@
  * - 敵方 AI 不會主動換人，只在倒下後自動補位。
  */
 
-import { BattleState, getTypeEffectiveness } from '../engine/battle-engine.js?v=20261219-evolution-lv';
+import { BattleState, getTypeEffectiveness } from '../engine/battle-engine.js?v=20261219-trainer-lines';
 import { executePlayerTurn, executeEnemyTurn, getEndTurnStatusLogs } from './battle-turns.js';
+import { maybePlayEnemyAceLine } from './battle-switch.js?v=20261219-trainer-lines';
 import { applyDamage } from './battle-damage.js';
 import { getAiAction } from '../engine/ai-engine.js';
 import {
@@ -248,11 +249,31 @@ export class DoublesBattle {
             logLine(`<span style="color:#9b59b6">天氣：${WEATHER_LABELS[battle.weather] || battle.weather}</span>`);
         }
 
-        // 開場入場特性（威嚇會同時壓制兩名對手）
+        // 與單打對齊：開場顯示對手訓練家台詞（Battle Log + 右上角 Cut-in）
+        const trainer = battle.trainer;
+        if (trainer && trainer.id !== 'wild') {
+            const introLine = trainer.lines?.start || '來吧，讓我見識你的實力！';
+            logLine(`<b style="color:#e74c3c">【${trainer.name}】</b> 发起了对战！`);
+            logLine(`<i>${trainer.name}: "${introLine}"</i>`);
+            if (typeof window !== 'undefined') {
+                if (typeof window.updateTrainerHud === 'function') {
+                    try { window.updateTrainerHud(); } catch (_) {}
+                }
+                if (typeof window.playCutIn === 'function') {
+                    setTimeout(() => {
+                        try { window.playCutIn(introLine, 3500); } catch (_) {}
+                    }, 350);
+                }
+            }
+        }
+
+        // 開場入場特性（威嚇會同時壓制兩名對手）；開局不重複播放王牌台詞
+        battle._suppressAceLine = true;
         this.triggerEntry('player', 0);
         this.triggerEntry('player', 1);
         this.triggerEntry('enemy', 0);
         this.triggerEntry('enemy', 1);
+        battle._suppressAceLine = false;
 
         if (typeof window !== 'undefined' && typeof window.updateAllVisuals === 'function') {
             try { window.updateAllVisuals(); } catch (error) { /* 畫面可選 */ }
@@ -1003,6 +1024,7 @@ export class DoublesBattle {
         logLine(side === 'player'
             ? `去吧！${incoming.cnName}！`
             : `敵方派出了 ${incoming.cnName}！`);
+        if (side === 'enemy') maybePlayEnemyAceLine(incoming, battle);
 
         if (typeof window !== 'undefined' && window.MoveEffects && typeof window.MoveEffects.applyEntryHazards === 'function') {
             try {

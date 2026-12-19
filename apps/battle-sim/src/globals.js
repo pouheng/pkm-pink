@@ -55,7 +55,7 @@ import {
     resolveSpriteId,
     getFallbackSpriteId,
     normalizePokemonName
-} from '../engine/battle-engine.js?v=20261219-evolution-lv';
+} from '../engine/battle-engine.js?v=20261219-trainer-lines';
 
 import {
     AbilityHandlers,
@@ -96,9 +96,10 @@ import {
     handleEnemyFainted,
     handlePlayerFainted,
     triggerEntryAbilities,
+    maybePlayEnemyAceLine,
     canPlayerSwitch,
     canEnemySwitch
-} from '../battle/battle-switch.js';
+} from '../battle/battle-switch.js?v=20261219-trainer-lines';
 import {
     onTurnStart,
     executePlayerTurn,
@@ -212,6 +213,7 @@ window.handleEnemyPivot = handleEnemyPivot;
 window.handleEnemyFainted = handleEnemyFainted;
 window.handlePlayerFainted = handlePlayerFainted;
 window.triggerEntryAbilities = triggerEntryAbilities;
+window.maybePlayEnemyAceLine = maybePlayEnemyAceLine;
 window.canPlayerSwitch = canPlayerSwitch;
 window.canEnemySwitch = canEnemySwitch;
 

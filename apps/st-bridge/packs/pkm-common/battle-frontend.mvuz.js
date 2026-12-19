@@ -681,6 +681,8 @@
       if (!seed) return null;
       const normalized = normalizePokemon(seed, null);
       if (!normalized?.name) return null;
+      // Preserve explicit ace markers (enemy trainer data marks one ace; player slots default true from schema).
+      normalized.isAce = seed.isAce === true;
       if (isObject(seed.stats_meta) && seed.stats_meta.ev_level !== undefined && seed.stats_meta.ev_level !== null) {
         normalized.stats_meta = {
           ...(isObject(normalized.stats_meta) ? normalized.stats_meta : {}),

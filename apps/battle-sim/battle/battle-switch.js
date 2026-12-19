@@ -693,6 +693,7 @@ export async function handlePlayerFainted(p) {
             const newE = battle.getEnemy();
             primeIllusionDisplay(newE, battle.getPlayer());
             log(`敌方派出 <b>${getBattleDisplayName(newE)}</b> (Lv.${newE.level})!`);
+            maybePlayEnemyAceLine(newE, battle);
             // 双杀场景需要等玩家换人完成后再结算威吓等入场特性。
             
             if (typeof window.markEnemySwitch === 'function') {
@@ -744,17 +745,42 @@ export async function handlePlayerFainted(p) {
 // ============================================
 
 /**
+ * 對手王牌入場時顯示訓練家台詞（Battle Log + 右上角 Cut-in）。
+ * 每場戰鬥只觸發一次，避免王牌反覆上下場洗頻。
+ * @param {PokemonLike} pokemon
+ * @param {any} [battle]
+ * @returns {boolean}
+ */
+export function maybePlayEnemyAceLine(pokemon, battle = window.battle) {
+    if (!pokemon || !battle || pokemon.isAce !== true) return false;
+    if (battle._suppressAceLine) return false;
+    const trainer = battle.trainer;
+    if (!trainer || trainer.id === 'wild') return false;
+    if (Array.isArray(battle.enemyParty) && battle.enemyParty.length && !battle.enemyParty.includes(pokemon)) return false;
+    if (battle.enemyAceLinePlayed) return false;
+    const line = trainer.lines?.ace || trainer.lines?.aceLine || '交給你了，我的王牌！';
+    if (!line) return false;
+    battle.enemyAceLinePlayed = true;
+    log(`<i>${trainer.name}: "${line}"</i>`);
+    if (typeof window !== 'undefined' && typeof window.playCutIn === 'function') {
+        try { window.playCutIn(line, 3200); } catch (_) {}
+    }
+    return true;
+}
+
+/**
  * 触发入场特性 (威吓、天气等)
  * @param {PokemonLike} pokemon
  * @param {PokemonLike} opponent
  */
 export function triggerEntryAbilities(pokemon, opponent) {
     const battle = window.battle;
-    if (!pokemon || !opponent) return;
+    if (!pokemon || !opponent || !battle) return;
     
     // === 【治愈之愿 / 新月祈祷】入场治愈效果 ===
     // 判断是玩家方还是敌方
-    const isPlayerPokemon = battle.playerParty && battle.playerParty.includes(pokemon);
+    const isPlayerPokemon = Array.isArray(battle.playerParty) && battle.playerParty.includes(pokemon);
+    if (!isPlayerPokemon) maybePlayEnemyAceLine(pokemon, battle);
     const side = isPlayerPokemon ? battle.playerSide : battle.enemySide;
     
     if (side) {

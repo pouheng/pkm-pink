@@ -54,7 +54,7 @@ B. 【战斗思考】
 
       - [Entity_2 (如有)]: 是否有复数敌人? (逻辑同上)
 
-      - [交互台词]: 不必在思考中写出，记住所选角色需在 JSON 中配置 "lines": { "start", "win", "lose"... } 即可。
+      - [交互台词]: 不必在思考中写出，记住所选角色需在 JSON 中配置 "lines": { "start", "ace", "win", "lose", "escape" }，並為對手王牌標記 "isAce": true 即可。
 
    3. P1 (我方) 实体构建 
       - [Entity_1]: {{user}}。 通常固定为 Mode A (Ref)。
