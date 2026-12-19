@@ -110,6 +110,31 @@ function appendMapTravelPlan(lines, fromCtx, toCtx, travelMode) {
     }
 }
 
+// --- 隱藏彩蛋點位（正常不顯示於地圖，只有踩到精確座標才觸發）---
+window.PKM_HIDDEN_MAP_EVENTS = window.PKM_HIDDEN_MAP_EVENTS || [
+    { id: 'piqing', name: '皮慶', displayX: -22, displayY: 22, gx: 4, gy: 4 }
+];
+
+window.getHiddenMapEventAt = function (ctx) {
+    var source = ctx || {};
+    var dx = source.displayX;
+    var dy = source.displayY;
+    if ((dx == null || dy == null) && source.gx != null && source.gy != null && typeof toDisplayCoords === 'function') {
+        var display = toDisplayCoords(source.gx, source.gy);
+        dx = display.x;
+        dy = display.y;
+    }
+    if (dx == null || dy == null) return null;
+    var events = window.PKM_HIDDEN_MAP_EVENTS || [];
+    for (var i = 0; i < events.length; i += 1) {
+        var event = events[i];
+        if (Number(dx) === Number(event.displayX) && Number(dy) === Number(event.displayY)) {
+            return event;
+        }
+    }
+    return null;
+};
+
 var mapTravelChoice = { finish: null, keyHandler: null };
 
 function ensureTravelChoiceModal() {
@@ -2245,9 +2270,21 @@ const RouteSystem = {
         const journeyText = this.generateJourneyNarrative(travelMode);
         const destination = this.markers[this.markers.length - 1];
         const destDisplay = toDisplayCoords(destination.gx, destination.gy);
+        let hiddenEvent = null;
+        for (let i = 1; i < this.markers.length; i += 1) {
+            const point = this.markers[i];
+            const event = typeof window.getHiddenMapEventAt === 'function'
+                ? window.getHiddenMapEventAt({ gx: point.gx, gy: point.gy })
+                : null;
+            if (event) {
+                hiddenEvent = event;
+                break;
+            }
+        }
         window.parent?.postMessage({
             type: 'PKM_MAP_JOURNEY_CONFIRM',
             text: journeyText,
+            hiddenEvent: hiddenEvent ? hiddenEvent.id : undefined,
             location: {
                 x: destDisplay.x,
                 y: destDisplay.y
@@ -2796,6 +2833,9 @@ const BigMapRelocate = {
 
         const prompt = this.generateMovePrompt(fromCtx, toCtx, choice.mode);
         const toDisplay = toDisplayCoords(toGx, toGy);
+        const hiddenEvent = typeof window.getHiddenMapEventAt === 'function'
+            ? window.getHiddenMapEventAt(toCtx)
+            : null;
 
         // 本地立即更新玩家位置；父页面收到 journey confirm 后会更新 MVU 并推送地图状态
         playerState.gx = toGx;
@@ -2812,6 +2852,7 @@ const BigMapRelocate = {
         window.parent?.postMessage({
             type: 'PKM_MAP_JOURNEY_CONFIRM',
             text: prompt,
+            hiddenEvent: hiddenEvent ? hiddenEvent.id : undefined,
             source: 'dashboard-main:map-orbit',
             noticeTitle: 'RELOCATION READY',
             noticeMessage: '地图移动提示已写入酒馆输入栏',

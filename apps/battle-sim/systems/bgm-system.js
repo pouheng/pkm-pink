@@ -198,6 +198,15 @@ const BGM_TRACK_LIST = [
         accent: '#a855f7'
     },
     {
+        key: 'PIQING_ELEGANT_ILLUSION',
+        filename: 'opp_piqing_elegant_illusion.mp3',
+        title: '決戰，優雅的幻覺！',
+        subtitle: 'Piqing · Elegant Illusion',
+        group: 'opponent',
+        groupLabel: '对手主题',
+        accent: '#2dd4bf'
+    },
+    {
         key: 'WILD_LOW',
         filename: 'wild_01_low_unova.mp3',
         title: '旷野 · 初阶',
@@ -366,7 +375,8 @@ const OPPONENT_THEMES = [
     { track: 'TIER_3_MAIN', title: '满充 · 宿命战', aliases: ['wally', '满充', '滿充'] },
     { track: 'TIER_2', title: '索妮亚 · 研究员战', aliases: ['sonia', '索妮亚', '索妮亞', 'ソニア'] },
     { track: 'TIER_2', title: '莉莉艾 · 同行战', aliases: ['lillie', '莉莉艾', '莉莉安', '莉莉爱', 'リーリエ'] },
-    { track: 'TIER_2', title: '灵异迷 · 幽灵战', aliases: ['hex', 'hexmaniac', '灵异迷', '靈異迷', '海可丝', 'オカルトマニア'] }
+    { track: 'TIER_2', title: '灵异迷 · 幽灵战', aliases: ['hex', 'hexmaniac', '灵异迷', '靈異迷', '海可丝', 'オカルトマニア'] },
+    { track: 'PIQING_ELEGANT_ILLUSION', title: '皮慶 · 決戰，優雅的幻覺！', aliases: ['piqing', 'piqing_elegant_illusion', '皮慶', '皮庆'] }
 ];
 
 // 玩家/旧代码里可能使用的显式主题名或 track key

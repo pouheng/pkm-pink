@@ -56,15 +56,15 @@ function makeBattle(overrides = {}) {
     };
 }
 
-// Playlist catalog (11 original + 18 opponent theme tracks)
+// Playlist catalog (11 original + 19 opponent theme tracks)
 const playlist = BgmPlayer.getPlaylist();
-assert.equal(playlist.length, 29);
-assert.equal(new Set(playlist.map((track) => track.key)).size, 29);
+assert.equal(playlist.length, 30);
+assert.equal(new Set(playlist.map((track) => track.key)).size, 30);
 assert.ok(playlist.every((track) => track.title && track.filename && track.group));
-for (const key of ['LUSAMINE', 'CYNTHIA_BW', 'CYNTHIA_DP', 'RED_GSC', 'RED_HGSS', 'BLUE_FRLG', 'STEVEN_ORAS', 'LEON_SWSH', 'MARNIE', 'MARNIE_FINAL', 'DIANTHA', 'NEMONA', 'NEMONA_FINAL', 'IONO', 'KIERAN', 'LACEY_BLUEBERRY', 'N_BW', 'BLUEBERRY_ELITE_FOUR']) {
+for (const key of ['LUSAMINE', 'CYNTHIA_BW', 'CYNTHIA_DP', 'RED_GSC', 'RED_HGSS', 'BLUE_FRLG', 'STEVEN_ORAS', 'LEON_SWSH', 'MARNIE', 'MARNIE_FINAL', 'DIANTHA', 'NEMONA', 'NEMONA_FINAL', 'IONO', 'KIERAN', 'LACEY_BLUEBERRY', 'N_BW', 'BLUEBERRY_ELITE_FOUR', 'PIQING_ELEGANT_ILLUSION']) {
     assert.ok(sandbox.BGM_TRACK_BY_KEY[key], `missing track ${key}`);
 }
-assert.equal(Object.keys(sandbox.BGM_VOLUME_CONFIG).length, 29);
+assert.equal(Object.keys(sandbox.BGM_VOLUME_CONFIG).length, 30);
 assert.ok(Object.values(sandbox.BGM_VOLUME_CONFIG).every((volume) => volume === 0.55));
 
 // Level based fallback
@@ -135,6 +135,8 @@ assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: 'Leon', id: 'g
 assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: 'Steven', id: 'generated_enemy' } })).key, 'STEVEN_ORAS');
 assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: 'Red', id: 'generated_enemy' } }), { previousTrack: 'RED_GSC' }).key, 'RED_HGSS');
 assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: 'Red', id: 'generated_enemy' } }), { previousTrack: 'RED_HGSS' }).key, 'RED_GSC');
+assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: 'Piqing', id: 'piqing' } })).key, 'PIQING_ELEGANT_ILLUSION');
+assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: 'Passerby', id: 'generated_enemy', bgm: 'PIQING_ELEGANT_ILLUSION' } })).key, 'PIQING_ELEGANT_ILLUSION');
 const blue = resolveBattleSelection(makeBattle({ trainer: { name: 'Blue', id: 'blue' } }));
 assert.equal(blue.key, 'BLUE_FRLG');
 assert.equal(blue.themeTitle, '青绿 · 宿敌决战');

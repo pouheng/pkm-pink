@@ -399,11 +399,17 @@ const NPCTriggerAliases = {
     nemona: ['Nemona', 'ネモ', '妮莫', '尼莫']
 };
 
+NPCTriggerAliases.piqing = ['Piqing', 'PiQing', '皮慶', '皮庆'];
+
 const SpriteAlias = {
     hex: 'hexmaniac-gen6',
     hexmaniac: 'hexmaniac-gen6',
     juliana: 'juliana-s',
     nemona: 'nemona-s'
+};
+
+const LocalTrainerSprites = {
+    piqing: '../shared/avatars/piqing.png'
 };
 
 const AvatarFixes = {
@@ -470,7 +476,9 @@ function getNpcPortraitSources(npcName) {
     const trainerSlug = SpriteAlias[trainerFull] || SpriteAlias[trainerBase] || trainerFull;
     const trainerBaseSlug = SpriteAlias[trainerBase] || trainerBase;
 
+    const localSprite = LocalTrainerSprites[trainerFull] || LocalTrainerSprites[trainerBase] || '';
     return [
+        localSprite,
         trainerSlug ? `https://play.pokemonshowdown.com/sprites/trainers/${trainerSlug}.png` : '',
         trainerBaseSlug && trainerBaseSlug !== trainerSlug ? `https://play.pokemonshowdown.com/sprites/trainers/${trainerBaseSlug}.png` : '',
         `${NPCAvatarBaseUrl}${avatarKey}.png`,

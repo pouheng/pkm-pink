@@ -606,6 +606,38 @@
       }
     }
 
+    async function handleHiddenReward(event, eventData) {
+      const requestId = eventData?.requestId || '';
+      const reward = eventData?.reward || 'piqing-zorua';
+      const source = eventData?.source || 'battle-sim';
+      try {
+        const result = await dispatchAction('event.piqingReward', { reward, source }, {
+          requestId,
+          suppressResult: true
+        });
+        const ok = result?.ok !== false;
+        postTypedResult(event, ok ? 'PKM_HIDDEN_REWARD_RESULT' : 'PKM_HIDDEN_REWARD_ERROR', {
+          ok,
+          requestId,
+          reward,
+          source,
+          ...(ok ? {} : { reason: result?.reason || result?.message || 'hidden_reward_failed' })
+        });
+        return result;
+      } catch (error) {
+        console.error(`${PLUGIN_NAME} hidden reward failed:`, error);
+        const result = {
+          ok: false,
+          requestId,
+          reward,
+          source,
+          reason: error?.message || String(error)
+        };
+        postTypedResult(event, 'PKM_HIDDEN_REWARD_ERROR', result);
+        return result;
+      }
+    }
+
     async function runAction(action, payload = {}, meta = {}) {
       const requestId = meta.requestId || '';
       const floorKey = meta.floorKey || getCurrentFloorKey();
@@ -889,6 +921,10 @@
       }
       if (data.type === 'PKM_SET_TAVERN_INPUT') {
         handleSetTavernInput(event, data);
+        return;
+      }
+      if (data.type === 'PKM_HIDDEN_REWARD') {
+        handleHiddenReward(event, data);
         return;
       }
       if (data.type === 'PKM_TAVERN_NOTICE') {

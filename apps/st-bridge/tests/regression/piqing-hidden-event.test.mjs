@@ -1,0 +1,209 @@
+import assert from 'node:assert/strict';
+import { access, readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { test } from 'node:test';
+import vm from 'node:vm';
+import {
+  ST_BRIDGE_ROOT,
+  clone,
+  createRuntimeSandbox,
+  loadCommonRuntime,
+  runScript
+} from '../helpers/load-pack-runtime.mjs';
+
+async function loadPiqingData() {
+  const file = path.resolve(ST_BRIDGE_ROOT, 'packs/pkm-main/data/piqing.mvuz.js');
+  const source = await readFile(file, 'utf8');
+  const sandbox = { window: {} };
+  vm.runInNewContext(source, sandbox, { filename: 'piqing.mvuz.js' });
+  return sandbox.PKM_PIQING_DATA;
+}
+
+async function createBattleFrontend(state) {
+  const context = createRuntimeSandbox({ messages: [{ message_id: 1, message: '' }] });
+  await loadCommonRuntime(context, 'main');
+  await runScript(context, 'packs/pkm-common/battle-frontend.mvuz.js');
+  const ctx = context.PKMCommonRuntime.createPackContext({
+    product: 'main',
+    pluginName: '[Piqing Hidden Event Test]',
+    version: 'test',
+    schemaRuntimeName: 'PKMMainSchemaRuntime',
+    pokemonMode: 'avs'
+  });
+  const stateService = {
+    async loadState() {
+      return clone(state, {});
+    }
+  };
+  return context.PKMCommonRuntime.createBattleFrontend(ctx, stateService, {});
+}
+
+test('Piqing hidden event data defines the double battle team and reward', async () => {
+  const data = await loadPiqingData();
+  assert.ok(data);
+  assert.equal(data.id, 'piqing');
+  assert.equal(data.name_cn, '皮慶');
+  assert.equal(data.location.displayX, -22);
+  assert.equal(data.location.displayY, 22);
+  assert.equal(data.location.gx, 4);
+  assert.equal(data.location.gy, 4);
+  assert.equal(data.bgm, 'PIQING_ELEGANT_ILLUSION');
+  assert.equal(data.bgmTitle, '決戰，優雅的幻覺！');
+
+  const battle = data.battle;
+  assert.equal(battle.battle_type, 'double');
+  assert.equal(battle.difficulty, 'expert');
+  const entrant = battle.p2.entrants[0];
+  assert.equal(entrant.name, '皮慶');
+  assert.equal(entrant.id, 'piqing');
+  assert.equal(entrant.bgm, 'PIQING_ELEGANT_ILLUSION');
+  assert.equal(entrant.party.length, 6);
+  assert.equal(entrant.party.map((p) => p.name).join(','), 'Excadrill,Tyranitar,Zoroark,Gyarados,Gardevoir,Corviknight');
+
+  const zoroark = entrant.party.find((p) => p.name === 'Zoroark');
+  assert.equal(zoroark.shiny, true);
+  assert.equal(zoroark.ability, 'Illusion');
+  const gardevoir = entrant.party.find((p) => p.name === 'Gardevoir');
+  assert.equal(gardevoir.mechanic, 'mega');
+  assert.equal(gardevoir.item, 'Gardevoirite');
+  assert.equal(entrant.party.filter((p) => p.mechanic === 'mega').length, 1);
+  for (const pokemon of entrant.party) {
+    assert.ok(pokemon.lv >= 70 && pokemon.lv <= 80);
+    assert.equal(pokemon.moves.length, 4);
+  }
+
+  const reward = data.rewardPokemon;
+  assert.equal(reward.name, 'Zorua');
+  assert.equal(reward.species, 'Zorua');
+  assert.equal(reward.lv, 5);
+  assert.equal(reward.ability, 'Illusion');
+  assert.equal(reward.quality, 'perfect');
+  assert.deepEqual(
+    Object.keys(reward.stats_meta.ivs).map((key) => reward.stats_meta.ivs[key]),
+    [31, 31, 31, 31, 31, 31]
+  );
+  assert.ok(String(reward.notes).includes(data.rewardMarker));
+});
+
+test('Piqing battle JSON keeps double format, illusion shiny, Mega Gardevoir and theme music', async () => {
+  const data = await loadPiqingData();
+  const battleFrontend = await createBattleFrontend({
+    settings: {},
+    player: { name: 'Tester', unlocks: {}, proficiency: 0, bonds: {} },
+    party: {
+      slots: [
+        {
+          slot: 1,
+          name: 'Pikachu',
+          species: 'Pikachu',
+          lv: 75,
+          quality: 'high',
+          gender: 'M',
+          ability: 'Static',
+          moves: ['Thunderbolt', 'Quick Attack', 'Iron Tail', 'Protect'],
+          stats_meta: { ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 }, ev_level: 0 }
+        }
+      ]
+    },
+    box: { boxes: [{ id: 'box_01', name: 'Box 1', slots: [] }], indexes: {} },
+    world: {},
+    npcs: { records: {} }
+  });
+
+  const battleJson = await battleFrontend.buildBattleJson(clone(data.battle, {}));
+  assert.equal(battleJson.battle_type, 'double');
+  assert.equal(battleJson.enemy.name, '皮慶');
+  assert.equal(battleJson.enemy.id, 'piqing');
+  assert.equal(battleJson.enemy.bgm, 'PIQING_ELEGANT_ILLUSION');
+  assert.equal(battleJson.enemy.tier, 4);
+  assert.equal(battleJson.party.length, 6);
+  assert.equal(battleJson.party[2].name, 'Zoroark');
+  assert.equal(battleJson.party[2].shiny, true);
+  assert.equal(battleJson.party[4].name, 'Gardevoir');
+  assert.equal(battleJson.party[4].mechanic, 'mega');
+  assert.equal(battleJson.enemy.unlocks.enable_mega, true);
+  assert.equal(battleJson.player.name, 'Tester');
+});
+
+test('Piqing is gated behind the exact northwest map tile and hidden NPC record', async () => {
+  const mapData = JSON.parse(await readFile(path.resolve(ST_BRIDGE_ROOT, '../dashboard-main/map/data/mapdata.json'), 'utf8'));
+  const level = mapData.levels[0];
+  assert.ok(level.pxWid >= 52 * 16 && level.pxHei >= 52 * 16);
+  // (4,4) is a real far-northwest land tile (Rocky_Mountain), not a facility or route.
+  const surfaceLayer = level.layerInstances.find((layer) => layer.__identifier === 'Surface');
+  assert.equal(surfaceLayer.intGridCsv[4 * 52 + 4], 26);
+
+  const mainSchema = await readFile(path.resolve(ST_BRIDGE_ROOT, 'packs/pkm-main/pkm-main-schema.js'), 'utf8');
+  const defaultRecords = mainSchema.slice(mainSchema.indexOf('const DEFAULT_NPC_RECORDS'), mainSchema.indexOf('};', mainSchema.indexOf('const DEFAULT_NPC_RECORDS')));
+  assert.ok(!/piqing/i.test(defaultRecords), 'piqing must not be in the default NPC records');
+  for (const variant of ['v-mian', 'v-universal']) {
+    const initvar = await readFile(path.resolve(ST_BRIDGE_ROOT, `../../ST/${variant}/init/initvar.txt`), 'utf8');
+    assert.ok(!/piqing|皮慶|皮庆/i.test(initvar), `${variant} initvar must not preload piqing`);
+  }
+
+  const npcData = await readFile(path.resolve(ST_BRIDGE_ROOT, 'packs/pkm-main/data/npc-data.mvuz.js'), 'utf8');
+  assert.match(npcData, /'piqing':\s*\[/);
+  const piqingAddon = npcData.slice(npcData.indexOf('piqing: {', npcData.indexOf('const NPC_ADDON_DATA')));
+  assert.ok(piqingAddon.length > 0);
+  const addonBlock = piqingAddon.slice(0, piqingAddon.indexOf('love_thresholds'));
+  assert.ok(!/^\s*zone_affinity\s*:/m.test(addonBlock), 'piqing must not join zone NPC lists');
+
+  const manifest = JSON.parse(await readFile(path.resolve(ST_BRIDGE_ROOT, 'manifest.json'), 'utf8'));
+  const mainScripts = manifest.packs['pkm-main'].scripts.map((script) => script.url);
+  const dataIndex = mainScripts.indexOf('./packs/pkm-main/data/piqing.mvuz.js');
+  const pluginIndex = mainScripts.indexOf('./packs/pkm-main/pkm-tavern-plugin.mvuz.js');
+  assert.ok(dataIndex >= 0 && dataIndex < pluginIndex);
+
+  const game = await readFile(path.resolve(ST_BRIDGE_ROOT, '../dashboard-main/map/game.js'), 'utf8');
+  assert.match(game, /window\.PKM_HIDDEN_MAP_EVENTS/);
+  assert.match(game, /displayX:\s*-22,\s*displayY:\s*22/);
+  assert.match(game, /window\.getHiddenMapEventAt = function/);
+  assert.match(game, /hiddenEvent:\s*hiddenEvent \? hiddenEvent\.id : undefined/);
+
+  const tactical = await readFile(path.resolve(ST_BRIDGE_ROOT, '../dashboard-main/map/tacticalView.js'), 'utf8');
+  assert.match(tactical, /window\.getHiddenMapEventAt\(toInfo\)/);
+  assert.match(tactical, /hiddenEvent:\s*hiddenEvent && hiddenEvent\.id/);
+
+  const app = await readFile(path.resolve(ST_BRIDGE_ROOT, '../dashboard-main/app.js'), 'utf8');
+  assert.match(app, /data\?\.hiddenEvent === 'piqing'/);
+  assert.match(app, /postPkmAction\('event\.piqingEncounter'/);
+  assert.match(app, /LocalTrainerSprites[\s\S]*piqing/);
+});
+
+test('Piqing runtime wiring covers NPC trigger, battle launch, rewards and wrap forwarding', async () => {
+  const plugin = await readFile(path.resolve(ST_BRIDGE_ROOT, 'packs/pkm-main/pkm-tavern-plugin.mvuz.js'), 'utf8');
+  assert.match(plugin, /'event\.piqingEncounter'/);
+  assert.match(plugin, /'event\.piqingReward'/);
+  assert.match(plugin, /hasPiqingReward\(draft, marker\)/);
+  assert.match(plugin, /triggerBattle\(piqing\.battle/);
+
+  const bootstrap = await readFile(path.resolve(ST_BRIDGE_ROOT, 'packs/pkm-common/bootstrap.mvuz.js'), 'utf8');
+  assert.match(bootstrap, /async triggerBattle\(aiBattleData, options = \{\}\)/);
+  assert.match(bootstrap, /narrative/);
+
+  const host = await readFile(path.resolve(ST_BRIDGE_ROOT, 'packs/pkm-common/dashboard-host.mvuz.js'), 'utf8');
+  assert.match(host, /PKM_HIDDEN_REWARD/);
+  assert.match(host, /event\.piqingReward/);
+
+  const logFilter = await readFile(path.resolve(ST_BRIDGE_ROOT, '../battle-sim/systems/log-filter.js'), 'utf8');
+  assert.match(logFilter, /maybeSendPiqingReward/);
+  assert.match(logFilter, /trainerId !== 'piqing'/);
+  assert.match(logFilter, /piqing-zorua/);
+
+  const battleIndex = await readFile(path.resolve(ST_BRIDGE_ROOT, '../battle-sim/index.js'), 'utf8');
+  assert.match(battleIndex, /maybeSendPiqingReward\(result\)/);
+  assert.match(battleIndex, /皮慶的謝禮/);
+
+  for (const file of ['ST/regex/BATTLE.html', 'ST/regex/local/BATTLE.local.html']) {
+    const wrapper = await readFile(path.resolve(ST_BRIDGE_ROOT, '../..', file), 'utf8');
+    assert.match(wrapper, /PKM_HIDDEN_REWARD/);
+    assert.match(wrapper, /PKM_HIDDEN_REWARD_RESULT/);
+  }
+
+  const bgm = await readFile(path.resolve(ST_BRIDGE_ROOT, '../battle-sim/systems/bgm-system.js'), 'utf8');
+  assert.match(bgm, /PIQING_ELEGANT_ILLUSION/);
+  assert.match(bgm, /決戰，優雅的幻覺！/);
+  await access(path.resolve(ST_BRIDGE_ROOT, '../battle-sim/data/bgm/opp_piqing_elegant_illusion.mp3'));
+  await access(path.resolve(ST_BRIDGE_ROOT, '../battle-sim/data/avatar/piqing.png'));
+  await access(path.resolve(ST_BRIDGE_ROOT, '../shared/avatars/piqing.png'));
+});

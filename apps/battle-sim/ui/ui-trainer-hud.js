@@ -44,13 +44,16 @@ const AVATAR_LIBRARY = [
     'skyla',
     'iris',
     'nemona',
-    'leon'
+    'leon',
+    'piqing'
 ];
 
 const AVATAR_ALIAS_MAP = {
     hex: 'hexmaniac',
     leonultimate: 'leon',
-    leonchampion: 'leon'
+    leonchampion: 'leon',
+    '皮慶': 'piqing',
+    '皮庆': 'piqing'
 };
 
 const NORMALIZED_AVATARS = AVATAR_LIBRARY.map(name => ({

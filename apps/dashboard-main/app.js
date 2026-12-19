@@ -708,11 +708,18 @@ const SpriteAlias = {
     'nemona': 'nemona-s'
 };
 
+const LocalTrainerSprites = {
+    'piqing': '../shared/avatars/piqing.png'
+};
+
 function getTrainerSprite(npcName) {
     if (!npcName) {
         return 'https://img.pokemondb.net/sprites/black-white/anim/normal/unown-q.gif';
     }
     let slug = npcName.toLowerCase().trim();
+    if (LocalTrainerSprites[slug]) {
+        return LocalTrainerSprites[slug];
+    }
     if (SpriteAlias[slug]) {
         slug = SpriteAlias[slug];
     }
@@ -1607,7 +1614,7 @@ window.openMapSystem = function() {
         
         // 使用外部文件加载（更稳定）
         console.log('[PKM] 加载 MAP 文件');
-        iframe.src = 'map/index.html?v=20261219-rideable';
+        iframe.src = 'map/index.html?v=20261219-piqing';
         iframe.onload = function() {
             setupMapCallbacks(iframe);
             if (typeof syncDashboardPerformanceMode === 'function') syncDashboardPerformanceMode(db);
@@ -1731,6 +1738,21 @@ async function handleMapJourneyConfirm(data) {
                 reason: 'mapJourney',
                 inject: true
             });
+        }
+        if (data?.hiddenEvent === 'piqing') {
+            const actionResult = await postPkmAction('event.piqingEncounter', {
+                source,
+                location: {
+                    x: location.x,
+                    y: location.y,
+                    region: location.region || getRegionByCoords(location.x, location.y)
+                }
+            }, { timeoutMs: 15000 });
+            if (actionResult && actionResult.ok === false) {
+                throw new Error(actionResult.message || actionResult.reason || '隱藏事件觸發失敗');
+            }
+            showDashboardNotice('HIDDEN ENCOUNTER', '西北盡頭的風雪中，有人靜靜等著。', true);
+            return;
         }
         await postTavernInput(inputText, { source });
         showDashboardNotice(noticeTitle, noticeMessage, true);

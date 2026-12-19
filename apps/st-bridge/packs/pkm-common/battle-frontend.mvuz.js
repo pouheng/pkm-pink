@@ -863,6 +863,7 @@
           clampNumber(dbResult?.trainerProficiency, 0, 255, 0)
         ),
         unlocks,
+        bgm: src.bgm || src.music || src.theme || src.bgmKey || null,
         lines: src.lines || null
       };
     }
@@ -1211,6 +1212,10 @@
           type: aiEnemy.type || battleData.enemy_type || 'generated_trainer',
           name: resolveSideName(aiEnemy, battleData.enemy_name || 'Opponent'),
           trainerProficiency: clampNumber(aiEnemy.trainerProficiency, 0, 255, 0),
+          ...(aiEnemy.tier || battleData.tier ? { tier: aiEnemy.tier || battleData.tier } : {}),
+          ...(aiEnemy.bgm || aiEnemy.music || aiEnemy.theme || aiEnemy.bgmKey
+            ? { bgm: aiEnemy.bgm || aiEnemy.music || aiEnemy.theme || aiEnemy.bgmKey }
+            : {}),
           lines: aiEnemy.lines || null,
           unlocks: Object.values(enemyUnlocks).some(Boolean) ? enemyUnlocks : (isObject(aiEnemy.unlocks) ? aiEnemy.unlocks : null)
         },

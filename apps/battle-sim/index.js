@@ -4480,6 +4480,10 @@ window.clearCommandEffects = clearCommandEffects;
 function battleEndSequence(result) {
     battle.phase = 'ended';
     battle.locked = true;
+
+    if (typeof window.maybeSendPiqingReward === 'function') {
+        try { window.maybeSendPiqingReward(result); } catch (error) { console.warn('[PIQING] reward hook failed', error); }
+    }
     
     // === BGM 处理 ===
     const isTrainer = battle.trainer && battle.trainer.id !== 'wild';
@@ -4716,6 +4720,9 @@ function generateBattleReport(result) {
 
     if (result === 'win' && battle.trainer?.lines?.lose) {
         rows.push(`- 敌方败退台词："${battle.trainer.lines.lose}"`);
+        if (String(battle.trainer?.id || '').toLowerCase() === 'piqing') {
+            rows.push('- 隐藏彩蛋：皮慶沉默片刻，露出一絲罕見的笑意，認為與玩家有緣，將一隻 Lv.5 滿個體索羅亞託付給玩家（備註：皮慶的謝禮；已由系統寫入隊伍或盒子，若存檔尚未出現再依此補發一次）。');
+        }
     } else if (result === 'escape' && battle.trainer?.lines?.escape) {
         rows.push(`- 敌方离场赠言："${battle.trainer.lines.escape}"`);
     } else if (result === 'loss' && battle.trainer?.lines?.win) {

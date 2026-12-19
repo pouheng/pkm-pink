@@ -62,7 +62,7 @@ const LOCAL_RESOURCE_FILES = {
     avatars: [
         'akari', 'bea', 'cynthia', 'dawn', 'erika', 'gloria', 'hexmaniac', 'iono',
         'irida', 'juliana', 'lana', 'lillie', 'lusamine', 'mallow', 'marnie', 'nessa',
-        'rosa', 'roxie', 'selene', 'serena', 'sonia'
+        'rosa', 'roxie', 'selene', 'serena', 'sonia', 'piqing'
     ]
 };
 

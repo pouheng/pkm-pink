@@ -1169,7 +1169,9 @@ const TacticalSystem = {
             this.imgCache[imgKey] = { loaded: false, img };
             img.onload = () => { this.imgCache[imgKey].loaded = true; };
             img.onerror = () => { this.imgCache[imgKey].img.src = FALLBACK_AVATAR; };
-            img.src = `${NPC_BASE_URL}${imgKey}.png`;
+            img.src = imgKey === 'piqing'
+                ? '../../shared/avatars/piqing.png'
+                : `${NPC_BASE_URL}${imgKey}.png`;
         }
 
         const PLATE_H = 34;
@@ -2098,11 +2100,12 @@ const TacticalSystem = {
         });
     },
 
-    _sendMovementConfirm: function(text, toInfo) {
+    _sendMovementConfirm: function(text, toInfo, hiddenEvent) {
         if (!toInfo) return false;
         return this._postDashboardMessage({
             type: 'PKM_MAP_JOURNEY_CONFIRM',
             text,
+            hiddenEvent: hiddenEvent && hiddenEvent.id ? hiddenEvent.id : undefined,
             source: 'dashboard-main:map-tactical',
             noticeTitle: 'RELOCATION READY',
             noticeMessage: '战术移动提示已写入酒馆输入栏',
@@ -2869,7 +2872,10 @@ const TacticalSystem = {
         if (this._movementTarget.gx !== target.gx || this._movementTarget.gy !== target.gy) return;
         
         const inputText = this._generateMoveChangeText(fromInfo, toInfo, choice.mode);
-        this._sendMovementConfirm(inputText, toInfo);
+        const hiddenEvent = typeof window.getHiddenMapEventAt === 'function'
+            ? window.getHiddenMapEventAt(toInfo)
+            : null;
+        this._sendMovementConfirm(inputText, toInfo, hiddenEvent);
         
         // 显示弹窗通知
         this._showMoveNotification(fromInfo, toInfo);

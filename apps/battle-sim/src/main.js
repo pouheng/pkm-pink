@@ -38,7 +38,7 @@ import '../mechanics/clash-system.js';
 import '../ui/ui-renderer.js';
 import '../ui/ui-sprites.js';
 import '../ui/sprite-duplicate-fix.js';
-import '../ui/ui-trainer-hud.js';
+import '../ui/ui-trainer-hud.js?v=20261219-piqing';
 import '../ui/ui-menus.js';
 import '../ui/creative-panel.js';
 
@@ -49,10 +49,10 @@ import '../../shared/translations.js';
 import '../systems/environment-overlay.js';  // 环境图层系统 (需在 data-loader 之前)
 import '../systems/data-loader.js';
 import '../systems/catch-system.js';
-import '../systems/bgm-system.js?v=20261218-playlist-v6';
+import '../systems/bgm-system.js?v=20261219-piqing';
 import '../ui/bgm-playlist.js?v=20261217-playlist-v2';
 import '../systems/audio-manager.js';
-import '../systems/preloader.js';
+import '../systems/preloader.js?v=20261219-piqing';
 import '../systems/growth-system.js';
 import '../systems/pp-system.js';
 
@@ -87,11 +87,11 @@ import '../cmd/mechanics.js';
 // ============================================
 // 9. 主入口
 // ============================================
-import '../index.js';
+import '../index.js?v=20261219-piqing';
 
 // ============================================
 // 9. 日志清洗与复制系统
 // ============================================
-import '../systems/log-filter.js';
+import '../systems/log-filter.js?v=20261219-piqing';
 
 console.log('[Vite] 所有模块加载完成');

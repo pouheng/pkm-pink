@@ -923,6 +923,70 @@ function showTavernInputError(error) {
     alert(message);
 }
 
+// ============================================
+// 【隐藏彩蛋奖励：皮慶的索罗亚】
+// ============================================
+let hiddenRewardRequestSeq = 0;
+const pendingHiddenRewardRequests = new Map();
+
+function handleHiddenRewardResultMessage(event) {
+    const data = event?.data;
+    if (!data || (data.type !== 'PKM_HIDDEN_REWARD_RESULT' && data.type !== 'PKM_HIDDEN_REWARD_ERROR')) return;
+    const requestId = data.requestId || '';
+    const pending = requestId ? pendingHiddenRewardRequests.get(requestId) : null;
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    pendingHiddenRewardRequests.delete(requestId);
+    if (data.type === 'PKM_HIDDEN_REWARD_RESULT' && data.ok !== false) {
+        pending.resolve(data);
+    } else {
+        const error = new Error(data.message || data.reason || 'Hidden reward failed');
+        error.result = data;
+        pending.reject(error);
+    }
+}
+
+window.addEventListener('message', handleHiddenRewardResultMessage);
+
+function postHiddenReward(reward, source) {
+    if (!window.parent || window.parent === window) {
+        return Promise.reject(new Error('Hidden reward bridge is unavailable'));
+    }
+    const requestId = `pkm-hidden-reward-${Date.now()}-${++hiddenRewardRequestSeq}`;
+    const message = {
+        type: 'PKM_HIDDEN_REWARD',
+        requestId,
+        reward: reward || 'piqing-zorua',
+        source: source || 'battle-sim:piqing'
+    };
+    return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+            pendingHiddenRewardRequests.delete(requestId);
+            reject(new Error('Hidden reward request timed out'));
+        }, 12000);
+        pendingHiddenRewardRequests.set(requestId, { resolve, reject, timer });
+        try {
+            window.parent.postMessage(message, '*');
+        } catch (error) {
+            clearTimeout(timer);
+            pendingHiddenRewardRequests.delete(requestId);
+            reject(error);
+        }
+    });
+}
+
+function maybeSendPiqingReward(result) {
+    const battle = window.battle;
+    if (!battle || result !== 'win') return;
+    const trainerId = String(battle.trainer?.id || '').toLowerCase();
+    if (trainerId !== 'piqing') return;
+    postHiddenReward('piqing-zorua', 'battle-sim:piqing').catch((error) => {
+        console.warn('[PIQING] hidden reward request failed:', error);
+    });
+}
+
+window.maybeSendPiqingReward = maybeSendPiqingReward;
+
 /**
  * 仅输出战斗结果摘要
  */
