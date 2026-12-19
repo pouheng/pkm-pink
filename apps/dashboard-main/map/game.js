@@ -93,6 +93,7 @@ window.buildMapTravelPlan = function(fromCtx, toCtx, travelMode) {
         to: toCtx,
         party: state.party || {},
         bag: state.bag || {},
+        pokedex: window.POKEDEX,
         levelData: window.levelData,
         mode: travelMode || 'auto'
     });
@@ -179,6 +180,7 @@ window.openMapTravelChoiceDialog = function(options) {
         to: opts.toCtx || {},
         party: state.party || {},
         bag: state.bag || {},
+        pokedex: window.POKEDEX,
         levelData: window.levelData
     };
     var optionsList = typeof planner.buildTravelOptions === 'function'

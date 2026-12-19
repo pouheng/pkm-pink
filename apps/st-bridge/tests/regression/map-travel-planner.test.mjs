@@ -7,8 +7,11 @@ import { ST_BRIDGE_ROOT } from '../helpers/load-pack-runtime.mjs';
 
 async function loadPlanner() {
   const file = path.resolve(ST_BRIDGE_ROOT, '../dashboard-main/map/transport-planner.js');
-  const source = await readFile(file, 'utf8');
+  const pokedexFile = path.resolve(ST_BRIDGE_ROOT, '../shared/pokedex-data.js');
+  const [source, pokedexSource] = await Promise.all([readFile(file, 'utf8'), readFile(pokedexFile, 'utf8')]);
   const sandbox = { window: {} };
+  vm.runInNewContext(pokedexSource, sandbox, { filename: 'pokedex-data.js' });
+  sandbox.window.POKEDEX = sandbox.POKEDEX;
   vm.runInNewContext(source, sandbox, { filename: 'transport-planner.js' });
   return sandbox.window.PKMMapTransport;
 }
@@ -289,6 +292,54 @@ test('travel choice options list available modes and gate bicycle on ownership',
   assert.equal(bareModes.join(','), 'auto,walk,transit');
 });
 
+test('rideable Pokémon use size thresholds with explicit small exceptions', async () => {
+  const planner = await loadPlanner();
+  assert.equal(planner.RIDE_MIN_HEIGHT_M, 1.0);
+  assert.equal(planner.RIDE_MIN_WEIGHT_KG, 30);
+  assert.equal(planner.isRideablePokemon({ name: 'Groudon' }), true);
+  assert.equal(planner.isRideablePokemon({ name: 'Charizard' }), true);
+  assert.equal(planner.isRideablePokemon({ name: 'Snorlax' }), true);
+  assert.equal(planner.isRideablePokemon({ name: 'Ivysaur' }), true);
+  assert.equal(planner.isRideablePokemon({ name: 'Bulbasaur' }), false);
+  assert.equal(planner.isRideablePokemon({ name: 'Pikachu' }), false);
+  assert.equal(planner.isRideablePokemon({ name: 'Pidgey' }), false);
+  assert.equal(planner.isRideablePokemon({ name: 'Drifloon' }), true);
+  assert.equal(planner.isRideablePokemon({ name: '飄飄球' }), true);
+  assert.equal(planner.isRideablePokemon({ species: 'Drifloon', nickname: '小飄' }), true);
+
+  const party = {
+    slot1: { name: 'Pikachu', species: 'Pikachu' },
+    slot2: { name: 'Drifloon', species: 'Drifloon' },
+    slot3: { name: 'Groudon', species: 'Groudon' }
+  };
+  assert.equal(planner.findRideUser(party).name, 'Drifloon');
+  assert.equal(planner.findRideUser({
+    slot1: { name: 'Groudon', species: 'Groudon', hp: 0 },
+    slot2: { name: 'Pikachu', species: 'Pikachu' },
+    slot3: { name: 'Charizard', species: 'Charizard' }
+  }).name, 'Charizard');
+  assert.equal(planner.findRideUser({ slot1: { name: 'Pikachu', species: 'Pikachu' } }), null);
+
+  const smallOnly = planner.planTravel({
+    from: point(0, 0),
+    to: point(6, 0),
+    party: { slot1: { name: 'Pikachu', species: 'Pikachu' } },
+    bag: {},
+    stations: []
+  });
+  assert.equal(smallOnly.rideAvailable, false);
+  assert.equal(smallOnly.mode, 'walk');
+
+  const options = planner.buildTravelOptions({
+    from: point(0, 0),
+    to: point(6, 0),
+    party: { slot1: { name: 'Pikachu', species: 'Pikachu' } },
+    bag: {},
+    stations: []
+  });
+  assert.equal(Array.from(options, (item) => String(item.mode)).join(','), 'auto,walk');
+});
+
 test('travel time estimates include transit access walking and waiting', async () => {
   const planner = await loadPlanner();
   assert.equal(planner.formatDurationText(0), '0 分鐘');
@@ -332,7 +383,7 @@ test('map prompts include the travel plan and receive party and bag state', asyn
   assert.ok(plannerIndex < mapIndex.indexOf('game.js'));
   assert.match(mapIndex, /id="travel-choice-modal"/);
   assert.match(mapIndex, /id="travel-choice-select"/);
-  assert.match(mapIndex, /transport-planner\.js\?v=20261219-travel-min-time/);
+  assert.match(mapIndex, /transport-planner\.js\?v=20261219-rideable/);
 
   const game = await readFile(path.resolve(ST_BRIDGE_ROOT, '../dashboard-main/map/game.js'), 'utf8');
   assert.match(game, /appendMapTravelPlan\(lines, fromCtx, toCtx, travelMode\)/);
@@ -345,6 +396,7 @@ test('map prompts include the travel plan and receive party and bag state', asyn
   assert.match(game, /generateJourneyNarrative\(travelMode\)/);
   assert.match(game, /generateMovePrompt\(fromCtx, toCtx, travelMode\)/);
   assert.match(game, /await window\.openMapTravelChoiceDialog/);
+  assert.match(game, /pokedex: window\.POKEDEX/);
 
   const tactical = await readFile(path.resolve(ST_BRIDGE_ROOT, '../dashboard-main/map/tacticalView.js'), 'utf8');
   assert.match(tactical, /window\.buildMapTravelPlan\(fromInfo, toInfo, travelMode\)/);
@@ -354,5 +406,5 @@ test('map prompts include the travel plan and receive party and bag state', asyn
   const app = await readFile(path.resolve(ST_BRIDGE_ROOT, '../dashboard-main/app.js'), 'utf8');
   assert.match(app, /party,/);
   assert.match(app, /bag: bagItems/);
-  assert.match(app, /map\/index\.html\?v=20261219-travel-min-time/);
+  assert.match(app, /map\/index\.html\?v=20261219-rideable/);
 });

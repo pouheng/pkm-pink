@@ -82,6 +82,16 @@
 
     const VALID_MODES = ['auto', 'walk', 'bike', 'fly', 'ride', 'transit'];
 
+    const RIDE_MIN_HEIGHT_M = 1.0;
+    const RIDE_MIN_WEIGHT_KG = 30;
+
+    // 體型未達門檻但可騎乘的特例（可用英文物種名或中文名）。
+    const RIDEABLE_EXCEPTIONS = [
+        'drifloon',
+        '飄飄球',
+        '飘飘球'
+    ];
+
     function toDisplayCoords(gx, gy) {
         let x = gx - MAP_CENTER_X;
         if (x >= 0) x += 1;
@@ -232,7 +242,73 @@
         return null;
     }
 
-    function findRideUser(party) {
+    function resolvePokedex(pokedex) {
+        if (pokedex && typeof pokedex === 'object') return pokedex;
+        if (root && root.POKEDEX && typeof root.POKEDEX === 'object') return root.POKEDEX;
+        if (typeof POKEDEX !== 'undefined' && POKEDEX && typeof POKEDEX === 'object') return POKEDEX;
+        return null;
+    }
+
+    function pokedexCandidateNames(pkm) {
+        if (!pkm || typeof pkm !== 'object') return [];
+        const primary = [pkm.species, pkm.name, pkm.id]
+            .map(function (value) { return String(value == null ? '' : value).trim(); })
+            .filter(Boolean);
+        if (primary.length) return primary;
+        return [pkm.nickname]
+            .map(function (value) { return String(value == null ? '' : value).trim(); })
+            .filter(Boolean);
+    }
+
+    function findPokedexEntry(pkm, pokedex) {
+        const dex = resolvePokedex(pokedex);
+        if (!dex) return null;
+        const candidates = pokedexCandidateNames(pkm);
+        for (const candidate of candidates) {
+            const raw = candidate.toLowerCase();
+            const norm = raw.replace(/[^a-z0-9]/g, '');
+            if (norm && dex[norm]) return dex[norm];
+            if (dex[raw]) return dex[raw];
+        }
+        for (const candidate of candidates) {
+            const raw = candidate.toLowerCase();
+            const norm = raw.replace(/[^a-z0-9]/g, '');
+            for (const key of Object.keys(dex)) {
+                const entry = dex[key];
+                if (!entry || !entry.name) continue;
+                const entryName = String(entry.name).toLowerCase();
+                if (entryName === raw || entryName.replace(/[^a-z0-9]/g, '') === norm) {
+                    return entry;
+                }
+            }
+        }
+        return null;
+    }
+
+    function isRideablePokemon(pkm, pokedex) {
+        if (!pkm || typeof pkm !== 'object') return false;
+        const candidateNames = pokedexCandidateNames(pkm);
+        if (!candidateNames.length) return false;
+
+        const isException = candidateNames.some(function (name) {
+            const norm = normalizeLookup(name);
+            return norm && RIDEABLE_EXCEPTIONS.indexOf(norm) >= 0;
+        });
+        if (isException) return true;
+
+        const dex = resolvePokedex(pokedex);
+        if (!dex) return true;
+        const entry = findPokedexEntry(pkm, dex);
+        if (!entry) return false;
+        const heightm = finiteNumber(entry.heightm);
+        const weightkg = finiteNumber(entry.weightkg);
+        if (heightm == null && weightkg == null) return true;
+        if (heightm != null && heightm >= RIDE_MIN_HEIGHT_M) return true;
+        if (weightkg != null && weightkg >= RIDE_MIN_WEIGHT_KG) return true;
+        return false;
+    }
+
+    function findRideUser(party, pokedex) {
         const list = listParty(party);
         for (const pkm of list) {
             if (!pkm || typeof pkm !== 'object') continue;
@@ -240,7 +316,11 @@
             if (hp != null && hp <= 0) continue;
             const name = String(pkm.nickname || pkm.name || pkm.species || pkm.id || '').trim();
             if (!name) continue;
-            return { name };
+            if (!isRideablePokemon(pkm, pokedex)) continue;
+            return {
+                name,
+                species: String(pkm.species || pkm.name || pkm.id || '').trim()
+            };
         }
         return null;
     }
@@ -360,8 +440,9 @@
         const distance = distanceBetween(from, to);
         const party = opts.party || {};
         const bag = opts.bag || {};
+        const pokedex = resolvePokedex(opts.pokedex);
         const flyUser = findFlyUser(party);
-        const rideUser = findRideUser(party);
+        const rideUser = findRideUser(party, pokedex);
         const bicycle = hasBicycle(bag);
         const stations = Array.isArray(opts.stations) ? opts.stations : extractStations(opts.levelData);
         const requestedMode = normalizeRequestedMode(opts.mode);
@@ -592,6 +673,9 @@
         NETWORKS,
         TIME_RULES,
         MODE_LABELS,
+        RIDE_MIN_HEIGHT_M,
+        RIDE_MIN_WEIGHT_KG,
+        RIDEABLE_EXCEPTIONS,
         toDisplayCoords,
         extractStations,
         listParty,
@@ -599,6 +683,7 @@
         isFlyMoveName,
         findFlyUser,
         findRideUser,
+        isRideablePokemon,
         hasBicycle,
         distanceBetween,
         chooseTransit,
