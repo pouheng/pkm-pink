@@ -236,6 +236,27 @@
     return isObject(ROOT.PKM_POKEMON_DATA) ? ROOT.PKM_POKEMON_DATA : null;
   }
 
+  function getLearnsetData() {
+    return isObject(ROOT.PKM_LEARNSETS) ? ROOT.PKM_LEARNSETS : null;
+  }
+
+  function lookupSpeciesLearnset(name) {
+    const data = getLearnsetData();
+    if (!data || !isObject(data.species)) return null;
+    const key = normalizeSpeciesLookupKey(name);
+    if (!key) return null;
+    let entry = data.species[key] || null;
+    if (!entry && isObject(data.aliases) && data.aliases[key]) {
+      entry = data.species[data.aliases[key]] || null;
+    }
+    if (!entry || !Array.isArray(entry.all)) return null;
+    return {
+      all: entry.all.filter((id) => typeof id === 'string' && id),
+      levels: isObject(entry.levels) ? entry.levels : {},
+      moveNames: isObject(data.moves) ? data.moves : {}
+    };
+  }
+
   function normalizeSpeciesLookupKey(value) {
     return normalizeString(value, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
   }
@@ -303,6 +324,45 @@
   }
 
   function generateRandomMoves(name, level = 5, rng = Math.random) {
+    const picked = [];
+    const addFrom = (pool) => {
+      if (!Array.isArray(pool) || !pool.length) return false;
+      const available = pool.filter((move) => typeof move === 'string' && move && !picked.includes(move));
+      if (!available.length) return false;
+      picked.push(randomPick(available, rng));
+      return true;
+    };
+
+    // Prefer the species' own legal learnset (level-up first, then any legal move).
+    const learnset = lookupSpeciesLearnset(name);
+    if (learnset) {
+      const targetLevel = clampNumber(level, 1, 100, 5);
+      const legalNames = [];
+      const levelNames = [];
+      for (const moveId of learnset.all) {
+        const moveName = learnset.moveNames[moveId] || moveId;
+        if (moveName && !legalNames.includes(moveName)) legalNames.push(moveName);
+        const learnLevel = Number(learnset.levels[moveId]);
+        if (Number.isFinite(learnLevel) && learnLevel <= targetLevel && moveName && !levelNames.includes(moveName)) {
+          levelNames.push(moveName);
+        }
+      }
+      if (legalNames.length >= 4) {
+        while (picked.length < 4 && addFrom(levelNames)) { /* pick level-up moves first */ }
+        while (picked.length < 4 && addFrom(legalNames)) { /* fill with other legal moves */ }
+        if (picked.length >= 4) return picked.slice(0, 4);
+      } else if (legalNames.length > 0) {
+        // Rare edge case (e.g. Ditto): keep all moves legal instead of inventing off-species moves.
+        let guard = 0;
+        while (picked.length < 4 && guard < 20) {
+          guard += 1;
+          const candidate = randomPick(legalNames, rng);
+          if (candidate) picked.push(candidate);
+        }
+        if (picked.length >= 4) return picked.slice(0, 4);
+      }
+    }
+
     const data = getPokemonAutofillData();
     const fallbackPools = FALLBACK_MOVE_POOLS;
     const utility = Array.isArray(data?.utilityMoves) && data.utilityMoves.length
@@ -311,19 +371,11 @@
     const types = getSpeciesTypes(name);
     const primary = types[0] || 'Normal';
     const secondary = types[1] || primary;
-    const picked = [];
 
     const getPool = (type) => {
       if (Array.isArray(LAZY_AUTOFILL_MOVE_POOLS[type])) return LAZY_AUTOFILL_MOVE_POOLS[type];
       if (isObject(data?.moves) && Array.isArray(data.moves[type])) return data.moves[type];
       return fallbackPools[type] || [];
-    };
-    const addFrom = (pool) => {
-      if (!Array.isArray(pool) || !pool.length) return false;
-      const available = pool.filter((move) => typeof move === 'string' && move && !picked.includes(move));
-      if (!available.length) return false;
-      picked.push(randomPick(available, rng));
-      return true;
     };
 
     addFrom(getPool(primary));

@@ -390,6 +390,7 @@ function transformSchemaSource(source) {
 
 export async function loadCore(context) {
   await runScript(context, 'packs/pkm-common/pokemon-data.js');
+  await runScript(context, 'packs/pkm-common/learnsets.js');
   await runScript(context, 'packs/pkm-common/bag-catalog.js');
   await runScript(context, 'packs/pkm-core.js');
   return context.PKMPackCore;

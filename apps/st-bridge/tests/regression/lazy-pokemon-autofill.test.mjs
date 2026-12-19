@@ -40,23 +40,30 @@ function assertCompletedPokemon(pokemon, context, product, expectedName) {
   }
 }
 
-test('lazy autofill never rolls off-type signature moves like Sparkling Aria or Ivy Cudgel', async () => {
+test('lazy autofill only rolls moves from the species own legal learnset', async () => {
   const context = createRuntimeSandbox();
   const core = await loadCore(context);
-  const banned = ['Sparkling Aria', 'Ivy Cudgel'];
+  const learnsets = context.PKM_LEARNSETS;
+  assert.ok(learnsets && learnsets.species && learnsets.moves);
+
   for (const name of ['Sprigatito', 'Poliwag', 'Pikachu', 'Ogerpon']) {
+    const entry = learnsets.species[name.toLowerCase()];
+    const legalMoves = new Set(entry.all.map((id) => learnsets.moves[id]));
     for (const roll of [0.01, 0.25, 0.5, 0.75, 0.99]) {
       const moves = core.generateRandomMoves(name, 5, () => roll);
       assert.equal(moves.length, 4);
       for (const move of moves) {
-        assert.ok(!banned.includes(move), `${name} must not roll signature move ${move}`);
+        assert.ok(legalMoves.has(move), `${name} move ${move} must be in its legal learnset`);
       }
     }
   }
+
   const sprigatitoMoves = core.generateRandomMoves('Sprigatito', 5, () => 0.99);
   assert.ok(!sprigatitoMoves.includes('Sparkling Aria'));
   assert.ok(!sprigatitoMoves.includes('Ivy Cudgel'));
-  assert.ok(!sprigatitoMoves.includes('Surf') && !sprigatitoMoves.includes('Waterfall'), 'pure Grass should not roll Water moves');
+  for (const move of ['Scratch', 'Leafage', 'Tail Whip']) {
+    assert.ok(sprigatitoMoves.includes(move), `level 5 Sprigatito should include level-up move ${move}`);
+  }
 });
 
 for (const product of ['main', 'universal']) {
