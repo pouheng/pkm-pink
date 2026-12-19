@@ -134,28 +134,6 @@
           }
         ]
       }
-    },
-    rewardMarker: '皮慶的謝禮',
-    rewardPokemon: {
-      name: 'Zorua',
-      species: 'Zorua',
-      nickname: null,
-      gender: 'M',
-      lv: 5,
-      quality: 'perfect',
-      nature: 'Timid',
-      ability: 'Illusion',
-      shiny: false,
-      item: null,
-      mechanic: null,
-      teraType: null,
-      moves: ['Scratch', 'Leer', 'Pursuit', 'Fake Tears'],
-      stats_meta: {
-        ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
-        ev_level: 0,
-        evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }
-      },
-      notes: '皮慶的謝禮：與皮慶對戰後獲得的滿個體索羅亞（Lv.5）'
     }
   };
 

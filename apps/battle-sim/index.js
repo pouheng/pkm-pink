@@ -4481,10 +4481,6 @@ function battleEndSequence(result) {
     battle.phase = 'ended';
     battle.locked = true;
 
-    if (typeof window.maybeSendPiqingReward === 'function') {
-        try { window.maybeSendPiqingReward(result); } catch (error) { console.warn('[PIQING] reward hook failed', error); }
-    }
-    
     // === BGM 处理 ===
     const isTrainer = battle.trainer && battle.trainer.id !== 'wild';
     
@@ -4721,7 +4717,9 @@ function generateBattleReport(result) {
     if (result === 'win' && battle.trainer?.lines?.lose) {
         rows.push(`- 敌方败退台词："${battle.trainer.lines.lose}"`);
         if (String(battle.trainer?.id || '').toLowerCase() === 'piqing') {
-            rows.push('- 隐藏彩蛋：皮慶沉默片刻，露出一絲罕見的笑意，認為與玩家有緣，將一隻 Lv.5 滿個體索羅亞託付給玩家（備註：皮慶的謝禮；已由系統寫入隊伍或盒子，若存檔尚未出現再依此補發一次）。');
+            rows.push('- 隐藏彩蛋剧情提示：皮慶沉默片刻，露出一絲罕見的笑意，認為與玩家有緣。请由 AI 在接下来的剧情中自然描写這段赠礼，并在合适时机用 <UpdateVariable> 处理存档：');
+            rows.push('  - 贈送索羅亞（僅在玩家勝利時）：若隊伍與盒子中尚未有備註含「皮慶的謝禮」的索羅亞，優先放入第一個空隊伍槽 `/pkm/party/slots/<0-5>`；隊伍已滿則 `insert` 到 `/pkm/box/boxes/0/slots/-`。資料：name/species "Zorua"、lv 5、quality "perfect"、ability "Illusion"、moves ["Scratch","Leer","Pursuit","Fake Tears"]、stats_meta.ivs 六項全 31、notes「皮慶的謝禮」。');
+            rows.push('  - 若劇情需要，可依玩家與皮慶的互動在 `/pkm/npcs/records/piqing` 寫入或更新 NPC 紀錄；好感由劇情自然決定，不要無故硬設固定數值。');
         }
     } else if (result === 'escape' && battle.trainer?.lines?.escape) {
         rows.push(`- 敌方离场赠言："${battle.trainer.lines.escape}"`);

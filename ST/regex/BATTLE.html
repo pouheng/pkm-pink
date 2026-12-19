@@ -250,7 +250,7 @@
         const payload = event?.data;
         if (!payload || !payload.type) return;
 
-        if (payload.type === 'PKM_SET_TAVERN_INPUT' || payload.type === 'PKM_HIDDEN_REWARD') {
+        if (payload.type === 'PKM_SET_TAVERN_INPUT') {
           if (event.source !== frame.contentWindow) return;
           try {
             window.parent.postMessage(payload, '*');
@@ -258,7 +258,7 @@
           return;
         }
 
-        if (payload.type === 'PKM_SET_TAVERN_INPUT_RESULT' || payload.type === 'PKM_SET_TAVERN_INPUT_ERROR' || payload.type === 'PKM_HIDDEN_REWARD_RESULT' || payload.type === 'PKM_HIDDEN_REWARD_ERROR') {
+        if (payload.type === 'PKM_SET_TAVERN_INPUT_RESULT' || payload.type === 'PKM_SET_TAVERN_INPUT_ERROR') {
           if (!frame || !frame.contentWindow) return;
           frame.contentWindow.postMessage(payload, '*');
           return;

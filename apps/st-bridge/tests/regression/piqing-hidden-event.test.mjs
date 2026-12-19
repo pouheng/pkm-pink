@@ -38,7 +38,7 @@ async function createBattleFrontend(state) {
   return context.PKMCommonRuntime.createBattleFrontend(ctx, stateService, {});
 }
 
-test('Piqing hidden event data defines the double battle team and reward', async () => {
+test('Piqing hidden event data defines the double battle team and narrative-only reward', async () => {
   const data = await loadPiqingData();
   assert.ok(data);
   assert.equal(data.id, 'piqing');
@@ -72,17 +72,8 @@ test('Piqing hidden event data defines the double battle team and reward', async
     assert.equal(pokemon.moves.length, 4);
   }
 
-  const reward = data.rewardPokemon;
-  assert.equal(reward.name, 'Zorua');
-  assert.equal(reward.species, 'Zorua');
-  assert.equal(reward.lv, 5);
-  assert.equal(reward.ability, 'Illusion');
-  assert.equal(reward.quality, 'perfect');
-  assert.deepEqual(
-    Object.keys(reward.stats_meta.ivs).map((key) => reward.stats_meta.ivs[key]),
-    [31, 31, 31, 31, 31, 31]
-  );
-  assert.ok(String(reward.notes).includes(data.rewardMarker));
+  assert.equal(data.rewardPokemon, undefined, 'reward must be handled by AI narrative, not automatic data');
+  assert.equal(data.rewardMarker, undefined, 'no automatic reward marker');
 });
 
 test('Piqing battle JSON keeps double format, illusion shiny, Mega Gardevoir and theme music', async () => {
@@ -170,34 +161,36 @@ test('Piqing is gated behind the exact northwest map tile and hidden NPC record'
   assert.match(app, /LocalTrainerSprites[\s\S]*piqing/);
 });
 
-test('Piqing runtime wiring covers NPC trigger, battle launch, rewards and wrap forwarding', async () => {
+test('Piqing runtime wiring launches battle only and leaves reward and affection to AI narrative', async () => {
   const plugin = await readFile(path.resolve(ST_BRIDGE_ROOT, 'packs/pkm-main/pkm-tavern-plugin.mvuz.js'), 'utf8');
   assert.match(plugin, /'event\.piqingEncounter'/);
-  assert.match(plugin, /'event\.piqingReward'/);
-  assert.match(plugin, /hasPiqingReward\(draft, marker\)/);
   assert.match(plugin, /triggerBattle\(piqing\.battle/);
+  assert.ok(!plugin.includes("'event.piqingReward'"), 'no automatic reward action');
+  assert.ok(!plugin.includes('ensurePiqingRecord'), 'no automatic affinity or NPC record mutation');
+  assert.ok(!plugin.includes('ensurePiqingRecord(draft, 20)'), 'encounter must not auto-write NPC love');
 
   const bootstrap = await readFile(path.resolve(ST_BRIDGE_ROOT, 'packs/pkm-common/bootstrap.mvuz.js'), 'utf8');
   assert.match(bootstrap, /async triggerBattle\(aiBattleData, options = \{\}\)/);
   assert.match(bootstrap, /narrative/);
 
   const host = await readFile(path.resolve(ST_BRIDGE_ROOT, 'packs/pkm-common/dashboard-host.mvuz.js'), 'utf8');
-  assert.match(host, /PKM_HIDDEN_REWARD/);
-  assert.match(host, /event\.piqingReward/);
+  assert.ok(!host.includes('PKM_HIDDEN_REWARD'), 'no automatic hidden reward bridge');
+  assert.ok(!host.includes('event.piqingReward'), 'no automatic reward action dispatch');
 
   const logFilter = await readFile(path.resolve(ST_BRIDGE_ROOT, '../battle-sim/systems/log-filter.js'), 'utf8');
-  assert.match(logFilter, /maybeSendPiqingReward/);
-  assert.match(logFilter, /trainerId !== 'piqing'/);
-  assert.match(logFilter, /piqing-zorua/);
+  assert.ok(!logFilter.includes('maybeSendPiqingReward'), 'battle log must not auto-send rewards');
 
   const battleIndex = await readFile(path.resolve(ST_BRIDGE_ROOT, '../battle-sim/index.js'), 'utf8');
-  assert.match(battleIndex, /maybeSendPiqingReward\(result\)/);
+  assert.match(battleIndex, /隐藏彩蛋剧情提示/);
+  assert.match(battleIndex, /<UpdateVariable>/);
   assert.match(battleIndex, /皮慶的謝禮/);
+  assert.match(battleIndex, /stats_meta\.ivs 六項全 31/);
+  assert.match(battleIndex, /不要無故硬設固定數值/);
+  assert.ok(!battleIndex.includes('maybeSendPiqingReward'), 'battle end must not auto-grant');
 
   for (const file of ['ST/regex/BATTLE.html', 'ST/regex/local/BATTLE.local.html']) {
     const wrapper = await readFile(path.resolve(ST_BRIDGE_ROOT, '../..', file), 'utf8');
-    assert.match(wrapper, /PKM_HIDDEN_REWARD/);
-    assert.match(wrapper, /PKM_HIDDEN_REWARD_RESULT/);
+    assert.ok(!wrapper.includes('PKM_HIDDEN_REWARD'), 'wrapper needs no automatic reward forwarding');
   }
 
   const bgm = await readFile(path.resolve(ST_BRIDGE_ROOT, '../battle-sim/systems/bgm-system.js'), 'utf8');

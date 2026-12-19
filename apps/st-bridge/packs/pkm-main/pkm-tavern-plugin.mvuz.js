@@ -346,10 +346,7 @@ ${worldHint}
     const {
       clone,
       isObject,
-      normalizeString,
-      normalizePokemon,
-      normalizeTransferBuffer,
-      normalizePartySlots
+      normalizeString
     } = ctx.util;
 
     function getLocationPayload(payload) {
@@ -421,26 +418,6 @@ ${worldHint}
       return ROOT.PKM_PIQING_DATA || ROOT.PKMMainPluginRuntime?.data?.piqing || null;
     }
 
-    function hasPiqingReward(state, marker) {
-      const matches = (pokemon) => pokemon && typeof pokemon === 'object' &&
-        String(pokemon.notes || '').includes(marker);
-      const partySlots = Array.isArray(state?.party?.slots) ? state.party.slots : [];
-      if (partySlots.some(matches)) return true;
-      const boxes = Array.isArray(state?.box?.boxes) ? state.box.boxes : [];
-      return boxes.some((box) => Array.isArray(box?.slots) && box.slots.some(matches));
-    }
-
-    function ensurePiqingRecord(state, love) {
-      state.npcs = isObject(state.npcs) ? state.npcs : {};
-      state.npcs.records = isObject(state.npcs.records) ? state.npcs.records : {};
-      const previous = isObject(state.npcs.records.piqing) ? state.npcs.records.piqing : {};
-      const previousLove = Number(previous.love);
-      state.npcs.records.piqing = {
-        ...previous,
-        love: Math.max(Number.isFinite(previousLove) ? previousLove : 0, love)
-      };
-    }
-
     return ROOT.PKMCommonRuntime.createActionsApi(ctx, stateService, {
       extensions(_ctx, _stateService, helpers) {
         const { patchState, actionWriteOptions, actionObjectKeySuffix } = helpers;
@@ -486,53 +463,16 @@ ${worldHint}
             weatherGrid: getMapObjectPayload(payload, 'weatherGrid', 'weather_grid') ? true : undefined,
             pokemonSpawns: getMapObjectPayload(payload, 'pokemonSpawns', 'pokemon_spawns') ? true : undefined
           }, 'environment'))),
-          'event.piqingEncounter': async (_payload, options) => {
+          'event.piqingEncounter': async () => {
             const piqing = getPiqingData();
             if (!piqing) throw new Error('Piqing hidden event data is unavailable');
-            const state = await patchState((draft) => {
-              ensurePiqingRecord(draft, 20);
-              return draft;
-            }, actionWriteOptions('event.piqingEncounter', options, ['/pkm/npcs/records/piqing'], 'encounter'));
+            const state = await stateService.loadState({ persist: false });
             if (typeof ROOT.PKMPlugin?.triggerBattle === 'function') {
               await ROOT.PKMPlugin.triggerBattle(piqing.battle, {
                 narrative: piqing.encounterNarrative
               });
             }
             return state;
-          },
-          'event.piqingReward': (_payload, options) => {
-            const piqing = getPiqingData();
-            if (!piqing) throw new Error('Piqing hidden event data is unavailable');
-            const marker = piqing.rewardMarker || '皮慶的謝禮';
-            const reward = piqing.rewardPokemon || {};
-            return patchState((draft) => {
-              ensurePiqingRecord(draft, 40);
-              if (hasPiqingReward(draft, marker)) return draft;
-              draft.party = isObject(draft.party) ? draft.party : {};
-              draft.party.slots = Array.isArray(draft.party.slots) ? draft.party.slots : [];
-              const emptyIndex = draft.party.slots.findIndex((slot) => !slot?.name);
-              if (emptyIndex >= 0) {
-                draft.party.slots[emptyIndex] = normalizePokemon({ ...clone(reward, {}), slot: emptyIndex + 1 }, emptyIndex + 1);
-              } else {
-                draft.box = isObject(draft.box) ? draft.box : {};
-                if (!Array.isArray(draft.box.boxes) || !draft.box.boxes.length) {
-                  draft.box.boxes = [{ id: 'box_01', name: 'Box 1', slots: [] }];
-                }
-                const box = isObject(draft.box.boxes[0]) ? draft.box.boxes[0] : { id: 'box_01', name: 'Box 1', slots: [] };
-                draft.box.boxes[0] = box;
-                box.slots = Array.isArray(box.slots) ? box.slots : [];
-                const transfer = normalizeTransferBuffer(clone(reward, {}));
-                if (transfer) box.slots.push(transfer);
-              }
-              draft.party.slots = typeof normalizePartySlots === 'function'
-                ? normalizePartySlots(draft.party.slots)
-                : draft.party.slots;
-              return draft;
-            }, actionWriteOptions('event.piqingReward', options, [
-              '/pkm/party/slots',
-              '/pkm/box/boxes/0/slots',
-              '/pkm/npcs/records/piqing'
-            ], 'reward'));
           }
         };
       }
