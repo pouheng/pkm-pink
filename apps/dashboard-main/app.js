@@ -1746,15 +1746,17 @@ async function handleMapJourneyConfirm(data) {
                 inject: true
             });
         }
+        const relocationPrompt = environmentResult && environmentResult.state && window.PKMMapRelocationPokemon
+            ? window.PKMMapRelocationPokemon.mergeDestinationPokemonSection(inputText, environmentResult.state, location)
+            : inputText;
         if (data?.hiddenEvent === 'piqing') {
-            await postTavernInput(buildPiqingEncounterPrompt(location), { source });
+            const triggerText = buildPiqingEncounterPrompt(location);
+            const promptText = [relocationPrompt, triggerText].filter(Boolean).join('\n\n');
+            await postTavernInput(promptText, { source });
             showDashboardNotice('HIDDEN ENCOUNTER', '西北角的遭遇提示已寫入酒館輸入欄', true);
             return;
         }
-        const promptText = environmentResult && environmentResult.state && window.PKMMapRelocationPokemon
-            ? window.PKMMapRelocationPokemon.mergeDestinationPokemonSection(inputText, environmentResult.state, location)
-            : inputText;
-        await postTavernInput(promptText, { source });
+        await postTavernInput(relocationPrompt, { source });
         showDashboardNotice(noticeTitle, noticeMessage, true);
     } catch (error) {
         console.error('[PKM] 旅途写入失败:', error);

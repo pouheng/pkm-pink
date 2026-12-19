@@ -183,8 +183,11 @@ test('Piqing is gated behind the exact northwest map tile and hidden NPC record'
   const app = await readFile(path.resolve(ST_BRIDGE_ROOT, '../dashboard-main/app.js'), 'utf8');
   assert.match(app, /data\?\.hiddenEvent === 'piqing'/);
   assert.match(app, /function buildPiqingEncounterPrompt\(/);
-  assert.match(app, /postTavernInput\(buildPiqingEncounterPrompt\(location\), \{ source \}\)/);
+  assert.match(app, /const triggerText = buildPiqingEncounterPrompt\(location\)/);
+  assert.match(app, /const promptText = \[relocationPrompt, triggerText\]\.filter\(Boolean\)\.join\('\\n\\n'\)/);
+  assert.match(app, /postTavernInput\(promptText, \{ source \}\)/);
   assert.ok(!app.includes("event.piqingEncounter"), 'arrival must only inject encounter keyword');
+  assert.ok(!app.includes('postTavernInput(buildPiqingEncounterPrompt(location), { source })'), 'hidden encounter must append keyword to relocation prompt instead of replacing it');
   assert.match(app, /崖邊似乎有人在這裡等待已久/);
   assert.ok(!app.includes('Zoroark 索羅亞克'), 'full encounter outline must not be injected as visible prompt');
   assert.ok(!app.includes('對戰主題曲'), 'theme song line removed from injected prompt');
