@@ -414,10 +414,6 @@ ${worldHint}
       return replace ? nextIncoming : { ...(isObject(current) ? current : {}), ...nextIncoming };
     }
 
-    function getPiqingData() {
-      return ROOT.PKM_PIQING_DATA || ROOT.PKMMainPluginRuntime?.data?.piqing || null;
-    }
-
     return ROOT.PKMCommonRuntime.createActionsApi(ctx, stateService, {
       extensions(_ctx, _stateService, helpers) {
         const { patchState, actionWriteOptions, actionObjectKeySuffix } = helpers;
@@ -463,17 +459,6 @@ ${worldHint}
             weatherGrid: getMapObjectPayload(payload, 'weatherGrid', 'weather_grid') ? true : undefined,
             pokemonSpawns: getMapObjectPayload(payload, 'pokemonSpawns', 'pokemon_spawns') ? true : undefined
           }, 'environment'))),
-          'event.piqingEncounter': async () => {
-            const piqing = getPiqingData();
-            if (!piqing) throw new Error('Piqing hidden event data is unavailable');
-            const state = await stateService.loadState({ persist: false });
-            if (typeof ROOT.PKMPlugin?.triggerBattle === 'function') {
-              await ROOT.PKMPlugin.triggerBattle(piqing.battle, {
-                narrative: piqing.encounterNarrative
-              });
-            }
-            return state;
-          }
         };
       }
     });

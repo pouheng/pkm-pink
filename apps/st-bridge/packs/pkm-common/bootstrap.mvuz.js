@@ -294,14 +294,12 @@
           return draft;
         }, { ...writeOptions, operationId: writeOptions.operationId || 'api:setPlayerName', paths: ['/pkm/player/name'] });
       },
-      async triggerBattle(aiBattleData, options = {}) {
+      async triggerBattle(aiBattleData) {
         const battleJson = await battle.buildBattleJson(aiBattleData || {});
         if (typeof ROOT.createChatMessages === 'function') {
-          const narrative = typeof options?.narrative === 'string' ? options.narrative.trim() : '';
-          const payload = `<${FRONTEND_TAG}>\n${JSON.stringify(battleJson)}\n</${FRONTEND_TAG}>`;
           await ROOT.createChatMessages([{
             role: 'assistant',
-            message: narrative ? `${narrative}\n\n${payload}` : payload
+            message: `<${FRONTEND_TAG}>\n${JSON.stringify(battleJson)}\n</${FRONTEND_TAG}>`
           }]);
         }
         return battleJson;

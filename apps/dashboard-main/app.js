@@ -1722,6 +1722,36 @@ function setupMapCallbacks(iframe) {
     }
 }
 
+function buildPiqingEncounterPrompt(location = {}) {
+    const x = Number.isFinite(Number(location.x)) ? Number(location.x) : -22;
+    const y = Number.isFinite(Number(location.y)) ? Number(location.y) : 22;
+    return [
+        '【隱藏遭遇：皮慶】',
+        `玩家抵達洛迪亞最西北端、被海霧與風雪遺忘的崖邊（座標 [${x}, ${y}]）。`,
+        '這裡平時空無一人；只有玩家親自走到這個偏遠點位時，才會遇見一名穿著深綠長外套的青年——皮慶。',
+        '',
+        '【角色】',
+        '- 姓名：皮慶（Piqing，NPC key: piqing）。',
+        '- 氣質：沉穩、優雅，帶一點幻覺感；把自己當作路人，語氣平靜，常說「不必在意我，我只是刚好路过」。',
+        '- 這只是遭遇。他不會強迫玩家對戰；先以低調短暫的相遇演出，讓玩家選擇是否攀談或接受挑戰。',
+        '',
+        '【若玩家想對戰／接受挑戰】',
+        '- 請依系統戰鬥規則，在正文鋪墊後輸出 <PKM_BATTLE> JSON，battle_type 必須是 "double"（一般 2v2 雙打，p1 使用玩家目前隊伍、p2 只有皮慶一名訓練家）；不要自行描寫戰鬥結果。',
+        '- 對戰主題曲：決戰，優雅的幻覺！；p2 訓練家請指定 "bgm": "PIQING_ELEGANT_ILLUSION"。',
+        '- p2 訓練家：name「皮慶」、id「piqing」、type「trainer」、tier 4、difficulty「expert」、bgm「PIQING_ELEGANT_ILLUSION」。',
+        '- 六隻隊伍依序（前兩隻為首發）：Excadrill 龍頭地鼠（Lv.75、quality "perfect"、Sand Rush、Focus Sash、moves Protect／Earthquake／Iron Head／Rock Slide）、Tyranitar 班基拉斯（Lv.75、perfect、Sand Stream、Smooth Rock、moves Protect／Rock Slide／Crunch／Ice Punch）、Zoroark 索羅亞克（Lv.75、perfect、shiny:true、Illusion、Life Orb、moves Night Daze／Flamethrower／Sludge Bomb／Nasty Plot）、Gyarados 暴鯉龍（Lv.75、perfect、Intimidate、Sitrus Berry、moves Waterfall／Crunch／Iron Head／Dragon Dance）、Gardevoir 沙奈朵（Lv.75、perfect、mechanic "mega"、item Gardevoirite、ability Trace、moves Hyper Voice／Psychic／Moonblast／Protect）、Corviknight 鋼鎧鴉（Lv.75、perfect、Mirror Armor、Leftovers、moves Brave Bird／Iron Head／Roost／Tailwind）。',
+        '',
+        '【賽後（僅當玩家勝利）】',
+        '- 皮慶會覺得與玩家有緣，在劇情中自然送出 Lv.5 滿個體索羅亞（name/species "Zorua"、quality "perfect"、ability "Illusion"、moves Scratch／Leer／Pursuit／Fake Tears、stats_meta.ivs 六項全 31、notes「皮慶的謝禮」）。',
+        '- 請由 AI 以 <UpdateVariable> 寫入存檔：優先放入第一個空隊伍槽 `/pkm/party/slots/<0-5>`；隊伍已滿則 insert 到 `/pkm/box/boxes/0/slots/-`。若隊伍或盒子已有備註含「皮慶的謝禮」的索羅亞，不要重複發放。',
+        '- 若劇情需要，可建立或更新 `/pkm/npcs/records/piqing`；好感由實際互動自然決定，不要無故設定固定數值。',
+        '',
+        '【限制】',
+        '- 此遭遇只在這個點位出現；不要在其他地點或其他對話中無故提及皮慶。',
+        '- 玩家尚未選擇對戰時，不要自行輸出 <PKM_BATTLE>。'
+    ].join('\n');
+}
+
 async function handleMapJourneyConfirm(data) {
     const location = data?.location || {};
     const inputText = typeof data?.text === 'string' ? data.text : '';
@@ -1740,18 +1770,8 @@ async function handleMapJourneyConfirm(data) {
             });
         }
         if (data?.hiddenEvent === 'piqing') {
-            const actionResult = await postPkmAction('event.piqingEncounter', {
-                source,
-                location: {
-                    x: location.x,
-                    y: location.y,
-                    region: location.region || getRegionByCoords(location.x, location.y)
-                }
-            }, { timeoutMs: 15000 });
-            if (actionResult && actionResult.ok === false) {
-                throw new Error(actionResult.message || actionResult.reason || '隱藏事件觸發失敗');
-            }
-            showDashboardNotice('HIDDEN ENCOUNTER', '西北盡頭的風雪中，有人靜靜等著。', true);
+            await postTavernInput(buildPiqingEncounterPrompt(location), { source });
+            showDashboardNotice('HIDDEN ENCOUNTER', '西北角的遭遇提示已寫入酒館輸入欄', true);
             return;
         }
         await postTavernInput(inputText, { source });

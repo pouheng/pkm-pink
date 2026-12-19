@@ -157,21 +157,27 @@ test('Piqing is gated behind the exact northwest map tile and hidden NPC record'
 
   const app = await readFile(path.resolve(ST_BRIDGE_ROOT, '../dashboard-main/app.js'), 'utf8');
   assert.match(app, /data\?\.hiddenEvent === 'piqing'/);
-  assert.match(app, /postPkmAction\('event\.piqingEncounter'/);
+  assert.match(app, /function buildPiqingEncounterPrompt\(/);
+  assert.match(app, /postTavernInput\(buildPiqingEncounterPrompt\(location\), \{ source \}\)/);
+  assert.ok(!app.includes("event.piqingEncounter"), 'arrival must only inject encounter prompt');
+  assert.match(app, /battle_type 必須是 "double"/);
+  assert.match(app, /PIQING_ELEGANT_ILLUSION/);
+  assert.match(app, /Zoroark 索羅亞克/);
+  assert.match(app, /shiny:true/);
+  assert.match(app, /mechanic "mega"/);
+  assert.match(app, /玩家尚未選擇對戰時，不要自行輸出 <PKM_BATTLE>/);
   assert.match(app, /LocalTrainerSprites[\s\S]*piqing/);
 });
 
-test('Piqing runtime wiring launches battle only and leaves reward and affection to AI narrative', async () => {
+test('Piqing runtime is encounter-only and leaves battle, reward and affection to AI narrative', async () => {
   const plugin = await readFile(path.resolve(ST_BRIDGE_ROOT, 'packs/pkm-main/pkm-tavern-plugin.mvuz.js'), 'utf8');
-  assert.match(plugin, /'event\.piqingEncounter'/);
-  assert.match(plugin, /triggerBattle\(piqing\.battle/);
+  assert.ok(!plugin.includes("'event.piqingEncounter'"), 'map arrival must not trigger battle through plugin action');
   assert.ok(!plugin.includes("'event.piqingReward'"), 'no automatic reward action');
   assert.ok(!plugin.includes('ensurePiqingRecord'), 'no automatic affinity or NPC record mutation');
-  assert.ok(!plugin.includes('ensurePiqingRecord(draft, 20)'), 'encounter must not auto-write NPC love');
 
   const bootstrap = await readFile(path.resolve(ST_BRIDGE_ROOT, 'packs/pkm-common/bootstrap.mvuz.js'), 'utf8');
-  assert.match(bootstrap, /async triggerBattle\(aiBattleData, options = \{\}\)/);
-  assert.match(bootstrap, /narrative/);
+  assert.match(bootstrap, /async triggerBattle\(aiBattleData\)/);
+  assert.match(bootstrap, /createChatMessages/);
 
   const host = await readFile(path.resolve(ST_BRIDGE_ROOT, 'packs/pkm-common/dashboard-host.mvuz.js'), 'utf8');
   assert.ok(!host.includes('PKM_HIDDEN_REWARD'), 'no automatic hidden reward bridge');
