@@ -178,6 +178,28 @@ test('shop gates by location, supports C and BP currencies and rejects invalid p
   assert.deepEqual(plain(h.db.player.bag.items), { bottlecap: 2 });
 });
 
+test('buying multiple items keeps the shop scroll position instead of jumping to the top', async () => {
+  const h = createBagHarness({
+    db: makeTestDb({
+      credits: 10000,
+      party: { 1: makeTestPokemon('Bulbasaur', 1) },
+      location: { x: 1, y: 1 }
+    })
+  });
+  h.open();
+  h.click(h.buttonTarget('data-tab', 'shop'));
+  const body = h.scrollable('.pkm-bag-body');
+  body.scrollTop = 480;
+  h.click(h.buttonTarget('data-buy', 'battle_tower|C|bottlecap'));
+  assert.equal(body.scrollTop, 480, 'shop scroll position survives a purchase re-render');
+  h.click(h.buttonTarget('data-buy', 'battle_tower|C|bottlecap'));
+  assert.equal(body.scrollTop, 480, 'repeated purchases stay in place');
+  assert.equal(h.lastNotice().type, 'success');
+  await h.settleAndWait();
+  assert.deepEqual(plain(h.actions[0].payload.bagItems), { bottlecap: 2 });
+  assert.equal(h.actions[0].payload.credits, 4000);
+});
+
 test('non-tower shop applies multiplier, blocks BP and rejects remote purchases', async () => {
   const h = createBagHarness({
     db: makeTestDb({

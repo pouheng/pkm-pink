@@ -43,6 +43,7 @@
         };
         var overlayBound = false;
         var messageBound = false;
+        var lastRenderedTab = null;
 
         function clone(v) {
             if (v === undefined || v === null) return v;
@@ -296,6 +297,7 @@
             var el = document.getElementById('pkm-bag-overlay');
             if (el) el.remove();
             overlayBound = false;
+            lastRenderedTab = null;
         }
 
         function updateDbAfterSettle(diff) {
@@ -1876,9 +1878,76 @@
                 '</div>';
         }
 
+        function captureBagScrollState() {
+            var state = {
+                tab: lastRenderedTab,
+                body: null,
+                invScroll: [],
+                shopList: [],
+                activeBuy: null
+            };
+            try {
+                var active = document.activeElement;
+                if (active && typeof active.getAttribute === 'function') {
+                    state.activeBuy = active.getAttribute('data-buy');
+                }
+                var body = document.querySelector('.pkm-bag-body');
+                if (body) state.body = { top: body.scrollTop || 0, left: body.scrollLeft || 0 };
+                var inv = document.querySelectorAll('.pkm-bag-inv-scroll');
+                for (var i = 0; i < inv.length; i += 1) {
+                    state.invScroll.push({ top: inv[i].scrollTop || 0, left: inv[i].scrollLeft || 0 });
+                }
+                var shopLists = document.querySelectorAll('.pkm-bag-shop-list');
+                for (var j = 0; j < shopLists.length; j += 1) {
+                    state.shopList.push({ top: shopLists[j].scrollTop || 0, left: shopLists[j].scrollLeft || 0 });
+                }
+            } catch (_) {}
+            return state;
+        }
+
+        function restoreBagScrollState(state) {
+            if (!state || state.tab !== ui.tab) return;
+            try {
+                var body = document.querySelector('.pkm-bag-body');
+                if (body && state.body) {
+                    body.scrollTop = state.body.top;
+                    body.scrollLeft = state.body.left;
+                }
+                var inv = document.querySelectorAll('.pkm-bag-inv-scroll');
+                for (var i = 0; i < inv.length; i += 1) {
+                    var invPos = state.invScroll[i];
+                    if (invPos) {
+                        inv[i].scrollTop = invPos.top;
+                        inv[i].scrollLeft = invPos.left;
+                    }
+                }
+                var shopLists = document.querySelectorAll('.pkm-bag-shop-list');
+                for (var j = 0; j < shopLists.length; j += 1) {
+                    var shopPos = state.shopList[j];
+                    if (shopPos) {
+                        shopLists[j].scrollTop = shopPos.top;
+                        shopLists[j].scrollLeft = shopPos.left;
+                    }
+                }
+                if (state.activeBuy) {
+                    var buttons = document.querySelectorAll('[data-buy]');
+                    for (var k = 0; k < buttons.length; k += 1) {
+                        if (buttons[k].getAttribute('data-buy') === state.activeBuy && !buttons[k].disabled) {
+                            if (typeof buttons[k].focus === 'function') {
+                                try { buttons[k].focus({ preventScroll: true }); }
+                                catch (_) { buttons[k].focus(); }
+                            }
+                            break;
+                        }
+                    }
+                }
+            } catch (_) {}
+        }
+
         function render() {
             if (!ui.open || !draft) return;
             var overlay = ensureOverlay();
+            var scrollState = captureBagScrollState();
             var diff = computeDiff();
             var player = getPlayer(getDb());
             var unlockHint = isUnlocked() ? '' : '';
@@ -1911,6 +1980,8 @@
                 '<div class="pkm-bag-tabs">' + tabs + '</div>' +
                 '<div class="pkm-bag-body' + (ui.tab === 'inventory' ? ' pkm-bag-body-inventory' : '') + '">' + body + '</div>' +
                 '</div>';
+            lastRenderedTab = ui.tab;
+            restoreBagScrollState(scrollState);
         }
 
         /* ---------------- Events ---------------- */

@@ -177,6 +177,12 @@ export function createBagHarness(options = {}) {
   const postActionImpl = options.postPkmAction || null;
   const postTavernImpl = options.postTavernInput || null;
 
+  const scrollableElements = {
+    '.pkm-bag-body': [{ scrollTop: 0, scrollLeft: 0 }],
+    '.pkm-bag-inv-scroll': [{ scrollTop: 0, scrollLeft: 0 }, { scrollTop: 0, scrollLeft: 0 }, { scrollTop: 0, scrollLeft: 0 }],
+    '.pkm-bag-shop-list': [{ scrollTop: 0, scrollLeft: 0 }]
+  };
+
   const registry = {
     register(id, element) {
       if (id) registeredIds.set(String(id), element);
@@ -188,7 +194,15 @@ export function createBagHarness(options = {}) {
       if (id === 'pkm-bag-minigame' && registeredIds.get(String(id)) === element) registeredIds.delete(String(id));
     },
     onInnerHtml(element) {
-      if (element === overlay) fieldOverrides.clear();
+      if (element === overlay) {
+        fieldOverrides.clear();
+        Object.values(scrollableElements).forEach((list) => {
+          list.forEach((node) => {
+            node.scrollTop = 0;
+            node.scrollLeft = 0;
+          });
+        });
+      }
     }
   };
 
@@ -261,11 +275,12 @@ export function createBagHarness(options = {}) {
       if (registeredIds.has(key)) return registeredIds.get(key);
       return fieldElement(key);
     },
-    querySelector() {
-      return null;
+    querySelector(selector) {
+      const list = scrollableElements[String(selector)];
+      return list && list.length ? list[0] : null;
     },
-    querySelectorAll() {
-      return [];
+    querySelectorAll(selector) {
+      return scrollableElements[String(selector)] || [];
     },
     addEventListener() {},
     removeEventListener() {}
@@ -549,6 +564,10 @@ export function createBagHarness(options = {}) {
     },
     elementById(id) {
       return document.getElementById(id);
+    },
+    scrollable(selector, index = 0) {
+      const list = scrollableElements[String(selector)];
+      return list ? list[index] : null;
     },
     async flushMicrotasks(count = 16) {
       for (let index = 0; index < count; index += 1) await Promise.resolve();
