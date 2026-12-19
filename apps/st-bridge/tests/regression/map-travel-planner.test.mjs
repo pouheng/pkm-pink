@@ -67,12 +67,12 @@ test('short map moves always walk even with Fly and bicycle', async () => {
   assert.match(planner.formatTravelPlan(plan), /預估時間：約 18 分鐘/);
 });
 
-test('medium map moves use the bicycle when available below the Fly threshold', async () => {
+test('medium map moves use the bicycle when no Pokémon can be ridden', async () => {
   const planner = await loadPlanner();
   const plan = planner.planTravel({
     from: point(0, 0),
     to: point(5, 2),
-    party: partyWithMoves({ move1: 'Tackle', move2: 'Fly' }),
+    party: partyWithMoves({ move1: 'Tackle', move2: 'Fly' }, { hp: 0 }),
     bag: { items: { bicycle: 1 } },
     stations: []
   });
@@ -81,6 +81,27 @@ test('medium map moves use the bicycle when available below the Fly threshold', 
   assert.equal(plan.durationMinutes, 14);
   assert.equal(plan.durationText, '14 分鐘');
   assert.equal(plan.transit, null);
+});
+
+test('automatic planning picks the shortest estimated duration', async () => {
+  const planner = await loadPlanner();
+  const stations = [
+    { id: 'Far_A', name: 'Far A', network: 'loop', x: 20, y: 0 },
+    { id: 'Far_B', name: 'Far B', network: 'loop', x: 27, y: 0 }
+  ];
+  const plan = planner.planTravel({
+    from: point(0, 0),
+    to: point(7, 0),
+    party: { slot1: { name: 'Groudon', hp: 120, moves: ['Earthquake'] } },
+    bag: {},
+    stations
+  });
+  // 徒步 42 分、騎乘 Groudon 11 分、大眾運輸 251 分 → 自動選騎乘寶可夢
+  assert.equal(plan.autoMode, 'ride');
+  assert.equal(plan.mode, 'ride');
+  assert.equal(plan.durationMinutes, 11);
+  assert.match(plan.reason, /耗時最短/);
+  assert.match(plan.reason, /約 11 分鐘/);
 });
 
 test('long map moves use Fly when a party Pokémon knows the move', async () => {
@@ -96,12 +117,12 @@ test('long map moves use Fly when a party Pokémon knows the move', async () => 
   assert.equal(plan.flyUser.name, 'Pidgeot');
   assert.equal(plan.flyUser.move, '飛翔');
   assert.equal(plan.transit, null);
-  assert.equal(plan.durationMinutes, 34);
-  assert.equal(plan.durationText, '34 分鐘');
+  assert.equal(plan.durationMinutes, 20);
+  assert.equal(plan.durationText, '20 分鐘');
   const text = planner.formatTravelPlan(plan);
   assert.match(text, /【移動方式】/);
   assert.match(text, /Pidgeot 使用「飛翔」/);
-  assert.match(text, /預估時間：約 34 分鐘/);
+  assert.match(text, /預估時間：約 20 分鐘/);
 });
 
 test('fainted Fly users are ignored', async () => {
@@ -155,7 +176,8 @@ test('owning a bicycle does not replace transit beyond bicycle range', async () 
     levelData: level
   });
   assert.equal(plan.mode, 'transit');
-  assert.match(plan.reason, /超出腳踏車範圍/);
+  assert.match(plan.reason, /耗時最短/);
+  assert.match(plan.reason, /搭乘R-Bahn/);
 });
 
 test('bicycle item lookup accepts bag wrappers, aliases and zero-count stacks', async () => {
@@ -241,9 +263,9 @@ test('travel choice options list available modes and gate bicycle on ownership',
   assert.equal(withoutBike[0].value, 'auto');
   assert.match(withoutBike[0].label, /系統自動演算/);
   assert.match(withoutBike[0].label, /飛翔/);
-  assert.match(withoutBike[0].label, /約 34 分鐘/);
+  assert.match(withoutBike[0].label, /約 20 分鐘/);
   assert.equal(withoutBike.some((item) => item.mode === 'bike'), false);
-  assert.ok(withoutBike.some((item) => item.mode === 'fly' && /約 34 分鐘/.test(item.label)));
+  assert.ok(withoutBike.some((item) => item.mode === 'fly' && /約 20 分鐘/.test(item.label)));
 
   const withBike = planner.buildTravelOptions({
     from: point(1, -4),
@@ -297,8 +319,8 @@ test('travel time estimates include transit access walking and waiting', async (
   assert.equal(walkTen.durationMinutes, 60);
   assert.equal(walkTen.durationText, '1 小時');
   const flyTen = planner.planTravel({ from: point(0, 0), to: point(10, 0), party: partyWithMoves(['Fly']), bag: {}, stations: [], mode: 'fly' });
-  assert.equal(flyTen.durationMinutes, 15);
-  assert.equal(flyTen.durationText, '15 分鐘');
+  assert.equal(flyTen.durationMinutes, 10);
+  assert.equal(flyTen.durationText, '10 分鐘');
 });
 
 test('map prompts include the travel plan and receive party and bag state', async () => {
@@ -310,7 +332,7 @@ test('map prompts include the travel plan and receive party and bag state', asyn
   assert.ok(plannerIndex < mapIndex.indexOf('game.js'));
   assert.match(mapIndex, /id="travel-choice-modal"/);
   assert.match(mapIndex, /id="travel-choice-select"/);
-  assert.match(mapIndex, /transport-planner\.js\?v=20261219-travel-time/);
+  assert.match(mapIndex, /transport-planner\.js\?v=20261219-travel-min-time/);
 
   const game = await readFile(path.resolve(ST_BRIDGE_ROOT, '../dashboard-main/map/game.js'), 'utf8');
   assert.match(game, /appendMapTravelPlan\(lines, fromCtx, toCtx, travelMode\)/);
@@ -332,5 +354,5 @@ test('map prompts include the travel plan and receive party and bag state', asyn
   const app = await readFile(path.resolve(ST_BRIDGE_ROOT, '../dashboard-main/app.js'), 'utf8');
   assert.match(app, /party,/);
   assert.match(app, /bag: bagItems/);
-  assert.match(app, /map\/index\.html\?v=20261219-travel-time/);
+  assert.match(app, /map\/index\.html\?v=20261219-travel-min-time/);
 });

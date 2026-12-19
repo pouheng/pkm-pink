@@ -34,7 +34,7 @@
         bikeMinutesPerGrid: 2,
         rideMinutesPerGrid: 1.5,
         flyOverheadMinutes: 5,
-        flyMinutesPerGrid: 1,
+        flyMinutesPerGrid: 0.5,
         transitWaitMinutes: { loop: 4, sea: 10, sky: 6 },
         transitMinutesPerGrid: { loop: 1, sea: 2, sky: 1 }
     };
@@ -275,7 +275,17 @@
                     const rideDistance = distanceBetween(board, alight);
                     const accessTo = distanceBetween(alight, to);
                     const totalDistance = accessFrom + rideDistance + accessTo;
-                    if (!best || totalDistance < best.totalDistance) {
+                    const waitMinutes = TIME_RULES.transitWaitMinutes[network] || 0;
+                    const rideMinutesPerGrid = TIME_RULES.transitMinutesPerGrid[network] || 1;
+                    const totalMinutes = Math.round(
+                        accessFrom * TIME_RULES.walkMinutesPerGrid +
+                        waitMinutes +
+                        rideDistance * rideMinutesPerGrid +
+                        accessTo * TIME_RULES.walkMinutesPerGrid
+                    );
+                    if (!best ||
+                        totalMinutes < best.totalMinutes ||
+                        (totalMinutes === best.totalMinutes && totalDistance < best.totalDistance)) {
                         best = {
                             network,
                             networkLabel: NETWORKS[network].label,
@@ -285,7 +295,8 @@
                             accessFrom,
                             rideDistance,
                             accessTo,
-                            totalDistance
+                            totalDistance,
+                            totalMinutes
                         };
                     }
                 }
@@ -316,6 +327,8 @@
         }
         if (mode === 'transit' && context.transit) {
             const t = context.transit;
+            const preset = finiteNumber(t.totalMinutes);
+            if (preset != null) return Math.round(preset);
             const wait = TIME_RULES.transitWaitMinutes[t.network] || 0;
             const rideRate = TIME_RULES.transitMinutesPerGrid[t.network] || 1;
             const accessFrom = finiteNumber(t.accessFrom) || 0;
@@ -352,35 +365,46 @@
         const bicycle = hasBicycle(bag);
         const stations = Array.isArray(opts.stations) ? opts.stations : extractStations(opts.levelData);
         const requestedMode = normalizeRequestedMode(opts.mode);
+        const transitCandidate = chooseTransit(from, to, stations);
 
-        let autoMode = 'walk';
-        let autoReason = '短程移動，直接徒步前往。';
-        let autoTransit = null;
+        const makeCandidate = function (candidateMode, candidateTransit, label) {
+            return {
+                mode: candidateMode,
+                transit: candidateTransit || null,
+                label: label,
+                durationMinutes: calculateDurationMinutes(candidateMode, { distance, transit: candidateTransit })
+            };
+        };
+
+        let autoChoice = null;
+        const consider = function (candidate) {
+            if (!candidate) return;
+            if (!autoChoice || candidate.durationMinutes < autoChoice.durationMinutes) {
+                autoChoice = candidate;
+            }
+        };
 
         if (distance <= thresholds.walkMax) {
-            autoMode = 'walk';
-            autoReason = '短程移動，不使用飛翔也不搭乘交通工具，直接徒步前往。';
-        } else if (flyUser && distance >= thresholds.flyMin) {
-            autoMode = 'fly';
-            autoReason = '長距離移動，隊伍有可用的飛翔招式，直接飛往目的地。';
-        } else if (bicycle && distance <= thresholds.bikeMax) {
-            autoMode = 'bike';
-            autoReason = '距離在腳踏車可騎乘範圍內，且沒有使用飛翔，改騎腳踏車前往。';
+            autoChoice = makeCandidate('walk', null, '徒步');
         } else {
-            autoTransit = chooseTransit(from, to, stations);
-            if (autoTransit) {
-                autoMode = 'transit';
-                autoReason = (flyUser ? '距離不足以使用飛翔' : '隊伍沒有可用的飛翔招式')
-                    + (bicycle ? '，且距離超出腳踏車範圍' : '，背包也沒有腳踏車')
-                    + '，改搭乘' + autoTransit.networkLabel + '。';
-            } else if (bicycle) {
-                autoMode = 'bike';
-                autoReason = '沒有可用的交通路線，改騎腳踏車前往。';
-            } else {
-                autoMode = 'walk';
-                autoReason = '沒有可用的飛翔、腳踏車或交通路線，只能徒步前往。';
+            consider(makeCandidate('walk', null, '徒步'));
+            if (bicycle) consider(makeCandidate('bike', null, '騎腳踏車'));
+            if (rideUser) consider(makeCandidate('ride', null, '騎乘寶可夢（' + rideUser.name + '）'));
+            if (flyUser && distance >= thresholds.flyMin) {
+                consider(makeCandidate('fly', null, '飛翔（' + flyUser.name + '）'));
+            }
+            if (transitCandidate) {
+                consider(makeCandidate('transit', transitCandidate, '搭乘' + transitCandidate.networkLabel));
             }
         }
+        if (!autoChoice) autoChoice = makeCandidate('walk', null, '徒步');
+
+        const autoMode = autoChoice.mode;
+        const autoTransit = autoChoice.transit;
+        const autoReason = distance <= thresholds.walkMax
+            ? '短程移動，不使用飛翔也不搭乘交通工具，直接徒步前往。'
+            : '系統自動演算比較各可用移動方式後，' + autoChoice.label + '耗時最短（約 ' +
+                formatDurationText(autoChoice.durationMinutes) + '）。';
 
         let mode = autoMode;
         let reason = autoReason;
@@ -417,7 +441,7 @@
                     fallbackReason = '隊伍沒有可騎乘的寶可夢，改用系統自動演算。';
                 }
             } else if (requestedMode === 'transit') {
-                const selectedTransit = chooseTransit(from, to, stations);
+                const selectedTransit = transitCandidate;
                 if (selectedTransit) {
                     mode = 'transit';
                     transit = selectedTransit;
