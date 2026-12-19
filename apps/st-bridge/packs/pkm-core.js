@@ -209,6 +209,28 @@
     'Toxic', 'Spore', 'Stealth Rock', 'Substitute', 'Recover', 'Roost',
     'Rest', 'Taunt', 'Encore', 'Haze', 'Light Screen', 'Reflect', 'Tailwind'
   ];
+  // 懶人補全只使用常見招式，避免把其他屬性或傳說專屬招式（例如泡影的詠嘆調、
+  // 棘藤棒）隨機塞給剛拿到的寶可夢。
+  const LAZY_AUTOFILL_MOVE_POOLS = {
+    Normal: ['Tackle', 'Scratch', 'Quick Attack', 'Headbutt', 'Take Down', 'Body Slam', 'Facade', 'Hyper Voice', 'Protect', 'Rest', 'Substitute'],
+    Grass: ['Vine Whip', 'Razor Leaf', 'Mega Drain', 'Magical Leaf', 'Giga Drain', 'Leaf Blade', 'Seed Bomb', 'Energy Ball', 'Sleep Powder', 'Leech Seed'],
+    Fire: ['Ember', 'Flame Charge', 'Fire Fang', 'Flame Wheel', 'Flamethrower', 'Fire Punch', 'Heat Wave', 'Will-O-Wisp', 'Lava Plume'],
+    Water: ['Water Gun', 'Bubble Beam', 'Aqua Jet', 'Water Pulse', 'Brine', 'Scald', 'Surf', 'Waterfall', 'Liquidation'],
+    Flying: ['Wing Attack', 'Aerial Ace', 'Air Cutter', 'Air Slash', 'Drill Peck', 'Acrobatics', 'Brave Bird', 'Tailwind'],
+    Electric: ['Thunder Shock', 'Spark', 'Thunder Fang', 'Volt Switch', 'Thunder Wave', 'Discharge', 'Thunderbolt', 'Thunder Punch'],
+    Ice: ['Icy Wind', 'Ice Fang', 'Aurora Beam', 'Ice Punch', 'Ice Beam', 'Icicle Crash', 'Frost Breath'],
+    Fighting: ['Karate Chop', 'Low Sweep', 'Brick Break', 'Drain Punch', 'Aura Sphere', 'Body Press', 'Close Combat', 'Bulk Up'],
+    Poison: ['Poison Sting', 'Acid', 'Poison Jab', 'Sludge', 'Venoshock', 'Sludge Bomb', 'Toxic', 'Cross Poison'],
+    Ground: ['Mud Shot', 'Bulldoze', 'Dig', 'Stomping Tantrum', 'Drill Run', 'Earthquake', 'Earth Power', 'Sand Tomb'],
+    Psychic: ['Confusion', 'Psybeam', 'Psyshock', 'Zen Headbutt', 'Psychic', 'Extrasensory', 'Calm Mind', 'Reflect', 'Light Screen'],
+    Bug: ['Bug Bite', 'Silver Wind', 'Struggle Bug', 'X-Scissor', 'Signal Beam', 'Bug Buzz', 'U-turn', 'Leech Life'],
+    Rock: ['Rock Throw', 'Rock Tomb', 'Rock Blast', 'Rock Slide', 'Ancient Power', 'Power Gem', 'Stone Edge', 'Stealth Rock'],
+    Ghost: ['Lick', 'Shadow Claw', 'Hex', 'Shadow Ball', 'Ominous Wind', 'Phantom Force', 'Will-O-Wisp', 'Confuse Ray'],
+    Dragon: ['Dragon Breath', 'Dragon Tail', 'Dragon Claw', 'Dragon Pulse', 'Breaking Swipe', 'Dragon Hammer', 'Outrage'],
+    Dark: ['Bite', 'Assurance', 'Snarl', 'Night Slash', 'Crunch', 'Foul Play', 'Dark Pulse', 'Nasty Plot', 'Knock Off'],
+    Steel: ['Metal Claw', 'Bullet Punch', 'Iron Head', 'Mirror Shot', 'Flash Cannon', 'Smart Strike', 'Iron Defense'],
+    Fairy: ['Fairy Wind', 'Draining Kiss', 'Dazzling Gleam', 'Play Rough', 'Moonblast', 'Charm', 'Baby-Doll Eyes']
+  };
 
   function getPokemonAutofillData() {
     return isObject(ROOT.PKM_POKEMON_DATA) ? ROOT.PKM_POKEMON_DATA : null;
@@ -282,9 +304,7 @@
 
   function generateRandomMoves(name, level = 5, rng = Math.random) {
     const data = getPokemonAutofillData();
-    const pools = isObject(data?.moves) && Object.keys(data.moves).length
-      ? data.moves
-      : FALLBACK_MOVE_POOLS;
+    const fallbackPools = FALLBACK_MOVE_POOLS;
     const utility = Array.isArray(data?.utilityMoves) && data.utilityMoves.length
       ? data.utilityMoves
       : FALLBACK_UTILITY_MOVES;
@@ -293,6 +313,11 @@
     const secondary = types[1] || primary;
     const picked = [];
 
+    const getPool = (type) => {
+      if (Array.isArray(LAZY_AUTOFILL_MOVE_POOLS[type])) return LAZY_AUTOFILL_MOVE_POOLS[type];
+      if (isObject(data?.moves) && Array.isArray(data.moves[type])) return data.moves[type];
+      return fallbackPools[type] || [];
+    };
     const addFrom = (pool) => {
       if (!Array.isArray(pool) || !pool.length) return false;
       const available = pool.filter((move) => typeof move === 'string' && move && !picked.includes(move));
@@ -301,24 +326,16 @@
       return true;
     };
 
-    addFrom(pools[primary]);
-    addFrom(pools[secondary]);
-    const otherTypes = Object.keys(pools).filter((type) => type !== primary && type !== secondary);
-    if (otherTypes.length) {
-      addFrom(pools[randomPick(otherTypes, rng)]);
-    } else {
-      addFrom(pools.Normal);
-    }
+    addFrom(getPool(primary));
+    addFrom(getPool(secondary));
+    if (!addFrom(getPool('Normal'))) addFrom(utility);
     addFrom(utility);
 
-    const allPools = Object.values(pools).filter(Array.isArray);
+    const allowedPools = [getPool(primary), getPool(secondary), getPool('Normal'), utility];
     let guard = 0;
     while (picked.length < 4 && guard < 40) {
       guard += 1;
-      const pool = randomPick(allPools, rng);
-      if (!addFrom(pool) && pool === allPools[0] && guard > 10) {
-        picked.push(randomPick(FALLBACK_UTILITY_MOVES, rng) || 'Tackle');
-      }
+      addFrom(allowedPools[guard % allowedPools.length]);
     }
     const fallback = ['Tackle', 'Quick Attack', 'Ember', 'Water Gun'];
     while (picked.length < 4) {

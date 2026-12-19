@@ -40,6 +40,25 @@ function assertCompletedPokemon(pokemon, context, product, expectedName) {
   }
 }
 
+test('lazy autofill never rolls off-type signature moves like Sparkling Aria or Ivy Cudgel', async () => {
+  const context = createRuntimeSandbox();
+  const core = await loadCore(context);
+  const banned = ['Sparkling Aria', 'Ivy Cudgel'];
+  for (const name of ['Sprigatito', 'Poliwag', 'Pikachu', 'Ogerpon']) {
+    for (const roll of [0.01, 0.25, 0.5, 0.75, 0.99]) {
+      const moves = core.generateRandomMoves(name, 5, () => roll);
+      assert.equal(moves.length, 4);
+      for (const move of moves) {
+        assert.ok(!banned.includes(move), `${name} must not roll signature move ${move}`);
+      }
+    }
+  }
+  const sprigatitoMoves = core.generateRandomMoves('Sprigatito', 5, () => 0.99);
+  assert.ok(!sprigatitoMoves.includes('Sparkling Aria'));
+  assert.ok(!sprigatitoMoves.includes('Ivy Cudgel'));
+  assert.ok(!sprigatitoMoves.includes('Surf') && !sprigatitoMoves.includes('Waterfall'), 'pure Grass should not roll Water moves');
+});
+
 for (const product of ['main', 'universal']) {
   test(`${product} schema completes lazy party pokemon with only name and lv`, async () => {
     const context = createRuntimeSandbox();
