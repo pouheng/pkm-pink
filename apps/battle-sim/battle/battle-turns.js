@@ -675,6 +675,7 @@ export async function enemyTurn() {
             
             primeIllusionDisplay(newE, p);
             log(`<span style="color:#ef4444">敌方派出了 ${getBattleDisplayName(newE)}！</span>`);
+            if (typeof window.maybePlayEnemyAceLine === 'function') window.maybePlayEnemyAceLine(newE, battle);
             updateAllVisuals('enemy');
             
             if (typeof window.triggerEntryAbilities === 'function') {
@@ -798,6 +799,7 @@ export async function enemyTurn() {
             if (newE) {
                 primeIllusionDisplay(newE, p);
                 log(`<span style="color:#ef4444">敌方派出了 ${getBattleDisplayName(newE)}！</span>`);
+                if (typeof window.maybePlayEnemyAceLine === 'function') window.maybePlayEnemyAceLine(newE, battle);
                 if (typeof window.triggerEntryAbilities === 'function') {
                     window.triggerEntryAbilities(newE, p);
                 }

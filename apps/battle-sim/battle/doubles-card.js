@@ -16,7 +16,7 @@
  * 這裡只做「畫面 + 指令」，回合規則全部交給 doubles-engine.js。
  */
 
-import { DoublesBattle, isDoublesData } from './doubles-engine.js?v=20261219-illusion-ace';
+import { DoublesBattle, isDoublesData } from './doubles-engine.js?v=20261219-ace-line-fix';
 
 const WEATHER_NAMES = {
     rain: '下雨',

@@ -529,6 +529,10 @@ async function initGame() {
                 }
             }, 3800);
         }, 500);
+        // 若王牌本身就是首發，開場台詞之後補上王牌台詞（不等到 Mega／特性刷新才播放）
+        if (openingEnemy && openingEnemy.isAce === true && typeof window.maybePlayEnemyAceLine === 'function') {
+            window.maybePlayEnemyAceLine(openingEnemy, battle, { cutInDelay: 4100 });
+        }
     }
     
     // 【Commander System V2】初始化轮播悬浮窗（在所有队伍加载完成后）
@@ -2553,6 +2557,7 @@ async function handleAttack(moveIndex, options = {}) {
         
         primeIllusionDisplay(newE, p);
         log(`<span style="color:#ef4444">敌方派出了 ${getBattleDisplayName(newE)}！</span>`);
+        if (typeof window.maybePlayEnemyAceLine === 'function') window.maybePlayEnemyAceLine(newE, battle);
         updateAllVisuals('enemy');
         await wait(500);
         triggerEntryAbilities(newE, p);

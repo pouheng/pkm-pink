@@ -4,7 +4,7 @@ import { MOVES } from '../data/moves-data.js';
 import { FALLBACK_MOVES } from '../data/move-constants.js';
 import { BattleState } from '../engine/battle-engine.js';
 import { DoublesBattle } from '../battle/doubles-engine.js';
-import { maybePlayEnemyAceLine } from '../battle/battle-switch.js';
+import { maybePlayEnemyAceLine, triggerEntryAbilities } from '../battle/battle-switch.js';
 
 globalThis.MOVES = MOVES;
 globalThis.FALLBACK_MOVES = FALLBACK_MOVES;
@@ -134,6 +134,33 @@ assertEqual(fallbackState.trainer.lines.ace, '交給你了，我的王牌！', '
     assert(instance.battle.enemyParty[2].isAce === true && maybePlayEnemyAceLine(instance.battle.enemyParty[2], instance.battle) === false, 'ace line only plays once per battle');
     assertEqual(cutins.length, cutinCount, 'ace cut-in is not repeated');
     assertEqual(logs.length, logCount, 'ace log is not repeated');
+
+    // Mega evolution refreshes entry abilities; it must not replay the ace line.
+    instance.battle.enemyAceLinePlayed = false;
+    logs.length = 0;
+    cutins.length = 0;
+    window.battle = instance.battle;
+    triggerEntryAbilities(instance.battle.enemyParty[2], instance.battle.enemyParty[0]);
+    assert(!logs.some((line) => line.includes('去吧，我的王牌') || line.includes('交給你了，我的王牌')), 'entry ability refresh does not trigger ace line');
+    assertEqual(cutins.length, 0, 'entry ability refresh does not trigger ace cut-in');
+
+    // Opening ace still receives its ace line at battle start (without waiting for Mega evolution).
+    const openingAceBattle = new DoublesBattle({
+        battle_type: 'double',
+        player: { name: 'Tester', unlocks: {}, party: [mon('Pikachu', 50), mon('Eevee', 50)] },
+        enemy: {
+            name: 'Wally',
+            id: 'wally',
+            type: 'trainer',
+            tier: 3,
+            lines: { start: '開場', ace: '我的王牌！' }
+        },
+        party: [mon('Gallade', 50, { isAce: true }), mon('Altaria', 50)]
+    });
+    logs.length = 0;
+    openingAceBattle.start();
+    assert(logs.some((line) => line.includes('Wally: "我的王牌！"')), 'opening ace line is shown at battle start');
+    assert(openingAceBattle.battle.enemyAceLinePlayed === true, 'opening ace line marked as played');
 
     if (failed > 0) {
         console.error(`[FAIL] trainer-lines-test ${passed} passed, ${failed} failed`);

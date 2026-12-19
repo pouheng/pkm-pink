@@ -14,7 +14,7 @@
 // ============================================
 // 1. 首先加载全局变量（必须第一个）
 // ============================================
-import './globals.js?v=20261219-illusion-ace';
+import './globals.js?v=20261219-ace-line-fix';
 
 // ============================================
 // 1.5 創造模式（需在 POKEDEX / MOVES 掛載後載入）
@@ -63,11 +63,11 @@ import '../engine/weather-effects.js';  // 天气效果核心模块（需在其�
 import '../battle/battle-vfx.js';
 import '../battle/battle-effects.js';
 import '../battle/battle-damage.js';
-import '../battle/battle-switch.js?v=20261219-illusion-ace';
+import '../battle/battle-switch.js?v=20261219-ace-line-fix';
 import '../battle/battle-turns.js';
 import '../battle/battle-weather.js';
-import '../battle/doubles-engine.js?v=20261219-illusion-ace';
-import '../battle/doubles-card.js?v=20261219-illusion-ace';
+import '../battle/doubles-engine.js?v=20261219-ace-line-fix';
+import '../battle/doubles-card.js?v=20261219-ace-line-fix';
 
 // ============================================
 // 6. AI 引擎
@@ -87,7 +87,7 @@ import '../cmd/mechanics.js';
 // ============================================
 // 9. 主入口
 // ============================================
-import '../index.js?v=20261219-battle-reward';
+import '../index.js?v=20261219-ace-line-fix';
 
 // ============================================
 // 9. 日志清洗与复制系统

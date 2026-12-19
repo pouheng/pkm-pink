@@ -245,6 +245,7 @@ export async function handleEnemyPivot(passBoosts = false) {
 
         primeIllusionDisplay(newE, p);
         log(`<span style="color:#ef4444">敌方派出了 ${getBattleDisplayName(newE)}！</span>`);
+        maybePlayEnemyAceLine(newE, battle);
 
         updateAllVisuals('enemy');
         await wait(500);
@@ -405,6 +406,7 @@ export async function handleEnemyFainted(e) {
         // 使用 displayCnName（幻觉伪装名）或 cnName（真名）
         const displayName = newE.displayCnName || newE.cnName;
         log(`敌方派出 <b>${displayName}</b> (Lv.${newE.level})!`);
+        maybePlayEnemyAceLine(newE, battle);
         triggerEntryAbilities(newE, battle.getPlayer());
         
         // 【标记换人】用于重复精灵图修复
@@ -749,9 +751,10 @@ export async function handlePlayerFainted(p) {
  * 每場戰鬥只觸發一次，避免王牌反覆上下場洗頻。
  * @param {PokemonLike} pokemon
  * @param {any} [battle]
+ * @param {{ log?: boolean, cutInDelay?: number, duration?: number }} [options]
  * @returns {boolean}
  */
-export function maybePlayEnemyAceLine(pokemon, battle = window.battle) {
+export function maybePlayEnemyAceLine(pokemon, battle = window.battle, options = {}) {
     if (!pokemon || !battle || pokemon.isAce !== true) return false;
     if (battle._suppressAceLine) return false;
     const trainer = battle.trainer;
@@ -761,9 +764,18 @@ export function maybePlayEnemyAceLine(pokemon, battle = window.battle) {
     const line = trainer.lines?.ace || trainer.lines?.aceLine || '交給你了，我的王牌！';
     if (!line) return false;
     battle.enemyAceLinePlayed = true;
-    log(`<i>${trainer.name}: "${line}"</i>`);
+    if (options.log !== false) log(`<i>${trainer.name}: "${line}"</i>`);
     if (typeof window !== 'undefined' && typeof window.playCutIn === 'function') {
-        try { window.playCutIn(line, 3200); } catch (_) {}
+        const showCutIn = () => {
+            try { window.playCutIn(line, Number(options.duration) || 3200); } catch (_) {}
+        };
+        const delay = Math.max(0, Number(options.cutInDelay) || 0);
+        if (delay > 0) {
+            const timer = /** @type {any} */ (setTimeout(showCutIn, delay));
+            if (timer && typeof timer.unref === 'function') timer.unref();
+        } else {
+            showCutIn();
+        }
     }
     return true;
 }
@@ -780,7 +792,6 @@ export function triggerEntryAbilities(pokemon, opponent) {
     // === 【治愈之愿 / 新月祈祷】入场治愈效果 ===
     // 判断是玩家方还是敌方
     const isPlayerPokemon = Array.isArray(battle.playerParty) && battle.playerParty.includes(pokemon);
-    if (!isPlayerPokemon) maybePlayEnemyAceLine(pokemon, battle);
     const side = isPlayerPokemon ? battle.playerSide : battle.enemySide;
     
     if (side) {
