@@ -2150,12 +2150,18 @@ export class BattleState {
             return poke;
         });
         
-        // 對手至少要有一隻王牌標記；若資料未指定，預設將最後一隻標記為王牌。
+        // 對手至少要有一隻王牌標記；若資料未指定，優先選可 Mega 進化的王牌，其次選最高等級（同級取最後一隻）。
         if (!isWild && this.enemyParty.length > 0 && !this.enemyParty.some(p => p.isAce === true)) {
-            const fallbackAce = this.enemyParty[this.enemyParty.length - 1];
+            let fallbackAce = this.enemyParty.find(p => p && (p.mechanic === 'mega' || p.canMegaEvolve));
+            if (!fallbackAce) {
+                fallbackAce = this.enemyParty.reduce((best, p) => {
+                    if (!best) return p;
+                    return (Number(p.level) || 0) >= (Number(best.level) || 0) ? p : best;
+                }, null);
+            }
             if (fallbackAce) {
                 fallbackAce.isAce = true;
-                console.log(`[ACE] Enemy has no isAce flag; defaulting last party member ${fallbackAce.name}`);
+                console.log(`[ACE] Enemy has no isAce flag; defaulting ace ${fallbackAce.name}`);
             }
         }
         

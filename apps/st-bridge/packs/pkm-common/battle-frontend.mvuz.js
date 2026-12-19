@@ -38,6 +38,16 @@
       ...options
     };
 
+    function getKnownEnemyBattlePreset(aiEnemy, battleData = {}) {
+      const piqing = ROOT.PKM_PIQING_DATA;
+      if (!piqing) return null;
+      const id = String(aiEnemy?.id || battleData.enemy_id || '').trim().toLowerCase();
+      const name = String(aiEnemy?.name || battleData.enemy_name || '');
+      if (id !== 'piqing' && !/piqing|皮慶|皮庆/i.test(name)) return null;
+      const tier = Number(aiEnemy?.tier || battleData?.tier);
+      return (piqing.battles && tier && piqing.battles[tier]) || piqing.battle || null;
+    }
+
     function stripJsonComments(jsonStr) {
       return String(jsonStr || '')
         .replace(/\/\*[\s\S]*?\*\//g, '')
@@ -1191,6 +1201,18 @@
       const enemyUnlocks = mergeUnlocks(aiEnemy.unlocks, detectUnlocksFromParty(enemyParty));
       // 確保角色專屬預設（例如 Red 的 Mega Charizard X）能讓前端解鎖對應系統。
       const environment = resolveBattleEnvironment(state, battleData, settings);
+      const knownEnemyPreset = getKnownEnemyBattlePreset(aiEnemy, battleData);
+      let enemyLines = isObject(aiEnemy.lines) ? aiEnemy.lines : null;
+      if (knownEnemyPreset?.p2?.lines) {
+        enemyLines = { ...knownEnemyPreset.p2.lines, ...(enemyLines || {}) };
+      }
+      if (knownEnemyPreset && !enemyParty.some((p) => p && p.isAce === true)) {
+        const presetAceName = knownEnemyPreset?.p2?.entrants?.[0]?.party?.find((p) => p && p.isAce === true)?.name;
+        const matchedAce = presetAceName
+          ? enemyParty.find((p) => p && String(p.name || '').toLowerCase() === String(presetAceName).toLowerCase())
+          : null;
+        if (matchedAce) matchedAce.isAce = true;
+      }
       // 只有 AI 明確指定時才帶 battle_type；normalizeBattleInput 對 p1/p2 的
       // 'double' 預設值不再自動外送，避免一般單打被誤判成雙打。
       return {
@@ -1218,7 +1240,7 @@
           ...(aiEnemy.bgm || aiEnemy.music || aiEnemy.theme || aiEnemy.bgmKey
             ? { bgm: aiEnemy.bgm || aiEnemy.music || aiEnemy.theme || aiEnemy.bgmKey }
             : {}),
-          lines: aiEnemy.lines || null,
+          lines: enemyLines && Object.keys(enemyLines).length ? enemyLines : null,
           unlocks: Object.values(enemyUnlocks).some(Boolean) ? enemyUnlocks : (isObject(aiEnemy.unlocks) ? aiEnemy.unlocks : null)
         },
         party: enemyParty,

@@ -22,6 +22,7 @@ async function loadPiqingData() {
 async function createBattleFrontend(state) {
   const context = createRuntimeSandbox({ messages: [{ message_id: 1, message: '' }] });
   await loadCommonRuntime(context, 'main');
+  await runScript(context, 'packs/pkm-main/data/piqing.mvuz.js');
   await runScript(context, 'packs/pkm-common/battle-frontend.mvuz.js');
   const ctx = context.PKMCommonRuntime.createPackContext({
     product: 'main',
@@ -149,6 +150,38 @@ test('Piqing battle JSON keeps double format, illusion shiny, Mega Gardevoir and
   assert.equal(tier4Json.enemy.unlocks.enable_mega, true);
 });
 
+test('Piqing frontend restores Mega Gardevoir ace and preset ace line when AI omits them', async () => {
+  const data = await loadPiqingData();
+  const battleFrontend = await createBattleFrontend({
+    settings: {},
+    player: { name: 'Tester', unlocks: {}, proficiency: 0, bonds: {} },
+    party: {
+      slots: [{
+        slot: 1,
+        name: 'Pikachu',
+        species: 'Pikachu',
+        lv: 75,
+        quality: 'high',
+        gender: 'M',
+        ability: 'Static',
+        moves: ['Thunderbolt', 'Quick Attack', 'Iron Tail', 'Protect'],
+        stats_meta: { ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 }, ev_level: 0 }
+      }]
+    },
+    box: { boxes: [{ id: 'box_01', name: 'Box 1', slots: [] }], indexes: {} },
+    world: {},
+    npcs: { records: {} }
+  });
+  const aiBattle = clone(data.battle, {});
+  delete aiBattle.p2.lines.ace;
+  aiBattle.p2.lines.start = 'AI 自訂開場';
+  for (const pokemon of aiBattle.p2.entrants[0].party) delete pokemon.isAce;
+  const battleJson = await battleFrontend.buildBattleJson(aiBattle);
+  assert.equal(battleJson.enemy.lines.start, 'AI 自訂開場', 'AI custom line kept');
+  assert.equal(battleJson.enemy.lines.ace, data.battle.p2.lines.ace, 'missing ace line filled from Piqing preset');
+  assert.equal(battleJson.party.filter((p) => p.isAce === true).map((p) => p.name).join(','), 'Gardevoir', 'missing enemy ace restored to Mega Gardevoir');
+});
+
 test('Piqing is gated behind the exact northwest map tile and hidden NPC record', async () => {
   const mapData = JSON.parse(await readFile(path.resolve(ST_BRIDGE_ROOT, '../dashboard-main/map/data/mapdata.json'), 'utf8'));
   const level = mapData.levels[0];
@@ -221,6 +254,7 @@ test('Piqing is gated behind the exact northwest map tile and hidden NPC record'
   assert.match(worldbook.content, /Tier 4（最高 Tier）全隊 Lv\.95/);
   assert.match(worldbook.content, /Zoroark 索羅亞克（perfect、shiny:true/);
   assert.match(worldbook.content, /Gardevoir 沙奈朵（perfect、isAce:true、mechanic "mega"/);
+  assert.match(worldbook.content, /王牌：只有 Gardevoir（Mega 沙奈朵）標記 isAce:true/);
   assert.match(worldbook.content, /p2 lines：start/);
   assert.match(worldbook.content, /ace「……去吧，沙奈朵/);
   assert.match(worldbook.content, /shiny:true/);

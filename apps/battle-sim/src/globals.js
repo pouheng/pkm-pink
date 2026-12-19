@@ -55,21 +55,21 @@ import {
     resolveSpriteId,
     getFallbackSpriteId,
     normalizePokemonName
-} from '../engine/battle-engine.js?v=20261219-ace-line-fix';
+} from '../engine/battle-engine.js?v=20261219-ace-fallback';
 
 import {
     AbilityHandlers,
     isPinching,
     moveHasFlag,
     checkCanSwitch
-} from '../engine/ability-handlers.js?v=20261219-ace-line-fix';
+} from '../engine/ability-handlers.js?v=20261219-ace-fallback';
 
 import {
     MoveHandlers,
     getMoveHandler,
     hasMoveHandler,
     canKnockOff
-} from '../engine/move-handlers.js?v=20261219-ace-line-fix';
+} from '../engine/move-handlers.js?v=20261219-ace-fallback';
 
 import {
     CHARGE_MOVES,
@@ -99,14 +99,14 @@ import {
     maybePlayEnemyAceLine,
     canPlayerSwitch,
     canEnemySwitch
-} from '../battle/battle-switch.js?v=20261219-ace-line-fix';
+} from '../battle/battle-switch.js?v=20261219-ace-fallback';
 import {
     onTurnStart,
     executePlayerTurn,
     executeEnemyTurn,
     enemyTurn,
     getEndTurnStatusLogs
-} from '../battle/battle-turns.js?v=20261219-ace-line-fix';
+} from '../battle/battle-turns.js?v=20261219-ace-fallback';
 import {
     getAiAction,
     getExpertAiAction,

@@ -87,6 +87,13 @@ assertEqual(fallbackState.enemyParty.map((p) => p.isAce), [false, true], 'fallba
 assertEqual(fallbackState.trainer.lines.start, '來吧，讓我見識你的實力！', 'default start line filled when missing');
 assertEqual(fallbackState.trainer.lines.ace, '交給你了，我的王牌！', 'default ace line filled when missing');
 
+const megaFallbackState = new BattleState();
+megaFallbackState.loadFromJSON({
+    enemy: { name: 'Wally', id: 'wally', type: 'trainer' },
+    party: [mon('Gallade', 75), mon('Gardevoir', 75, { mechanic: 'mega' }), mon('Corviknight', 75)]
+});
+assertEqual(megaFallbackState.enemyParty.map((p) => p.isAce), [false, true, false], 'fallback ace prefers a Mega-capable party member over the last slot');
+
 // Doubles start logs intro line and plays top-right cut-in, matching singles.
 (async () => {
     logs.length = 0;
