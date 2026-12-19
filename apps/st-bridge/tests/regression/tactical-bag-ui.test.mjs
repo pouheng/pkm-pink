@@ -1047,7 +1047,11 @@ test('super training iframe applies results, enforces caps and ignores stray mes
     { ...payload.partySlots[0].stats_meta.evs },
     { hp: 0, atk: 252, def: 120, spa: 0, spd: 0, spe: 0 }
   );
-  assert.equal(h.tavernInputs[0].text.split('\n- ').length, 2);
+  const trainingNarrative = h.tavernInputs[0].text;
+  assert.equal(trainingNarrative.split('\n- ').length, 2);
+  assert.ok(trainingNarrative.startsWith('【特訓結算】'), 'EV-only training settlement uses training header');
+  assert.ok(!trainingNarrative.includes('【戰術背包結算】'));
+  assert.equal(h.lastNotice().message, '特訓已結算，變更已合併送出。');
 });
 
 test('exchange codes round-trip Unicode trainers and reject malformed offers', async () => {

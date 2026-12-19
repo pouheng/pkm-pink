@@ -317,6 +317,27 @@
             }
         }
 
+        function isEvTrainingLine(line) {
+            return /^(?:隊伍 \d+|盒子 #\S+) .*：EV [^：]*$/.test(String(line || ''));
+        }
+
+        function buildSettlementNarrative(lines) {
+            var evLines = [];
+            var otherLines = [];
+            (lines || []).forEach(function (line) {
+                if (isEvTrainingLine(line)) evLines.push(line);
+                else otherLines.push(line);
+            });
+            var sections = [];
+            if (evLines.length) {
+                sections.push('【特訓結算】\n' + evLines.map(function (line) { return '- ' + line; }).join('\n'));
+            }
+            if (otherLines.length || !evLines.length) {
+                sections.push('【戰術背包結算】\n' + otherLines.map(function (line) { return '- ' + line; }).join('\n'));
+            }
+            return sections.join('\n');
+        }
+
         async function settleDraft() {
             if (!draft || ui.settling) return;
             var diff = computeDiff();
@@ -340,7 +361,8 @@
                 render();
                 return;
             }
-            var narrative = '【戰術背包結算】\n' + diff.lines.map(function (line) { return '- ' + line; }).join('\n');
+            var narrative = buildSettlementNarrative(diff.lines);
+            var evTrainingOnly = diff.lines.length > 0 && diff.lines.every(isEvTrainingLine);
             var inputOk = true;
             if (typeof root.postTavernInput === 'function') {
                 try {
@@ -354,7 +376,7 @@
             ui.settling = false;
             closeBag(true);
             if (inputOk) {
-                notify('戰術背包已結算，變更已合併送出。', 'success');
+                notify(evTrainingOnly ? '特訓已結算，變更已合併送出。' : '戰術背包已結算，變更已合併送出。', 'success');
             } else {
                 notify('狀態已寫入，但送出酒館輸入失敗。', 'warning');
             }
