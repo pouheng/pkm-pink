@@ -52,7 +52,7 @@
 - 解锁战术背包：剧情让玩家获得战术背包时，`replace` `/pkm/player/unlocks/enable_tactical_bag` 为 true。解锁后 Dashboard 的 ITEMS 按钮会打开战术背包，并依所在地点（对战塔补给柜台、各区商店、流动摊车等）开放对应商店。
 - 货币：`/pkm/player/credits`（C 点，通用货币）与 `/pkm/player/bp`（BP，只能兑换皇冠、特性胶囊/膏药、薄荷、PP 提升等特殊道具）。剧情奖励或消费可用 `replace` 写最终值，或用 `delta` 写增减。
 - 背包道具：`/pkm/bag/items/<itemId>`，值为正整数持有数量；`itemId` 使用 `pkm-common/bag-catalog.js` 的英文小写 id（例如 `leftovers`、`hpup`、`bottlecap`、`goldbottlecap`、`abilitycapsule`、`adamantmint`）。获得或消耗可用 `replace` / `delta`。
-- 腳踏車：`/pkm/bag/items/bicycle`（别名 `bike`、`bicycle`、`腳踏車`、`自行車`），屬於關鍵道具；劇情讓玩家獲得腳踏車時 `replace` 為 `1`。大地圖移動時預設由系統自動判定徒步／腳踏車／飛翔／交通，玩家也可在確認時從下拉選單改選徒步／騎乘寶可夢／飛翔／腳踏車（持有時）／大眾運輸；上車站、下車站與路線會寫入酒館輸入。
+- 腳踏車：`/pkm/bag/items/bicycle`（别名 `bike`、`bicycle`、`腳踏車`、`自行車`），屬於關鍵道具；劇情讓玩家獲得腳踏車時 `replace` 為 `1`。大地圖移動時預設由系統自動判定徒步／腳踏車／飛翔／交通，玩家也可在確認時從下拉選單改選徒步／騎乘寶可夢／飛翔／腳踏車（持有時）／大眾運輸；上車站、下車站與路線會寫入酒館輸入，並依移動方式、距離、步行接駁與候車時間計算預估花費時間。
 - 属性改造与极限特训：六项努力值写 `/pkm/party/slots/<i>/stats_meta/evs/<hp|atk|def|spa|spd|spe>`；个体值写 `/pkm/party/slots/<i>/stats_meta/ivs/<hp|atk|def|spa|spd|spe>`（0~31）。银色王冠把单项个体提升到 31，金色王冠把六项提升到 31；薄荷改变 `nature`、特性胶囊/膏药改变 `ability`，通常由战术背包界面完成并一次结算。
 
 解锁

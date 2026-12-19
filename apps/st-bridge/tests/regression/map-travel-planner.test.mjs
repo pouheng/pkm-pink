@@ -60,8 +60,11 @@ test('short map moves always walk even with Fly and bicycle', async () => {
   assert.equal(plan.distance, 3);
   assert.equal(plan.mode, 'walk');
   assert.equal(plan.transit, null);
+  assert.equal(plan.durationMinutes, 18);
+  assert.equal(plan.durationText, '18 分鐘');
   assert.equal(plan.flyAvailable, true);
   assert.equal(plan.bicycleAvailable, true);
+  assert.match(planner.formatTravelPlan(plan), /預估時間：約 18 分鐘/);
 });
 
 test('medium map moves use the bicycle when available below the Fly threshold', async () => {
@@ -75,6 +78,8 @@ test('medium map moves use the bicycle when available below the Fly threshold', 
   });
   assert.equal(plan.distance, 7);
   assert.equal(plan.mode, 'bike');
+  assert.equal(plan.durationMinutes, 14);
+  assert.equal(plan.durationText, '14 分鐘');
   assert.equal(plan.transit, null);
 });
 
@@ -91,9 +96,12 @@ test('long map moves use Fly when a party Pokémon knows the move', async () => 
   assert.equal(plan.flyUser.name, 'Pidgeot');
   assert.equal(plan.flyUser.move, '飛翔');
   assert.equal(plan.transit, null);
+  assert.equal(plan.durationMinutes, 34);
+  assert.equal(plan.durationText, '34 分鐘');
   const text = planner.formatTravelPlan(plan);
   assert.match(text, /【移動方式】/);
   assert.match(text, /Pidgeot 使用「飛翔」/);
+  assert.match(text, /預估時間：約 34 分鐘/);
 });
 
 test('fainted Fly users are ignored', async () => {
@@ -126,11 +134,14 @@ test('long map moves without Fly or bicycle compute board and alight stations', 
   assert.equal(plan.transit.alight.id, 'Electro_Avenue');
   assert.equal(plan.transit.accessFrom, 0);
   assert.equal(plan.transit.accessTo, 0);
+  assert.equal(plan.durationMinutes, 33);
+  assert.equal(plan.durationText, '33 分鐘');
   const text = planner.formatTravelPlan(plan);
   assert.match(text, /交通：搭乘 R-Bahn 環線列車/);
   assert.match(text, /上車：Central Hub \[1, -4\]/);
   assert.match(text, /下車：Electro Avenue \[15, -19\]/);
   assert.match(text, /路線：Central Hub → Electro Avenue/);
+  assert.match(text, /預估時間：約 33 分鐘（含步行接駁與候車）/);
 });
 
 test('owning a bicycle does not replace transit beyond bicycle range', async () => {
@@ -181,7 +192,9 @@ test('manual travel modes override the automatic choice', async () => {
   assert.equal(ride.mode, 'ride');
   assert.equal(ride.rideUser.name, 'Pidgeot');
   assert.equal(ride.transit, null);
+  assert.equal(ride.durationMinutes, 44);
   assert.match(planner.formatTravelPlan(ride), /騎乘寶可夢：Pidgeot/);
+  assert.match(planner.formatTravelPlan(ride), /預估時間：約 44 分鐘/);
   assert.match(planner.formatTravelPlan(ride), /選擇：玩家手動指定移動方式/);
 
   const fly = planner.planTravel({ ...base, mode: 'fly' });
@@ -228,7 +241,9 @@ test('travel choice options list available modes and gate bicycle on ownership',
   assert.equal(withoutBike[0].value, 'auto');
   assert.match(withoutBike[0].label, /系統自動演算/);
   assert.match(withoutBike[0].label, /飛翔/);
+  assert.match(withoutBike[0].label, /約 34 分鐘/);
   assert.equal(withoutBike.some((item) => item.mode === 'bike'), false);
+  assert.ok(withoutBike.some((item) => item.mode === 'fly' && /約 34 分鐘/.test(item.label)));
 
   const withBike = planner.buildTravelOptions({
     from: point(1, -4),
@@ -239,7 +254,7 @@ test('travel choice options list available modes and gate bicycle on ownership',
   });
   const withBikeModes = Array.from(withBike, (item) => String(item.mode));
   assert.equal(withBikeModes.join(','), 'auto,walk,ride,fly,bike,transit');
-  assert.ok(withBike.some((item) => item.label === '腳踏車'));
+  assert.ok(withBike.some((item) => item.mode === 'bike' && /^腳踏車（約 58 分鐘）/.test(item.label)));
 
   const bare = planner.buildTravelOptions({
     from: point(0, 0),
@@ -252,6 +267,40 @@ test('travel choice options list available modes and gate bicycle on ownership',
   assert.equal(bareModes.join(','), 'auto,walk,transit');
 });
 
+test('travel time estimates include transit access walking and waiting', async () => {
+  const planner = await loadPlanner();
+  assert.equal(planner.formatDurationText(0), '0 分鐘');
+  assert.equal(planner.formatDurationText(45), '45 分鐘');
+  assert.equal(planner.formatDurationText(60), '1 小時');
+  assert.equal(planner.formatDurationText(125), '2 小時 5 分鐘');
+
+  const stations = [
+    { id: 'A', name: 'A', network: 'loop', x: 0, y: 0 },
+    { id: 'B', name: 'B', network: 'loop', x: 10, y: 0 }
+  ];
+  const transit = planner.planTravel({
+    from: point(2, 0),
+    to: point(8, 0),
+    party: {},
+    bag: {},
+    stations,
+    mode: 'transit'
+  });
+  assert.equal(transit.mode, 'transit');
+  assert.equal(transit.transit.accessFrom, 2);
+  assert.equal(transit.transit.accessTo, 2);
+  // 步行接駁 2 格＋2 格＝24 分鐘，候車 4 分鐘，車程 10 格＝10 分鐘
+  assert.equal(transit.durationMinutes, 38);
+  assert.equal(transit.durationText, '38 分鐘');
+
+  const walkTen = planner.planTravel({ from: point(0, 0), to: point(10, 0), party: {}, bag: {}, stations: [], mode: 'walk' });
+  assert.equal(walkTen.durationMinutes, 60);
+  assert.equal(walkTen.durationText, '1 小時');
+  const flyTen = planner.planTravel({ from: point(0, 0), to: point(10, 0), party: partyWithMoves(['Fly']), bag: {}, stations: [], mode: 'fly' });
+  assert.equal(flyTen.durationMinutes, 15);
+  assert.equal(flyTen.durationText, '15 分鐘');
+});
+
 test('map prompts include the travel plan and receive party and bag state', async () => {
   const planner = await loadPlanner();
   assert.ok(planner.planTravel);
@@ -261,7 +310,7 @@ test('map prompts include the travel plan and receive party and bag state', asyn
   assert.ok(plannerIndex < mapIndex.indexOf('game.js'));
   assert.match(mapIndex, /id="travel-choice-modal"/);
   assert.match(mapIndex, /id="travel-choice-select"/);
-  assert.match(mapIndex, /transport-planner\.js\?v=20261219-travel-choice/);
+  assert.match(mapIndex, /transport-planner\.js\?v=20261219-travel-time/);
 
   const game = await readFile(path.resolve(ST_BRIDGE_ROOT, '../dashboard-main/map/game.js'), 'utf8');
   assert.match(game, /appendMapTravelPlan\(lines, fromCtx, toCtx, travelMode\)/);
@@ -283,5 +332,5 @@ test('map prompts include the travel plan and receive party and bag state', asyn
   const app = await readFile(path.resolve(ST_BRIDGE_ROOT, '../dashboard-main/app.js'), 'utf8');
   assert.match(app, /party,/);
   assert.match(app, /bag: bagItems/);
-  assert.match(app, /map\/index\.html\?v=20261219-travel-choice/);
+  assert.match(app, /map\/index\.html\?v=20261219-travel-time/);
 });

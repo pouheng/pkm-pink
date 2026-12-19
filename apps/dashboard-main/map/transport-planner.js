@@ -28,6 +28,17 @@
         sky: { label: 'Aero-Taxi 空運', short: '空運' }
     };
 
+    // 地圖 1 格約 0.4 公里；以下為各移動方式的預估時間（分鐘）。
+    const TIME_RULES = {
+        walkMinutesPerGrid: 6,
+        bikeMinutesPerGrid: 2,
+        rideMinutesPerGrid: 1.5,
+        flyOverheadMinutes: 5,
+        flyMinutesPerGrid: 1,
+        transitWaitMinutes: { loop: 4, sea: 10, sky: 6 },
+        transitMinutesPerGrid: { loop: 1, sea: 2, sky: 1 }
+    };
+
     const IDENTIFIER_NETWORK = {
         Transit_Station: 'loop',
         Sea_Route: 'sea',
@@ -288,6 +299,46 @@
         return VALID_MODES.indexOf(normalized) >= 0 ? normalized : 'auto';
     }
 
+    function calculateDurationMinutes(mode, ctx) {
+        const context = ctx || {};
+        const distance = finiteNumber(context.distance) || 0;
+        if (mode === 'walk') {
+            return Math.max(distance > 0 ? 1 : 0, Math.round(distance * TIME_RULES.walkMinutesPerGrid));
+        }
+        if (mode === 'bike') {
+            return Math.max(distance > 0 ? 1 : 0, Math.round(distance * TIME_RULES.bikeMinutesPerGrid));
+        }
+        if (mode === 'ride') {
+            return Math.max(distance > 0 ? 1 : 0, Math.round(distance * TIME_RULES.rideMinutesPerGrid));
+        }
+        if (mode === 'fly') {
+            return Math.round(TIME_RULES.flyOverheadMinutes + distance * TIME_RULES.flyMinutesPerGrid);
+        }
+        if (mode === 'transit' && context.transit) {
+            const t = context.transit;
+            const wait = TIME_RULES.transitWaitMinutes[t.network] || 0;
+            const rideRate = TIME_RULES.transitMinutesPerGrid[t.network] || 1;
+            const accessFrom = finiteNumber(t.accessFrom) || 0;
+            const accessTo = finiteNumber(t.accessTo) || 0;
+            const rideDistance = finiteNumber(t.rideDistance) || 0;
+            return Math.round(
+                accessFrom * TIME_RULES.walkMinutesPerGrid +
+                wait +
+                rideDistance * rideRate +
+                accessTo * TIME_RULES.walkMinutesPerGrid
+            );
+        }
+        return Math.max(distance > 0 ? 1 : 0, Math.round(distance * TIME_RULES.walkMinutesPerGrid));
+    }
+
+    function formatDurationText(minutes) {
+        const total = Math.max(0, Math.round(Number(minutes) || 0));
+        if (total < 60) return total + ' 分鐘';
+        const hours = Math.floor(total / 60);
+        const mins = total % 60;
+        return mins > 0 ? hours + ' 小時 ' + mins + ' 分鐘' : hours + ' 小時';
+    }
+
     function planTravel(options) {
         const opts = options || {};
         const from = opts.from || {};
@@ -383,6 +434,8 @@
             }
         }
 
+        const durationMinutes = calculateDurationMinutes(mode, { distance, transit });
+
         return {
             mode,
             requestedMode,
@@ -390,6 +443,8 @@
             reason,
             fallbackReason,
             distance,
+            durationMinutes,
+            durationText: formatDurationText(durationMinutes),
             thresholds,
             from: pointDisplay(from),
             to: pointDisplay(to),
@@ -414,22 +469,26 @@
         const opts = options || {};
         const base = Object.assign({}, opts, { mode: 'auto' });
         const autoPlan = planTravel(base);
+        const walkPlan = planTravel(Object.assign({}, opts, { mode: 'walk' }));
         const transitPlan = planTravel(Object.assign({}, opts, { mode: 'transit' }));
         const list = [
-            { mode: 'auto', value: 'auto', label: '系統自動演算（' + modeLabelForPlan(autoPlan) + '）', available: true },
-            { mode: 'walk', value: 'walk', label: '徒步', available: true }
+            { mode: 'auto', value: 'auto', label: '系統自動演算（' + modeLabelForPlan(autoPlan) + '・約 ' + autoPlan.durationText + '）', available: true },
+            { mode: 'walk', value: 'walk', label: '徒步（約 ' + walkPlan.durationText + '）', available: true }
         ];
         if (autoPlan.rideAvailable) {
-            list.push({ mode: 'ride', value: 'ride', label: '騎乘寶可夢（' + autoPlan.rideUser.name + '）', available: true });
+            const ridePlan = planTravel(Object.assign({}, opts, { mode: 'ride' }));
+            list.push({ mode: 'ride', value: 'ride', label: '騎乘寶可夢（' + autoPlan.rideUser.name + '・約 ' + ridePlan.durationText + '）', available: true });
         }
         if (autoPlan.flyAvailable) {
-            list.push({ mode: 'fly', value: 'fly', label: '飛翔（' + autoPlan.flyUser.name + '・' + autoPlan.flyUser.move + '）', available: true });
+            const flyPlan = planTravel(Object.assign({}, opts, { mode: 'fly' }));
+            list.push({ mode: 'fly', value: 'fly', label: '飛翔（' + autoPlan.flyUser.name + '・' + autoPlan.flyUser.move + '・約 ' + flyPlan.durationText + '）', available: true });
         }
         if (autoPlan.bicycleAvailable) {
-            list.push({ mode: 'bike', value: 'bike', label: '腳踏車', available: true });
+            const bikePlan = planTravel(Object.assign({}, opts, { mode: 'bike' }));
+            list.push({ mode: 'bike', value: 'bike', label: '腳踏車（約 ' + bikePlan.durationText + '）', available: true });
         }
         if (transitPlan.mode === 'transit' && transitPlan.transit) {
-            list.push({ mode: 'transit', value: 'transit', label: '大眾運輸（' + transitPlan.transit.networkLabel + '）', available: true });
+            list.push({ mode: 'transit', value: 'transit', label: '大眾運輸（' + transitPlan.transit.networkLabel + '・約 ' + transitPlan.durationText + '）', available: true });
         }
         return list;
     }
@@ -439,18 +498,28 @@
         return '[' + p.x + ', ' + p.y + ']';
     }
 
+    function planDurationText(plan) {
+        if (plan && plan.durationText) return plan.durationText;
+        if (plan && plan.durationMinutes != null) return formatDurationText(plan.durationMinutes);
+        if (plan) return formatDurationText(calculateDurationMinutes(plan.mode, plan));
+        return '0 分鐘';
+    }
+
     function formatTravelPlanLines(plan) {
         if (!plan || !plan.mode) return [];
         const lines = ['【移動方式】'];
+        const durationText = planDurationText(plan);
         if (plan.mode === 'walk') {
             lines.push('徒步：從 ' + coordText(plan.from) + ' 徒步前往 ' + coordText(plan.to) +
                 '（距離 ' + plan.distance + ' 格）。');
+            lines.push('預估時間：約 ' + durationText + '。');
             lines.push('判定：' + plan.reason);
             return lines;
         }
         if (plan.mode === 'bike') {
             lines.push('騎乘腳踏車：從 ' + coordText(plan.from) + ' 騎腳踏車前往 ' + coordText(plan.to) +
                 '（距離 ' + plan.distance + ' 格）。');
+            lines.push('預估時間：約 ' + durationText + '。');
             lines.push('判定：' + plan.reason);
             return lines;
         }
@@ -459,6 +528,7 @@
             lines.push('飛翔：' + (user.name || '隊伍寶可夢') + ' 使用「' + (user.move || '飛翔') +
                 '」，從 ' + coordText(plan.from) + ' 直飛 ' + coordText(plan.to) +
                 '（距離 ' + plan.distance + ' 格）。');
+            lines.push('預估時間：約 ' + durationText + '。');
             if (plan.requestedMode && plan.requestedMode !== 'auto') lines.push('選擇：玩家手動指定移動方式。');
             lines.push('判定：' + plan.reason);
             return lines;
@@ -468,6 +538,7 @@
             lines.push('騎乘寶可夢：' + (user.name || '隊伍寶可夢') + ' 載著玩家，從 ' +
                 coordText(plan.from) + ' 前往 ' + coordText(plan.to) +
                 '（距離 ' + plan.distance + ' 格）。');
+            lines.push('預估時間：約 ' + durationText + '。');
             if (plan.requestedMode && plan.requestedMode !== 'auto') lines.push('選擇：玩家手動指定移動方式。');
             lines.push('判定：' + plan.reason);
             return lines;
@@ -480,6 +551,7 @@
             lines.push('下車：' + t.alight.name + ' [' + t.alight.x + ', ' + t.alight.y + ']' +
                 (t.accessTo > 0 ? '（下車後步行 ' + t.accessTo + ' 格前往目的地）' : '（下車即為目的地）'));
             lines.push('路線：' + t.board.name + ' → ' + t.alight.name + '（車程約 ' + t.rideDistance + ' 格）');
+            lines.push('預估時間：約 ' + durationText + '（含步行接駁與候車）。');
             if (plan.requestedMode && plan.requestedMode !== 'auto') lines.push('選擇：玩家手動指定移動方式。');
             lines.push('判定：' + plan.reason);
             return lines;
@@ -494,6 +566,7 @@
     const api = {
         DEFAULT_THRESHOLDS,
         NETWORKS,
+        TIME_RULES,
         MODE_LABELS,
         toDisplayCoords,
         extractStations,
@@ -506,6 +579,8 @@
         distanceBetween,
         chooseTransit,
         normalizeRequestedMode,
+        calculateDurationMinutes,
+        formatDurationText,
         planTravel,
         modeLabelForPlan,
         buildTravelOptions,
