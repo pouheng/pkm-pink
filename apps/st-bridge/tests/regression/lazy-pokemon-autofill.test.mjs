@@ -239,6 +239,59 @@ for (const product of ['main', 'universal']) {
   });
 }
 
+function makeCompleteTestPokemon(name, species, lv = 52) {
+  return {
+    slot: 1,
+    name,
+    species,
+    lv,
+    gender: 'F',
+    quality: 'medium',
+    nature: 'Adamant',
+    ability: 'Sand Veil',
+    shiny: false,
+    item: null,
+    moves: { move1: 'Dragon Claw', move2: 'Earthquake', move3: 'Fire Fang', move4: 'Swords Dance' },
+    stats_meta: {
+      ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
+      ev_level: 0,
+      evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }
+    }
+  };
+}
+
+for (const product of ['main', 'universal']) {
+  test(`${product} schema syncs species when an evolution patch changes only name or species`, async () => {
+    const context = createRuntimeSandbox();
+    await loadCore(context);
+    const runtime = await loadSchema(context, product);
+
+    const nameOnlyEvo = runtime.normalizePkmState({
+      party: { slots: [makeCompleteTestPokemon('Garchomp', 'Gabite')] }
+    }).party.slots[0];
+    assert.equal(nameOnlyEvo.name, 'Garchomp');
+    assert.equal(nameOnlyEvo.species, 'Garchomp');
+
+    const speciesOnlyEvo = runtime.normalizePkmState({
+      party: { slots: [makeCompleteTestPokemon('Gabite', 'Garchomp')] }
+    }).party.slots[0];
+    assert.equal(speciesOnlyEvo.name, 'Garchomp');
+    assert.equal(speciesOnlyEvo.species, 'Garchomp');
+
+    const chineseEvo = runtime.normalizePkmState({
+      party: { slots: [makeCompleteTestPokemon('烈腿蝗', '豆蟋蟀')] }
+    }).party.slots[0];
+    assert.equal(chineseEvo.name, 'Lokix');
+    assert.equal(chineseEvo.species, 'Lokix');
+
+    const localizedSame = runtime.normalizePkmState({
+      party: { slots: [makeCompleteTestPokemon('小福蛋', 'Happiny', 5)] }
+    }).party.slots[0];
+    assert.equal(localizedSame.name, 'Happiny');
+    assert.equal(localizedSame.species, 'Happiny');
+  });
+}
+
 function createMemoryStateService(ctx, initialState) {
   let state = ctx.util.normalizePkmState(initialState);
   return {

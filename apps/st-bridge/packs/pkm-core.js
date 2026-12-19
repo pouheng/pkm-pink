@@ -283,6 +283,100 @@
     return key;
   }
 
+  function resolveSpeciesDataKey(name) {
+    const data = getLearnsetData();
+    if (!data || !isObject(data.species)) return '';
+    const localizedAlias = resolveLocalizedSpeciesAlias(name);
+    const rawKey = normalizeSpeciesLookupKey(name);
+    if (!localizedAlias && !rawKey) return '';
+    let key = localizedAlias && data.species[localizedAlias]
+      ? localizedAlias
+      : (data.species[rawKey] ? rawKey : resolveSpeciesAliasKey(rawKey));
+    if (!key || !data.species[key]) {
+      const aliasKey = key ? resolveSpeciesAliasKey(key) : '';
+      if (aliasKey && data.species[aliasKey]) key = aliasKey;
+    }
+    return key && data.species[key] ? key : '';
+  }
+
+  function resolveCanonicalSpeciesName(value) {
+    const text = normalizeString(value, '');
+    if (!text) return '';
+    const data = getLearnsetData();
+    const key = resolveSpeciesDataKey(text);
+    if (!key) return '';
+    const names = isObject(data?.names) ? data.names : null;
+    if (names && typeof names[key] === 'string' && names[key]) return names[key];
+    if (/^[A-Za-z][A-Za-z0-9 .'-]*$/.test(text)) return text;
+    return key.charAt(0).toUpperCase() + key.slice(1);
+  }
+
+  function evolvesInto(fromKey, toKey) {
+    const data = getLearnsetData();
+    if (!data || !isObject(data.evos) || !fromKey || !toKey) return false;
+    const seen = new Set();
+    const queue = [fromKey];
+    while (queue.length) {
+      const current = queue.shift();
+      if (!current || seen.has(current)) continue;
+      seen.add(current);
+      const nextList = Array.isArray(data.evos[current]) ? data.evos[current] : [];
+      for (const nextName of nextList) {
+        const nextKey = normalizeSpeciesLookupKey(nextName);
+        if (!nextKey) continue;
+        if (nextKey === toKey) return true;
+        queue.push(nextKey);
+      }
+    }
+    return false;
+  }
+
+  function reconcileSpeciesFields(pokemon) {
+    if (!isObject(pokemon)) return false;
+    const rawName = normalizeString(pokemon.name, '');
+    const rawSpecies = normalizeString(pokemon.species, '');
+    const nameKey = rawName ? resolveSpeciesDataKey(rawName) : '';
+    const speciesKey = rawSpecies ? resolveSpeciesDataKey(rawSpecies) : '';
+    const canonicalName = nameKey ? resolveCanonicalSpeciesName(rawName) : '';
+    const canonicalSpecies = speciesKey ? resolveCanonicalSpeciesName(rawSpecies) : '';
+    let chosen = '';
+    let nameIsSpecies = false;
+    if (canonicalName && canonicalSpecies) {
+      nameIsSpecies = true;
+      if (nameKey === speciesKey) chosen = canonicalName;
+      else if (evolvesInto(speciesKey, nameKey)) chosen = canonicalName;
+      else if (evolvesInto(nameKey, speciesKey)) chosen = canonicalSpecies;
+      else chosen = canonicalName;
+    } else if (canonicalName) {
+      nameIsSpecies = true;
+      chosen = canonicalName;
+    } else if (canonicalSpecies) {
+      chosen = canonicalSpecies;
+    }
+    if (!chosen) return false;
+    let changed = false;
+    if (nameIsSpecies) {
+      if (pokemon.name !== chosen) {
+        pokemon.name = chosen;
+        changed = true;
+      }
+      if (pokemon.species !== chosen) {
+        pokemon.species = chosen;
+        changed = true;
+      }
+    } else {
+      if (pokemon.species !== chosen) {
+        pokemon.species = chosen;
+        changed = true;
+      }
+      if (isBlankValue(pokemon.name)) {
+        pokemon.name = chosen;
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
   function lookupSpeciesData(name) {
     const data = getPokemonAutofillData();
     const species = isObject(data?.species) ? data.species : null;
@@ -433,16 +527,18 @@
 
   function completeLazyPokemon(raw, options = {}) {
     if (!isObject(raw)) return raw;
-    const name = normalizeString(raw.name || raw.species || raw.nickname, '');
-    if (!name) return raw;
-    if (!needsLazyPokemonCompletion(raw)) return raw;
+    const initialName = normalizeString(raw.name || raw.species || raw.nickname, '');
+    if (!initialName) return raw;
+    const next = clone(raw, {});
+    const speciesReconciled = reconcileSpeciesFields(next);
+    if (!needsLazyPokemonCompletion(raw)) return speciesReconciled ? next : raw;
 
     const rng = typeof options.rng === 'function' ? options.rng : Math.random;
     const rngValue = () => {
       const value = Number(rng());
       return Number.isFinite(value) ? Math.min(Math.max(value, 0), 0.999999) : 0;
     };
-    const next = clone(raw, {});
+    const name = normalizeString(next.name || next.species || next.nickname, initialName);
 
     if (isBlankValue(next.name)) next.name = name;
     if (isBlankValue(next.species)) next.species = name;
@@ -782,6 +878,7 @@
     POKEMON_QUALITIES,
     RANDOM_ITEM_POOL,
     lookupSpeciesData,
+    resolveCanonicalSpeciesName,
     generateRandomMoves,
     needsLazyPokemonCompletion,
     completeLazyPokemon,
