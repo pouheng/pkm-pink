@@ -53,7 +53,7 @@ import {
     resolveSpriteId,
     getFallbackSpriteId,
     normalizePokemonName
-} from '../engine/battle-engine.js';
+} from '../engine/battle-engine.js?v=20261219-piqing-3';
 
 import {
     AbilityHandlers,

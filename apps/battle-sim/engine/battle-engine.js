@@ -207,6 +207,34 @@ export function normalizePokemonName(rawName) {
  * @param {string} name - 英文名 (如 'Pikachu')
  * @returns {{ name: string, types: string[], baseStats: StatTable } | null}
  */
+let _localizedPokemonAliasCache = null;
+
+function resolveLocalizedPokemonId(name) {
+    const raw = String(name || '').trim();
+    if (!raw) return '';
+    const local = raw.toLowerCase().replace(/[\s_\-.'’]+/g, '');
+    if (!local) return '';
+    if (typeof window !== 'undefined' && window.PKM_LEARNSETS && window.PKM_LEARNSETS.zh && window.PKM_LEARNSETS.zh[local]) {
+        return window.PKM_LEARNSETS.zh[local];
+    }
+    const tr = (typeof window !== 'undefined' && window.translations)
+        || (typeof globalThis !== 'undefined' && globalThis.translations)
+        || null;
+    if (!tr || typeof POKEDEX === 'undefined') return '';
+    if (!_localizedPokemonAliasCache) {
+        const map = Object.create(null);
+        for (const [id, entry] of Object.entries(POKEDEX)) {
+            if (!entry || !entry.name) continue;
+            const cn = tr[entry.name] || tr[entry.name.replace(/-/g, ' ')];
+            if (!cn) continue;
+            const key = String(cn).trim().toLowerCase().replace(/[\s_\-.'’]+/g, '');
+            if (key && !map[key]) map[key] = id;
+        }
+        _localizedPokemonAliasCache = map;
+    }
+    return _localizedPokemonAliasCache[local] || '';
+}
+
 export function getPokemonData(name) {
     if (typeof POKEDEX === 'undefined') return null;
     
@@ -267,7 +295,18 @@ export function getPokemonData(name) {
         }
     }
     
-    // === 第五步: 找不到 ===
+    // === 第五步: 本地化名稱（例如 小福蛋 -> happiny） ===
+    const localizedId = resolveLocalizedPokemonId(name);
+    if (localizedId && POKEDEX[localizedId]) {
+        const data = POKEDEX[localizedId];
+        return {
+            name: data.name,
+            types: data.types || ['Normal'],
+            baseStats: data.baseStats
+        };
+    }
+    
+    // === 第六步: 找不到 ===
     console.warn(`[PKM] [NOT FOUND] Pokemon "${name}" not found in POKEDEX`);
     return null;
 }
@@ -442,7 +481,7 @@ export class Pokemon {
                 };
                 this._initLegacy('Pikachu', fallback.types, fallback.baseStats, level, moveNames);
             } else {
-                this._initLegacy(name, data.types, data.baseStats, level, moveNames);
+                this._initLegacy(data.name || name, data.types, data.baseStats, level, moveNames);
             }
         }
     }
@@ -462,8 +501,16 @@ export class Pokemon {
             ? window.CreativeMode.resolveNickname(config.nickname)
             : null;
         
-        const lookupName = (nicknameOverride && nicknameOverride.species) ? nicknameOverride.species : name;
-        const data = getPokemonData(lookupName);
+        const candidates = [];
+        if (nicknameOverride && nicknameOverride.species) candidates.push(nicknameOverride.species);
+        if (config.species) candidates.push(config.species);
+        if (name) candidates.push(name);
+        let data = null;
+        for (const candidate of candidates) {
+            if (!candidate) continue;
+            data = getPokemonData(candidate);
+            if (data) break;
+        }
         if (!data) {
             console.warn(`Pokemon "${name}" not found in POKEDEX, using Pikachu`);
             const fallback = getPokemonData('Pikachu') || {
@@ -474,7 +521,7 @@ export class Pokemon {
         } else {
             let types = data.types;
             let baseStats = data.baseStats;
-            let effectiveName = name;
+            let effectiveName = data.name || name;
             let effectiveConfig = config;
             
             if (nicknameOverride) {
@@ -2002,8 +2049,7 @@ export class BattleState {
 
         const validPartyData = [];
         for (const p of rawParty) {
-            const seed = (p?.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-            if (!seed) continue;
+            if (!p || (!p.name && !p.species)) continue;
             validPartyData.push(p);
         }
 

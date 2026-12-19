@@ -14,7 +14,7 @@
 // ============================================
 // 1. 首先加载全局变量（必须第一个）
 // ============================================
-import './globals.js';
+import './globals.js?v=20261219-piqing-3';
 
 // ============================================
 // 1.5 創造模式（需在 POKEDEX / MOVES 掛載後載入）
@@ -66,8 +66,8 @@ import '../battle/battle-damage.js';
 import '../battle/battle-switch.js';
 import '../battle/battle-turns.js';
 import '../battle/battle-weather.js';
-import '../battle/doubles-engine.js?v=20261217-battle-log-fix-v1';
-import '../battle/doubles-card.js?v=20261217-battle-log-fix-v1';
+import '../battle/doubles-engine.js?v=20261219-piqing-3';
+import '../battle/doubles-card.js?v=20261219-piqing-3';
 
 // ============================================
 // 6. AI 引擎

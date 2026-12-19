@@ -549,7 +549,7 @@
     }
 
     async function generateAutoMoves(pokemon, context) {
-      const species = pokemon?.name || pokemon?.species;
+      const species = pokemon?.species || pokemon?.name;
       const level = clampNumber(pokemon?.lv ?? pokemon?.level, 1, 100, context.baseLevel || 50);
       const config = getAutoMoveConfig(context.settings);
       try {
