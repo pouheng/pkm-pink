@@ -26,6 +26,7 @@
         var ui = {
             open: false,
             tab: 'inventory',
+            invPanel: 'party',
             selectedBagItem: null,
             selection: null,
             selectedMon: null,
@@ -227,6 +228,7 @@
                 work: null
             };
             draft.work = clone(draft.base);
+            ui.invPanel = 'party';
             ui.selection = null;
             ui.selectedBagItem = null;
             ui.tradeCode = '';
@@ -735,7 +737,7 @@
         }
 
         function swapHeld(fromLoc, fromKey, toLoc, toKey) {
-            if (fromLoc === toLoc && fromKey === toKey) { ui.selection = null; return; }
+            if (fromLoc === toLoc && fromKey === toKey) { ui.selection = null; render(); return; }
             var from = getMonAt(fromLoc, fromKey);
             var to = getMonAt(toLoc, toKey);
             if (!from || !from.name) { notify('來源沒有寶可夢。', 'warning'); return; }
@@ -751,7 +753,7 @@
         }
 
         function swapPokemon(fromLoc, fromKey, toLoc, toKey) {
-            if (fromLoc === toLoc && fromKey === toKey) { ui.selection = null; return; }
+            if (fromLoc === toLoc && fromKey === toKey) { ui.selection = null; render(); return; }
             var from = getMonAt(fromLoc, fromKey);
             var to = getMonAt(toLoc, toKey);
             if (!from || !from.name) { notify('來源位置是空的。', 'info'); return; }
@@ -784,6 +786,11 @@
             ui.selection = null;
             notify('已交換寶可夢位置。', 'success');
             render();
+        }
+
+        function clearSelection() {
+            ui.selection = null;
+            ui.selectedBagItem = null;
         }
 
         function selectBagItem(id) {
@@ -839,6 +846,11 @@
             }
             if (pkm && pkm.name && ui.selectedBagItem) {
                 equipItem(ui.selectedBagItem, loc, key);
+                return;
+            }
+            if (pkm && pkm.name) {
+                ui.selection = { kind: 'mon', loc: loc, key: key };
+                render();
             }
         }
 
@@ -1216,18 +1228,24 @@
                     key + '" data-drop-mon="1">空位 · ' + escapeHtml(label) + '</div>';
             }
             var isSelected = ui.selectedMon && ui.selectedMon.loc === loc && ui.selectedMon.key === key;
+            var moveSelected = ui.selection && ui.selection.kind === 'mon' &&
+                ui.selection.loc === loc && ui.selection.key === key;
+            var heldSelected = ui.selection && ui.selection.kind === 'held' &&
+                ui.selection.loc === loc && ui.selection.key === key;
             var img = spriteUrl(pkm);
             var heldHtml;
             if (pkm.item) {
                 var itemName = itemDisplayName(pkm.item);
-                heldHtml = '<span class="pkm-bag-held" draggable="true" data-drag-kind="held" data-loc="' + loc +
+                heldHtml = '<span class="pkm-bag-held' + (heldSelected ? ' selected' : '') +
+                    '" draggable="true" data-drag-kind="held" data-loc="' + loc +
                     '" data-key="' + key + '" data-held-mon="' + loc + '" data-held-key="' + key + '">' +
                     itemImgHtml(pkm.item, '') + '<span>' + escapeHtml(itemName) + '</span></span>';
             } else {
                 heldHtml = '<span class="pkm-bag-held none">無持有物</span>';
             }
             var isLead = loc === 'party' && pkm.isLead === true;
-            return '<div class="pkm-bag-mon' + (isSelected ? ' selected' : '') + '" data-mon-card="1" draggable="true" ' +
+            return '<div class="pkm-bag-mon' + (isSelected ? ' selected' : '') +
+                (moveSelected ? ' move-selected' : '') + '" data-mon-card="1" draggable="true" ' +
                 'data-drag-kind="mon" data-loc="' + loc + '" data-key="' + key + '" data-mon-loc="' + loc +
                 '" data-mon-key="' + key + '" data-drop-mon="1">' +
                 '<span class="pkm-bag-slot-tag">' + escapeHtml(isLead ? label + ' ★' : label) + '</span>' +
@@ -1247,11 +1265,42 @@
                 diff.lines.map(function (l) { return '・' + escapeHtml(l); }).join('<br>') + '</div>';
         }
 
+        function renderSelectionBar() {
+            var sel = ui.selection;
+            if (!sel) return '';
+            if (sel.kind === 'bag') {
+                var bagText = '<b>已選取道具：' + escapeHtml(itemDisplayName(sel.itemId)) + ' ×' + bagCount(sel.itemId) +
+                    '</b> — 切換到「隊伍」或「盒子」分頁，點擊寶可夢即可裝備／替換持有物。';
+                return '<div class="pkm-bag-selection-bar"><span>' + bagText +
+                    '</span><button type="button" class="pkm-bag-mini-btn" data-clear-selection="1">取消選取</button></div>';
+            }
+            if (sel.kind === 'held') {
+                var heldMon = getMonAt(sel.loc, sel.key);
+                if (!heldMon || !heldMon.item) return '';
+                var heldText = '<b>已選取持有物：' + escapeHtml(itemDisplayName(heldMon.item)) + '（' +
+                    escapeHtml(displayPkmName(heldMon)) + '）</b> — 點擊另一隻寶可夢交換持有物，或切換到「背包」分頁收回。';
+                return '<div class="pkm-bag-selection-bar"><span>' + heldText +
+                    '</span><button type="button" class="pkm-bag-mini-btn" data-clear-selection="1">取消選取</button></div>';
+            }
+            if (sel.kind === 'mon') {
+                var moveMon = getMonAt(sel.loc, sel.key);
+                if (!moveMon || !moveMon.name) return '';
+                var monText = '<b>已選取寶可夢：' + escapeHtml(displayPkmName(moveMon)) +
+                    '</b> — 切換到「隊伍」或「盒子」分頁，點擊目標位置即可交換；點擊空位可移動。';
+                return '<div class="pkm-bag-selection-bar"><span>' + monText +
+                    '</span><button type="button" class="pkm-bag-mini-btn" data-clear-selection="1">取消選取</button></div>';
+            }
+            return '';
+        }
+
         function renderInventory() {
             var work = draft.work;
+            var invPanel = ui.invPanel === 'box' || ui.invPanel === 'bag' ? ui.invPanel : 'party';
             var partyHtml = '';
+            var partyCount = 0;
             for (var i = 1; i <= 6; i += 1) {
                 var key = 'slot' + i;
+                if (work.party[key] && work.party[key].name) partyCount += 1;
                 partyHtml += renderMonCard('party', key, work.party[key], '隊伍 ' + i);
             }
             var boxKeys = Object.keys(work.box).filter(function (k) {
@@ -1296,19 +1345,39 @@
             }).join('');
             if (!bagHtml) bagHtml = '<div class="pkm-bag-empty-text">背包是空的。前往商店購買道具，或進行培育與交換吧。</div>';
 
-            return renderPendingBanner(computeDiff()) +
-                '<p class="pkm-bag-hint">拖曳操作：背包道具 → 寶可夢（裝備／替換）；寶可夢持有物 → 其他寶可夢（交換）；持有物 → 背包（收回）；寶可夢卡片 → 其他位置（交換位置）。也可以點選道具後點擊目標，再點擊「結算」一次合併送出。</p>' +
-                '<div class="pkm-bag-section">' +
+            var invTabs = [
+                ['party', '隊伍', partyCount],
+                ['box', '盒子', boxKeys.length],
+                ['bag', '背包', bagIds.length]
+            ].map(function (t) {
+                return '<button type="button" class="pkm-bag-inv-tab' + (invPanel === t[0] ? ' active' : '') +
+                    '" data-inv-switch="' + t[0] + '">' + t[1] + ' <b>' + t[2] + '</b></button>';
+            }).join('');
+
+            return '<div class="pkm-bag-inventory-shell">' +
+                renderPendingBanner(computeDiff()) +
+                '<p class="pkm-bag-hint pkm-bag-hint-desktop">三欄整理：左「隊伍」、中「雲端盒子」、右「背包」。拖曳操作：背包道具 → 寶可夢（裝備／替換）；持有物 → 其他寶可夢（交換）或 → 背包（收回）；寶可夢卡片 → 其他位置（交換位置）。也可以點選來源後點擊目標，再按「結算」一次合併送出。</p>' +
+                '<p class="pkm-bag-hint pkm-bag-hint-mobile">手機版改用上方「隊伍 / 盒子 / 背包」分頁切換：先點選道具或寶可夢，再切換分頁點擊目標位置即可搬運，不需要拖曳；每次操作後按「結算」合併送出。</p>' +
+                '<div class="pkm-bag-inv-tabs">' + invTabs + '</div>' +
+                renderSelectionBar() +
+                '<div class="pkm-bag-inventory-layout">' +
+                '<section class="pkm-bag-inv-panel pkm-bag-inv-party' + (invPanel === 'party' ? ' mobile-active' : '') +
+                '" data-inv-panel="party">' +
                 '<div class="pkm-bag-section-head"><h4>隊伍 / PARTY</h4><small>6 隻 · 點「培育」進行努力值與極限特訓</small></div>' +
-                '<div class="pkm-bag-party-grid">' + partyHtml + '</div>' +
-                '</div>' +
-                '<div class="pkm-bag-section">' +
-                '<div class="pkm-bag-section-head"><h4>雲端盒子 / BOX</h4><small>' + boxKeys.length + ' 隻 · 同樣可整理持有物与培育</small></div>' +
-                '<div class="pkm-bag-box-grid">' + boxHtml + '</div>' +
-                '</div>' +
-                '<div class="pkm-bag-section">' +
+                '<div class="pkm-bag-inv-scroll"><div class="pkm-bag-party-grid">' + partyHtml + '</div></div>' +
+                '</section>' +
+                '<section class="pkm-bag-inv-panel pkm-bag-inv-box' + (invPanel === 'box' ? ' mobile-active' : '') +
+                '" data-inv-panel="box">' +
+                '<div class="pkm-bag-section-head"><h4>雲端盒子 / BOX</h4><small>' + boxKeys.length +
+                ' 隻 · 同樣可整理持有物與培育</small></div>' +
+                '<div class="pkm-bag-inv-scroll"><div class="pkm-bag-box-grid">' + boxHtml + '</div></div>' +
+                '</section>' +
+                '<section class="pkm-bag-inv-panel pkm-bag-inv-bag' + (invPanel === 'bag' ? ' mobile-active' : '') +
+                '" data-inv-panel="bag">' +
                 '<div class="pkm-bag-section-head"><h4>背包 / BAG</h4><small>點擊道具選取；點擊此區可收回已選取的持有物</small></div>' +
-                '<div class="pkm-bag-bag-grid" data-drop-bag="1">' + bagHtml + '</div>' +
+                '<div class="pkm-bag-inv-scroll"><div class="pkm-bag-bag-grid" data-drop-bag="1">' + bagHtml + '</div></div>' +
+                '</section>' +
+                '</div>' +
                 '</div>';
         }
 
@@ -1594,7 +1663,7 @@
                 '<button type="button" class="pkm-bag-close" data-bag-close="1">關閉</button>' +
                 '</div>' +
                 '<div class="pkm-bag-tabs">' + tabs + '</div>' +
-                '<div class="pkm-bag-body">' + body + '</div>' +
+                '<div class="pkm-bag-body' + (ui.tab === 'inventory' ? ' pkm-bag-body-inventory' : '') + '">' + body + '</div>' +
                 '</div>';
         }
 
@@ -1643,6 +1712,20 @@
             var tab = t.closest('[data-tab]');
             if (tab) {
                 ui.tab = tab.getAttribute('data-tab') || 'inventory';
+                render();
+                return;
+            }
+            var invSwitch = t.closest('[data-inv-switch]');
+            if (invSwitch) {
+                var nextPanel = invSwitch.getAttribute('data-inv-switch');
+                if (nextPanel === 'party' || nextPanel === 'box' || nextPanel === 'bag') {
+                    ui.invPanel = nextPanel;
+                    render();
+                }
+                return;
+            }
+            if (t.closest('[data-clear-selection]')) {
+                clearSelection();
                 render();
                 return;
             }

@@ -498,6 +498,117 @@ test('dragend clears stale drag state and dragover highlights targets', async ()
   assert.equal(h.actions.length, 0);
 });
 
+test('inventory renders party, box and bag in three-column order with mobile panel tabs', async () => {
+  const h = createBagHarness({
+    db: makeTestDb({
+      party: { 1: makeTestPokemon('Bulbasaur', 1) },
+      box: { storage_01: makeTestPokemon('Pidgey', 0, { slot: undefined, isLead: false }) },
+      items: { leftovers: 1 }
+    })
+  });
+  h.open();
+  const partyIndex = h.html.indexOf('data-inv-panel="party"');
+  const boxIndex = h.html.indexOf('data-inv-panel="box"');
+  const bagIndex = h.html.indexOf('data-inv-panel="bag"');
+  assert.ok(partyIndex >= 0 && boxIndex > partyIndex && bagIndex > boxIndex,
+    'desktop columns are ordered party -> box -> bag');
+  assert.ok(h.html.includes('class="pkm-bag-inventory-layout"'));
+  assert.ok(h.html.includes('data-inv-switch="party"'));
+  assert.ok(h.html.includes('data-inv-switch="box"'));
+  assert.ok(h.html.includes('data-inv-switch="bag"'));
+  assert.match(h.html, /pkm-bag-inv-party mobile-active/);
+  assert.doesNotMatch(h.html, /pkm-bag-inv-box mobile-active/);
+  assert.doesNotMatch(h.html, /pkm-bag-inv-bag mobile-active/);
+  assert.ok(h.html.includes('pkm-bag-hint-desktop'));
+  assert.ok(h.html.includes('pkm-bag-hint-mobile'));
+
+  h.click(h.buttonTarget('data-inv-switch', 'box'));
+  assert.match(h.html, /pkm-bag-inv-box mobile-active/);
+  assert.doesNotMatch(h.html, /pkm-bag-inv-party mobile-active/);
+  assert.doesNotMatch(h.html, /pkm-bag-inv-bag mobile-active/);
+
+  h.click(h.buttonTarget('data-inv-switch', 'bag'));
+  assert.match(h.html, /pkm-bag-inv-bag mobile-active/);
+  assert.doesNotMatch(h.html, /pkm-bag-inv-box mobile-active/);
+});
+
+test('click-based Pokémon movement swaps and moves across party and box without dragging', async () => {
+  const h = createBagHarness({
+    db: makeTestDb({
+      party: {
+        1: makeTestPokemon('Bulbasaur', 1),
+        2: makeTestPokemon('Rattata', 2, { isLead: false })
+      },
+      box: {
+        storage_01: makeTestPokemon('Pidgey', 0, { slot: undefined, isLead: false })
+      }
+    })
+  });
+  h.open();
+
+  h.click(h.monCardTarget('party', 'slot1'));
+  assert.ok(h.html.includes('已選取寶可夢：Bulbasaur'));
+  assert.ok(h.html.includes('pkm-bag-mon move-selected'));
+
+  h.click(h.monCardTarget('party', 'slot1'));
+  assert.ok(!h.html.includes('pkm-bag-selection-bar'), 'tapping the selected mon again cancels selection');
+  assert.ok(!h.html.includes('待結算變更'));
+
+  h.click(h.monCardTarget('party', 'slot1'));
+  h.click(h.monCardTarget('box', 'storage_02', true));
+  assert.equal(h.lastNotice().type, 'success');
+  assert.ok(h.lastNotice().message.includes('交換寶可夢位置'));
+  assert.ok(!h.html.includes('pkm-bag-selection-bar'));
+  assert.ok(h.html.includes('待結算變更'));
+
+  h.click(h.monCardTarget('box', 'storage_01'));
+  assert.ok(h.html.includes('已選取寶可夢：Pidgey'));
+  h.click(h.monCardTarget('party', 'slot2'));
+  assert.equal(h.lastNotice().type, 'success');
+
+  await h.settleAndWait();
+  assert.equal(h.actions.length, 1);
+  const payload = h.actions[0].payload;
+  assert.equal(payload.partySlots[0].name, null);
+  assert.equal(payload.partySlots[1].name, 'Pidgey');
+  assert.equal(payload.partySlots[1].isLead, true, 'first filled party slot becomes lead');
+  assert.deepEqual(payload.boxSlots.map((pokemon) => pokemon.name), ['Rattata', 'Bulbasaur']);
+});
+
+test('mobile tab flow keeps selection and cancel clears held selection without changes', async () => {
+  const h = createBagHarness({
+    db: makeTestDb({
+      party: { 1: makeTestPokemon('Bulbasaur', 1, { item: null }) },
+      items: { leftovers: 1 }
+    })
+  });
+  h.open();
+  h.click(h.buttonTarget('data-inv-switch', 'bag'));
+  h.click(h.bagItemTarget('leftovers'));
+  assert.ok(h.html.includes('已選取道具：'));
+  assert.ok(h.html.includes('pkm-bag-item selected'));
+
+  h.click(h.buttonTarget('data-inv-switch', 'party'));
+  assert.match(h.html, /pkm-bag-inv-party mobile-active/);
+  assert.ok(h.html.includes('已選取道具：'), 'selection survives switching mobile panels');
+  h.click(h.monCardTarget('party', 'slot1'));
+  assert.equal(h.lastNotice().type, 'success');
+  assert.ok(!h.html.includes('pkm-bag-selection-bar'));
+  assert.ok(h.html.includes('待結算變更'));
+
+  h.click(h.heldTarget('party', 'slot1'));
+  assert.ok(h.html.includes('已選取持有物：'));
+  assert.ok(h.html.includes('pkm-bag-held selected'));
+  h.click(h.buttonTarget('data-clear-selection', '1'));
+  assert.ok(!h.html.includes('pkm-bag-selection-bar'));
+  h.click(h.bagGridTarget());
+  assert.ok(h.html.includes('待結算變更'), 'cancelled held selection does not unequip on bag tap');
+
+  await h.settleAndWait();
+  const payload = h.actions[0].payload;
+  assert.equal(payload.partySlots[0].item, 'Leftovers');
+});
+
 test('EV vitamins, feathers and berries obey per-stat and total caps', async () => {
   const h = createBagHarness({
     db: makeTestDb({

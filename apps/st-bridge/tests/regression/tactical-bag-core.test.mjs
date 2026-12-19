@@ -523,6 +523,16 @@ test('manifest, dashboards and initvar include tactical bag wiring', async () =>
   }
 });
 
+test('inventory stylesheet keeps desktop three columns and mobile panel switching', async () => {
+  const css = await readFile(path.resolve(ST_BRIDGE_ROOT, '../shared/dashboard/bag-manager.css'), 'utf8');
+  assert.match(css, /\.pkm-bag-inventory-layout\s*\{[\s\S]*?grid-template-columns:\s*minmax\(0,\s*1fr\)\s+minmax\(0,\s*1\.25fr\)\s+minmax\(0,\s*1fr\)/);
+  assert.match(css, /\.pkm-bag-body-inventory\s*\{[\s\S]*?overflow:\s*hidden/);
+  assert.match(css, /@media\s*\(max-width:\s*980px\)\s*\{[\s\S]*?\.pkm-bag-inv-tabs\s*\{[\s\S]*?display:\s*flex/);
+  assert.match(css, /@media\s*\(max-width:\s*980px\)\s*\{[\s\S]*?\.pkm-bag-inv-panel\s*\{[^}]*display:\s*none/);
+  assert.match(css, /\.pkm-bag-inv-panel\.mobile-active\s*\{[^}]*display:\s*flex/);
+  assert.match(css, /\.pkm-bag-hint-mobile\s*\{[^}]*display:\s*none/);
+});
+
 test('super training preview HTML keeps its inline script valid and integration hook intact', async () => {
   const html = await readFile(path.resolve(ST_BRIDGE_ROOT, '../shared/minigames/super-training.html'), 'utf8');
   const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)];
