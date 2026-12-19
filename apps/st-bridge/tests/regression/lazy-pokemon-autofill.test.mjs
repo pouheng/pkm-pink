@@ -87,6 +87,21 @@ test('localized Chinese species names resolve legal abilities and learnsets (小
   }
 });
 
+test('localized Chinese Gen 9 species names resolve legal learnsets (豆蟋蟀)', async () => {
+  const context = createRuntimeSandbox();
+  const core = await loadCore(context);
+  const learnsets = context.PKM_LEARNSETS;
+  assert.equal(learnsets.zh['豆蟋蟀'], 'nymble');
+  assert.equal(learnsets.zh['烈腿蝗'], 'lokix');
+
+  const completed = core.completeLazyPokemon({ name: '豆蟋蟀', lv: 12 });
+  assert.ok(['Swarm', 'Tinted Lens'].includes(completed.ability), `ability ${completed.ability} must be legal for Nymble`);
+  const legalMoves = new Set(learnsets.species.nymble.all.map((id) => learnsets.moves[id]));
+  for (const move of completed.moves) {
+    assert.ok(legalMoves.has(move), `Nymble move ${move} must be in its legal learnset`);
+  }
+});
+
 for (const product of ['main', 'universal']) {
   test(`${product} schema completes lazy party pokemon with only name and lv`, async () => {
     const context = createRuntimeSandbox();

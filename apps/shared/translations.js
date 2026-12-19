@@ -2745,7 +2745,18 @@ var translations={
     "Gourgeist-*":"南瓜怪人-未知大小",
     "Pumpkaboo-*":"南瓜精-未知大小",
 
+    // === Gen 8 DLC (铠之孤岛 / 冠之雪原) 宝可梦补充 ===
+    "Kubfu":"熊徒弟",
+    "Urshifu":"武道熊师", "Urshifu-Rapid-Strike":"武道熊师-连击流",
+    "Urshifu-Rapid-Strike-Gmax":"超极巨武道熊师-连击流",
+    "Zarude":"萨戮德", "Zarude-Dada":"萨戮德-达达",
+    "Regieleki":"雷吉艾勒奇", "Regidrago":"雷吉铎拉戈",
+    "Glastrier":"雪暴马", "Spectrier":"灵幽马",
+    "Calyrex":"蕾冠王", "Calyrex-Ice":"蕾冠王-骑白马的样子", "Calyrex-Shadow":"蕾冠王-骑黑马的样子",
+
     // === Gen 9 (Paldea) 宝可梦补充 ===
+    "Tarountula":"团珠蛛", "Spidops":"操陷蛛",
+    "Nymble":"豆蟋蟀", "Lokix":"烈腿蝗",
     "Sprigatito":"新叶喵", "Floragato":"蒂蕾喵", "Meowscarada":"魔幻假面喵",
     "Fuecoco":"呆火鳄", "Crocalor":"炙烫鳄", "Skeledirge":"骨纹巨声鳄",
     "Quaxly":"润水鸭", "Quaxwell":"涌跃鸭", "Quaquaval":"狂欢浪舞鸭",
