@@ -66,6 +66,27 @@ test('lazy autofill only rolls moves from the species own legal learnset', async
   }
 });
 
+test('localized Chinese species names resolve legal abilities and learnsets (小福蛋)', async () => {
+  const context = createRuntimeSandbox();
+  const core = await loadCore(context);
+  const learnsets = context.PKM_LEARNSETS;
+  assert.equal(learnsets.zh['小福蛋'], 'happiny');
+
+  const completed = core.completeLazyPokemon({ name: '小福蛋', lv: 3 });
+  assert.ok(['Natural Cure', 'Serene Grace', 'Friend Guard'].includes(completed.ability), `ability ${completed.ability} must be legal for Happiny`);
+  assert.notEqual(completed.ability, 'Water Absorb');
+  assert.equal(completed.gender, 'F');
+  const legalMoves = new Set(learnsets.species.happiny.all.map((id) => learnsets.moves[id]));
+  for (const move of completed.moves) {
+    assert.ok(legalMoves.has(move), `Happiny move ${move} must be in its legal learnset`);
+  }
+  assert.ok(!completed.moves.includes('Judgment'));
+  assert.ok(!completed.moves.includes('Haze'));
+  for (const levelUpMove of ['Pound', 'Copycat', 'Charm']) {
+    assert.ok(completed.moves.includes(levelUpMove), `Lv.3 Happiny should include level-up move ${levelUpMove}`);
+  }
+});
+
 for (const product of ['main', 'universal']) {
   test(`${product} schema completes lazy party pokemon with only name and lv`, async () => {
     const context = createRuntimeSandbox();

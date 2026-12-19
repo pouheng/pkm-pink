@@ -243,8 +243,12 @@
   function lookupSpeciesLearnset(name) {
     const data = getLearnsetData();
     if (!data || !isObject(data.species)) return null;
-    const key = normalizeSpeciesLookupKey(name);
-    if (!key) return null;
+    const localizedAlias = resolveLocalizedSpeciesAlias(name);
+    const rawKey = normalizeSpeciesLookupKey(name);
+    if (!localizedAlias && !rawKey) return null;
+    let key = localizedAlias && data.species[localizedAlias]
+      ? localizedAlias
+      : (data.species[rawKey] ? rawKey : resolveSpeciesAliasKey(rawKey));
     let entry = data.species[key] || null;
     if (!entry && isObject(data.aliases) && data.aliases[key]) {
       entry = data.species[data.aliases[key]] || null;
@@ -261,13 +265,35 @@
     return normalizeString(value, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
   }
 
+  function normalizeLocalizedSpeciesKey(value) {
+    return String(value == null ? '' : value).trim().toLowerCase().replace(/[\s_\-.'’]+/g, '');
+  }
+
+  function resolveLocalizedSpeciesAlias(name) {
+    const data = getLearnsetData();
+    if (!data || !isObject(data.zh)) return '';
+    const localizedKey = normalizeLocalizedSpeciesKey(name);
+    return localizedKey && typeof data.zh[localizedKey] === 'string' ? data.zh[localizedKey] : '';
+  }
+
+  function resolveSpeciesAliasKey(key) {
+    const data = getLearnsetData();
+    if (!data || !key) return key;
+    if (isObject(data.aliases) && typeof data.aliases[key] === 'string' && data.aliases[key]) return data.aliases[key];
+    return key;
+  }
+
   function lookupSpeciesData(name) {
     const data = getPokemonAutofillData();
     const species = isObject(data?.species) ? data.species : null;
     if (!species) return null;
+    const localizedAlias = resolveLocalizedSpeciesAlias(name);
+    if (localizedAlias && species[localizedAlias]) return species[localizedAlias];
     const key = normalizeSpeciesLookupKey(name);
     if (!key) return null;
     if (species[key]) return species[key];
+    const aliasKey = resolveSpeciesAliasKey(key);
+    if (aliasKey && species[aliasKey]) return species[aliasKey];
     const prefixMap = [
       [/^(?:alolan|alola)/, 'alola'],
       [/^(?:galarian|galar)/, 'galar'],
