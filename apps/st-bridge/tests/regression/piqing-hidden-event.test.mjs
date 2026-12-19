@@ -239,7 +239,7 @@ test('Piqing is gated behind the exact northwest map tile and hidden NPC record'
     path.resolve(ST_BRIDGE_ROOT, '../../ST/worldbook/piqing-hidden-encounter.json'),
     'utf8'
   ));
-  assert.deepEqual(worldbook.keys, ['崖邊似乎有人在這裡等待已久', '皮慶'], 'keyword trigger remains reusable after encounter');
+  assert.deepEqual(worldbook.keys, ['崖邊似乎有人在這裡等待已久', '皮慶', '皮庆'], 'keyword trigger remains reusable after encounter');
   assert.equal(worldbook.constant, false);
   assert.equal(worldbook.extensions.exclude_recursion, true);
   assert.equal(worldbook.extensions.prevent_recursion, true);
