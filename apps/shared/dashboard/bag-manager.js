@@ -673,6 +673,16 @@
                 }
             }
             STAT_KEYS.forEach(function (k) { meta.evs[k] = clamp(Math.floor(Number(meta.evs[k]) || 0), 0, 252); });
+            var evTotal = STAT_KEYS.reduce(function (sum, k) { return sum + meta.evs[k]; }, 0);
+            while (evTotal > 510) {
+                var largest = STAT_KEYS[0];
+                for (var s = 1; s < STAT_KEYS.length; s += 1) {
+                    if (meta.evs[STAT_KEYS[s]] > meta.evs[largest]) largest = STAT_KEYS[s];
+                }
+                if (meta.evs[largest] <= 0) break;
+                meta.evs[largest] -= 1;
+                evTotal -= 1;
+            }
             return meta;
         }
 
@@ -692,6 +702,13 @@
                 return;
             }
             var oldItem = pkm.item;
+            if (oldItem) {
+                var oldId = itemId(oldItem);
+                if ((draft.work.bag[oldId] || 0) >= 999) {
+                    notify('背包中「' + itemDisplayName(oldId) + '」已達 999 上限，無法替換持有物。', 'warning');
+                    return;
+                }
+            }
             consumeItem(id, 1);
             if (oldItem) addItem(itemId(oldItem), 1);
             pkm.item = def.name || id;
@@ -705,6 +722,10 @@
             var pkm = getMonAt(loc, key);
             if (!pkm || !pkm.name || !pkm.item) { notify('這隻寶可夢沒有持有物。', 'info'); return; }
             var id = itemId(pkm.item);
+            if ((draft.work.bag[id] || 0) >= 999) {
+                notify('背包中「' + itemDisplayName(id) + '」已達 999 上限，無法收回。', 'warning');
+                return;
+            }
             addItem(id, 1);
             var name = itemDisplayName(id);
             pkm.item = null;
@@ -739,14 +760,22 @@
             setMonAt(toLoc, toKey, fromCopy);
             setMonAt(fromLoc, fromKey, toCopy);
             // Normalize slot / lead metadata for display.
+            var explicitLead = 0;
+            var firstFilled = 0;
             for (var i = 1; i <= 6; i += 1) {
                 var p = draft.work.party['slot' + i];
                 if (p && p.name) {
                     p.slot = i;
-                    if (!('isLead' in p)) p.isLead = false;
+                    if (!firstFilled) firstFilled = i;
+                    if (!explicitLead && p.isLead === true) explicitLead = i;
                 } else {
                     draft.work.party['slot' + i] = { slot: i, name: null };
                 }
+            }
+            var leadSlot = explicitLead || firstFilled;
+            for (var j = 1; j <= 6; j += 1) {
+                var partyMon = draft.work.party['slot' + j];
+                if (partyMon && partyMon.name) partyMon.isLead = j === leadSlot;
             }
             Object.keys(draft.work.box).forEach(function (k) {
                 var p = draft.work.box[k];
@@ -815,9 +844,19 @@
 
         /* ---------------- Shop ---------------- */
         function buyItem(shopId, currency, id) {
+            if (!draft) return;
             var c = catalog();
             var shop = c && c.SHOPS && c.SHOPS[shopId];
             if (!shop) return;
+            currency = currency === 'BP' ? 'BP' : 'C';
+            var coords = getLocationCoords(getDb());
+            var nearby = coords && typeof c.findNearbyShop === 'function'
+                ? c.findNearbyShop(coords.x, coords.y)
+                : null;
+            if (!nearby || !nearby.shop || nearby.shop.id !== shopId) {
+                notify('不在這間商店附近，請移動到該地點後再購買。', 'warning');
+                return;
+            }
             var items = c.listShopItems(shopId, currency);
             var found = null;
             for (var i = 0; i < items.length; i += 1) {
@@ -825,6 +864,10 @@
             }
             if (!found) { notify('此商店沒有販售這個道具。', 'warning'); return; }
             if (found.buyPrice == null) { notify('此道具尚未開放購買。', 'warning'); return; }
+            if ((draft.work.bag[found.id] || 0) >= 999) {
+                notify(itemDisplayName(found.id) + ' 已達 999 上限，無法再購買。', 'warning');
+                return;
+            }
             if (currency === 'BP') {
                 if (!shop.acceptsBP) { notify('此商店不接受 BP。', 'warning'); return; }
                 if (draft.work.bp < found.buyPrice) { notify('BP 不足（需要 ' + found.buyPrice + ' BP）。', 'error'); return; }
@@ -909,7 +952,7 @@
             try {
                 var payload = JSON.parse(b64ToUtf8(encoded));
                 if (!payload || payload.v !== 1 || payload.kind !== 'pkm-trade') return null;
-                if (!payload.offer || !payload.offer.name) return null;
+                if (!payload.offer || typeof payload.offer.name !== 'string' || !payload.offer.name.trim()) return null;
                 return payload;
             } catch (_) {
                 return null;
@@ -954,13 +997,16 @@
             var mine = getMonAt(loc, key);
             if (!mine || !mine.name) { notify('選擇的位置是空的。', 'warning'); return; }
             ensurePokedexLoaded().then(function () {
-                var dexEntry = pickRandomSpecies(mine.species || mine.name);
+                if (!draft) return;
+                var current = getMonAt(loc, key);
+                if (!current || !current.name || current !== mine) return;
+                var dexEntry = pickRandomSpecies(current.species || current.name);
                 if (!dexEntry) { notify('無法載入寶可夢圖鑑資料。', 'error'); return; }
-                var lv = clamp(Number(mine.lv) || 5, 1, 100);
+                var lv = clamp(Number(current.lv) || 5, 1, 100);
                 var incoming = buildGeneratedPokemon(dexEntry, lv, null);
                 if (loc === 'party') incoming.slot = Number(key.replace('slot', '')) || 1;
                 else delete incoming.slot;
-                var outgoingName = displayPkmName(mine);
+                var outgoingName = displayPkmName(current);
                 setMonAt(loc, key, incoming);
                 notify('奇蹟交換：' + outgoingName + ' → ' + displayPkmName(incoming) + '！', 'success');
                 render();
@@ -976,6 +1022,7 @@
         }
 
         function applyEvDelta(pkm, stat, delta) {
+            if (STAT_KEYS.indexOf(stat) < 0) return 0;
             var meta = ensureStatsMeta(pkm);
             var cur = meta.evs[stat] || 0;
             var total = STAT_KEYS.reduce(function (s, k) { return s + (meta.evs[k] || 0); }, 0);
@@ -992,11 +1039,12 @@
         }
 
         function useEvItem(itemIdRaw, stat) {
+            if (STAT_KEYS.indexOf(stat) < 0) { notify('無效的努力值項目。', 'warning'); return; }
             var ref = selectedMonRef();
             if (!ref) { notify('請先選擇要培育的寶可夢。', 'warning'); return; }
             var id = itemId(itemIdRaw);
             var def = itemDef(id);
-            if (!def || !def.effect) return;
+            if (!def || !def.effect || (def.effect.kind !== 'ev' && def.effect.kind !== 'evLower') || def.effect.stat !== stat) return;
             if (bagCount(id) <= 0) { notify('背包中已沒有 ' + itemDisplayName(id) + '。', 'warning'); return; }
             var amount = Math.abs(Number(def.effect.amount) || 10);
             var delta = def.effect.kind === 'evLower' ? -amount : amount;
@@ -1011,6 +1059,7 @@
         }
 
         function useBottleCap(stat) {
+            if (STAT_KEYS.indexOf(stat) < 0) { notify('無效的個體值項目。', 'warning'); return; }
             var ref = selectedMonRef();
             if (!ref) { notify('請先選擇要培育的寶可夢。', 'warning'); return; }
             if (bagCount('bottlecap') <= 0) { notify('背包中沒有銀色王冠。', 'warning'); return; }
@@ -1059,14 +1108,21 @@
         }
 
         function useAbilityItem(kind) {
+            if (kind !== 'patch' && kind !== 'capsule') return;
             var ref = selectedMonRef();
             if (!ref) { notify('請先選擇要培育的寶可夢。', 'warning'); return; }
+            var refLoc = ref.loc;
+            var refKey = ref.key;
             var itemKey = kind === 'patch' ? 'abilitypatch' : 'abilitycapsule';
             var title = kind === 'patch' ? '特性膏藥' : '特性膠囊';
             if (bagCount(itemKey) <= 0) { notify('背包中沒有' + title + '。', 'warning'); return; }
             ensurePokedexLoaded().then(function () {
-                var dex = findDexEntry(ref.pkm.species || ref.pkm.name);
+                if (!draft) return;
+                var nowRef = selectedMonRef();
+                if (!nowRef || nowRef.loc !== refLoc || nowRef.key !== refKey) return;
+                var dex = findDexEntry(nowRef.pkm.species || nowRef.pkm.name);
                 if (!dex || !dex.abilities) { notify('找不到這隻寶可夢的特性資料。', 'error'); return; }
+                if (bagCount(itemKey) <= 0) { notify('背包中已沒有' + title + '。', 'warning'); return; }
                 var normal = [];
                 var hidden = null;
                 Object.keys(dex.abilities).forEach(function (k) {
@@ -1075,7 +1131,7 @@
                     if (String(k).toUpperCase() === 'H') hidden = val;
                     else if (normal.indexOf(val) < 0) normal.push(val);
                 });
-                var current = String(ref.pkm.ability || '');
+                var current = String(nowRef.pkm.ability || '');
                 var target = null;
                 if (kind === 'patch') {
                     if (hidden && current.toLowerCase() !== String(hidden).toLowerCase()) target = hidden;
@@ -1093,8 +1149,8 @@
                     return;
                 }
                 if (!consumeItem(itemKey, 1)) { notify('背包中已沒有' + title + '。', 'warning'); return; }
-                var old = ref.pkm.ability || '?';
-                ref.pkm.ability = target;
+                var old = nowRef.pkm.ability || '?';
+                nowRef.pkm.ability = target;
                 notify(title + '：特性 ' + old + ' → ' + target + '。', 'success');
                 render();
             });
@@ -1104,6 +1160,7 @@
         function openSuperTraining(stat) {
             var ref = selectedMonRef();
             if (!ref) { notify('請先選擇要培育的寶可夢。', 'warning'); return; }
+            if (STAT_KEYS.indexOf(stat) < 0) stat = 'hp';
             ui.minigameStat = stat;
             closeMiniGame();
             var wrap = document.createElement('div');
@@ -1132,6 +1189,7 @@
             if (!data || typeof data !== 'object') return;
             var type = String(data.type || data.event || '');
             if (type !== 'super-training-result' && type !== 'pkm-super-training-result') return;
+            if (!document.getElementById('pkm-bag-minigame')) return;
             var detail = data.detail || data.payload || data.result || data;
             if (!detail || typeof detail !== 'object') return;
             var ref = selectedMonRef();
@@ -1196,14 +1254,26 @@
                 var key = 'slot' + i;
                 partyHtml += renderMonCard('party', key, work.party[key], '隊伍 ' + i);
             }
-            var boxKeys = Object.keys(work.box).sort();
+            var boxKeys = Object.keys(work.box).filter(function (k) {
+                return work.box[k] && work.box[k].name;
+            }).sort();
             // Show a few trailing empty slots to make drop targets obvious.
             var boxHtml = '';
             boxKeys.forEach(function (k, idx) {
                 boxHtml += renderMonCard('box', k, work.box[k], 'BOX ' + (idx + 1));
             });
             if (!boxKeys.length) {
-                boxHtml = '<div class="pkm-bag-empty-text">雲端盒子目前沒有寶可夢<br>可透過交換或夥伴系統放入</div>';
+                boxHtml = '<div class="pkm-bag-empty-text">雲端盒子目前沒有寶可夢<br>可把隊伍寶可夢拖曳到下方空位，或透過交換放入</div>';
+            }
+            var maxBoxIndex = 0;
+            boxKeys.forEach(function (k) {
+                var m = k.match(/^storage_(\d+)$/i);
+                if (m) maxBoxIndex = Math.max(maxBoxIndex, Number(m[1]));
+            });
+            var emptyBoxCount = Math.min(6, Math.max(0, 30 - boxKeys.length));
+            for (var e = 1; e <= emptyBoxCount; e += 1) {
+                var emptyKey = 'storage_' + String(maxBoxIndex + e).padStart(2, '0');
+                boxHtml += renderMonCard('box', emptyKey, null, 'BOX ' + (boxKeys.length + e));
             }
             var bagIds = Object.keys(work.bag).filter(function (id) { return work.bag[id] > 0; }).sort(function (a, b) {
                 var catOrder = { held: 0, berry: 1, ball: 2, ev: 3, crown: 4, ability: 5, mint: 6, pp: 7, medicine: 8 };
@@ -1546,7 +1616,7 @@
                 overlay.addEventListener('dragover', handleDragOver);
                 overlay.addEventListener('dragleave', handleDragLeave);
                 overlay.addEventListener('drop', handleDrop);
-                overlay.addEventListener('dragend', clearDropHighlights);
+                overlay.addEventListener('dragend', handleDragEnd);
             }
             if (!messageBound) {
                 messageBound = true;
@@ -1736,6 +1806,11 @@
 
         function clearDropHighlights() {
             document.querySelectorAll('.drop-hot').forEach(function (el) { el.classList.remove('drop-hot'); });
+        }
+
+        function handleDragEnd() {
+            ui.dragSpec = null;
+            clearDropHighlights();
         }
 
         function handleDrop(event) {

@@ -389,13 +389,14 @@ export function calcStats(baseStats, level, options = {}) {
         return val;
     };
     
+    const ivOf = (value) => (value === null || value === undefined || !Number.isFinite(Number(value)) ? 31 : Number(value));
     return {
-        hp: calcHP(baseStats.hp, ivs.hp || 31, evs.hp || 0),
-        atk: calcOther(baseStats.atk, ivs.atk || 31, evs.atk || 0, 'atk'),
-        def: calcOther(baseStats.def, ivs.def || 31, evs.def || 0, 'def'),
-        spa: calcOther(baseStats.spa, ivs.spa || 31, evs.spa || 0, 'spa'),
-        spd: calcOther(baseStats.spd, ivs.spd || 31, evs.spd || 0, 'spd'),
-        spe: calcOther(baseStats.spe, ivs.spe || 31, evs.spe || 0, 'spe')
+        hp: calcHP(baseStats.hp, ivOf(ivs.hp), evs.hp || 0),
+        atk: calcOther(baseStats.atk, ivOf(ivs.atk), evs.atk || 0, 'atk'),
+        def: calcOther(baseStats.def, ivOf(ivs.def), evs.def || 0, 'def'),
+        spa: calcOther(baseStats.spa, ivOf(ivs.spa), evs.spa || 0, 'spa'),
+        spd: calcOther(baseStats.spd, ivOf(ivs.spd), evs.spd || 0, 'spd'),
+        spe: calcOther(baseStats.spe, ivOf(ivs.spe), evs.spe || 0, 'spe')
     };
 }
 

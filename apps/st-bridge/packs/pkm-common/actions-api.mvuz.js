@@ -253,15 +253,19 @@
             }
             if (hasBox) {
               state.box = isObject(state.box) ? state.box : {};
-              if (!Array.isArray(state.box.boxes) || !state.box.boxes.length) {
-                state.box.boxes = [{ id: 'box_01', name: 'Box 1', slots: [] }];
-              }
-              const box = isObject(state.box.boxes[0])
+              const existingFirst = Array.isArray(state.box.boxes) && isObject(state.box.boxes[0])
                 ? state.box.boxes[0]
-                : { id: 'box_01', name: 'Box 1', slots: [] };
-              box.slots = payload.boxSlots.map((pokemon) => normalizeTransferBuffer(pokemon)).filter(Boolean);
-              state.box.boxes[0] = box;
-              paths.push('/pkm/box/boxes/0/slots');
+                : null;
+              const box = {
+                id: existingFirst?.id || 'box_01',
+                name: existingFirst?.name || 'Box 1',
+                slots: payload.boxSlots.map((pokemon) => normalizeTransferBuffer(pokemon)).filter(Boolean)
+              };
+              // Dashboard legacy box view flattens every cloud box into one storage_* map.
+              // Replace the box list with the single merged box so untouched later boxes
+              // are never duplicated by the flattened payload.
+              state.box.boxes = [box];
+              paths.push('/pkm/box/boxes');
             }
             return state;
           }, actionWriteOptions(action, writeOptions, [
@@ -269,7 +273,7 @@
             '/pkm/player/bp',
             '/pkm/bag/items',
             '/pkm/party/slots',
-            '/pkm/box/boxes/0/slots'
+            '/pkm/box/boxes'
           ], 'draft'));
         case 'box.applyTransferMutation':
           return patchState((state) => {

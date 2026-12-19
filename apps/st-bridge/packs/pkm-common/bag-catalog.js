@@ -779,7 +779,7 @@
   "spookyplate": {
     "id": "spookyplate",
     "name": "Spooky Plate",
-    "cn": "妖之石板",
+    "cn": "妖怪石板",
     "category": "held",
     "icon": "spookyplate",
     "price": 1800,
@@ -823,7 +823,7 @@
   "pixieplate": {
     "id": "pixieplate",
     "name": "Pixie Plate",
-    "cn": "妖之石板",
+    "cn": "妖精石板",
     "category": "held",
     "icon": "pixieplate",
     "price": 1800,
@@ -1318,7 +1318,7 @@
   "habanberry": {
     "id": "habanberry",
     "name": "Haban Berry",
-    "cn": "哈密果",
+    "cn": "莓榴果",
     "category": "berry",
     "icon": "habanberry",
     "price": 400,
