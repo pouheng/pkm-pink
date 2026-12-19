@@ -4768,6 +4768,20 @@ function generateBattleReport(result) {
         }
     }
 
+    let rewardData = null;
+    if (typeof window.calculateBattleReward === 'function') {
+        rewardData = window.calculateBattleReward({
+            rank,
+            hpHealth: pHpHealth,
+            levelDiff,
+            resultLabel: resultTextDisplay
+        }, result);
+        if (typeof window.formatBattleRewardReport === 'function') {
+            const rewardRows = window.formatBattleRewardReport(rewardData);
+            rewardRows.forEach(row => rows.push(row));
+        }
+    }
+
     return {
         rank,
         description: desc,
@@ -4779,7 +4793,8 @@ function generateBattleReport(result) {
         fallenCount: fallen.length,
         survivorCount: survivors.length,
         hpHealth: pHpHealth,
-        growth: growthData
+        growth: growthData,
+        reward: rewardData
     };
 }
 

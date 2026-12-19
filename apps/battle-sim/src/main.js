@@ -53,7 +53,7 @@ import '../systems/bgm-system.js?v=20261219-piqing';
 import '../ui/bgm-playlist.js?v=20261217-playlist-v2';
 import '../systems/audio-manager.js';
 import '../systems/preloader.js?v=20261219-piqing';
-import '../systems/growth-system.js';
+import '../systems/growth-system.js?v=20261219-battle-reward';
 import '../systems/pp-system.js';
 
 // ============================================
@@ -87,7 +87,7 @@ import '../cmd/mechanics.js';
 // ============================================
 // 9. 主入口
 // ============================================
-import '../index.js?v=20261219-illusion-ace';
+import '../index.js?v=20261219-battle-reward';
 
 // ============================================
 // 9. 日志清洗与复制系统

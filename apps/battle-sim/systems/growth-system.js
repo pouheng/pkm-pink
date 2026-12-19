@@ -240,8 +240,81 @@ function formatGrowthReport(growth) {
     return rows;
 }
 
+/**
+ * 戰鬥勝利獎勵建議（C 點／BP）。
+ * 實際寫入仍由 AI 依戰鬥結果輸出 <UpdateVariable>；此處提供明確金額與 JSONPatch 範例。
+ */
+function calculateBattleReward(analysis = {}, result = '') {
+    const battle = typeof window !== 'undefined' ? window.battle : null;
+    if (!battle) return { credits: 0, bp: 0, reason: '找不到戰鬥資料。' };
+    const pParty = Array.isArray(battle.playerParty) ? battle.playerParty : [];
+    const eParty = Array.isArray(battle.enemyParty) ? battle.enemyParty : [];
+    const avg = (party) => party.length
+        ? party.reduce((sum, p) => sum + (Number(p.level || p.lv) || 1), 0) / party.length
+        : 1;
+    const avgPLv = avg(pParty);
+    const avgELv = avg(eParty);
+    const trainer = battle.trainer || null;
+    const isTrainer = !!(trainer && trainer.id !== 'wild');
+    const tier = Math.max(1, Math.min(4, Math.round(Number(trainer?.tier || battle.tier) || 2)));
+    if (result !== 'win') {
+        return { credits: 0, bp: 0, isTrainer, tier, avgPlayerLevel: Math.round(avgPLv), avgEnemyLevel: Math.round(avgELv), reason: '只有勝利才發放獎勵。' };
+    }
+    const rank = String(analysis?.rank || '');
+    let rankMult = 1;
+    if (rank.startsWith('S')) rankMult = 1.25;
+    else if (rank.startsWith('A')) rankMult = 1.1;
+    else if (rank.startsWith('B')) rankMult = 1;
+    else if (rank.startsWith('C')) rankMult = 0.9;
+    else if (rank.startsWith('D')) rankMult = 0.8;
+    const difficulty = String(battle.aiDifficulty || '').toLowerCase();
+    const diffMult = difficulty === 'expert' ? 1.2 : difficulty === 'hard' ? 1.1 : difficulty === 'easy' ? 0.8 : 1;
+    let credits;
+    if (!isTrainer) {
+        credits = Math.max(20, Math.round((avgELv * 4 * diffMult) / 10) * 10);
+    } else {
+        const base = avgELv * 8 + 150 + (tier - 1) * 180;
+        credits = Math.max(100, Math.round((base * rankMult * diffMult) / 10) * 10);
+    }
+    let bp = 0;
+    if (isTrainer) {
+        const identity = `${trainer?.title || ''} ${trainer?.name || ''} ${trainer?.id || ''}`.toLowerCase();
+        const isPrestige = tier >= 4 || /elite|champion|gym|leader|boss|四天王|冠军|館主|馆主/.test(identity);
+        if (isPrestige) bp = Math.max(1, Math.round((avgELv / 30) * (tier >= 4 ? 1.5 : 1)));
+    }
+    return {
+        credits,
+        bp,
+        isTrainer,
+        tier,
+        rank,
+        avgPlayerLevel: Math.round(avgPLv),
+        avgEnemyLevel: Math.round(avgELv)
+    };
+}
+
+function formatBattleRewardReport(reward) {
+    const rows = ['', '<REWARD_SUGGESTION>'];
+    if (!reward || (!(reward.credits > 0) && !(reward.bp > 0))) {
+        rows.push('【戰鬥獎勵】本場無金錢／BP 獎勵。');
+        rows.push('</REWARD_SUGGESTION>');
+        return rows;
+    }
+    const parts = [`C 點 +${reward.credits}`];
+    if (reward.bp > 0) parts.push(`BP +${reward.bp}`);
+    rows.push(`【戰鬥獎勵】${parts.join('、')}（對手平均 Lv.${reward.avgEnemyLevel}、Tier ${reward.tier}${reward.rank ? `、評價 ${reward.rank}` : ''}）`);
+    rows.push('  > 請在本次回覆的 <UpdateVariable> 的 <JSONPatch> 中【必須】加入以下獎勵，不可省略：');
+    if (reward.credits > 0) rows.push(`  { "op": "delta", "path": "/pkm/player/credits", "value": ${reward.credits} }`);
+    if (reward.bp > 0) rows.push(`  { "op": "delta", "path": "/pkm/player/bp", "value": ${reward.bp} }`);
+    rows.push('  > 若本場獎勵已由其他來源寫入，請勿重複發放。');
+    rows.push('</REWARD_SUGGESTION>');
+    return rows;
+}
+
 // 导出到全局
 window.calculateAnimeGrowth = calculateAnimeGrowth;
 window.formatGrowthReport = formatGrowthReport;
+window.calculateBattleReward = calculateBattleReward;
+window.formatBattleRewardReport = formatBattleRewardReport;
 
 console.log('[GROWTH SYSTEM] 动漫风格等级建议系统已加载');
