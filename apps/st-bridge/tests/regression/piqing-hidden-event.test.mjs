@@ -159,14 +159,32 @@ test('Piqing is gated behind the exact northwest map tile and hidden NPC record'
   assert.match(app, /data\?\.hiddenEvent === 'piqing'/);
   assert.match(app, /function buildPiqingEncounterPrompt\(/);
   assert.match(app, /postTavernInput\(buildPiqingEncounterPrompt\(location\), \{ source \}\)/);
-  assert.ok(!app.includes("event.piqingEncounter"), 'arrival must only inject encounter prompt');
-  assert.match(app, /battle_type 必須是 "double"/);
-  assert.match(app, /PIQING_ELEGANT_ILLUSION/);
-  assert.match(app, /Zoroark 索羅亞克/);
-  assert.match(app, /shiny:true/);
-  assert.match(app, /mechanic "mega"/);
-  assert.match(app, /玩家尚未選擇對戰時，不要自行輸出 <PKM_BATTLE>/);
+  assert.ok(!app.includes("event.piqingEncounter"), 'arrival must only inject encounter keyword');
+  assert.match(app, /崖邊似乎有人在這裡等待已久/);
+  assert.ok(!app.includes('Zoroark 索羅亞克'), 'full encounter outline must not be injected as visible prompt');
+  assert.ok(!app.includes('對戰主題曲'), 'theme song line removed from injected prompt');
+  assert.ok(!app.includes('此遭遇只在這個點位出現'), 'redundant location restriction removed');
   assert.match(app, /LocalTrainerSprites[\s\S]*piqing/);
+
+  const worldbook = JSON.parse(await readFile(
+    path.resolve(ST_BRIDGE_ROOT, '../../ST/worldbook/piqing-hidden-encounter.json'),
+    'utf8'
+  ));
+  assert.deepEqual(worldbook.keys, ['崖邊似乎有人在這裡等待已久'], 'keyword-only worldbook trigger');
+  assert.equal(worldbook.constant, false);
+  assert.equal(worldbook.extensions.exclude_recursion, true);
+  assert.equal(worldbook.extensions.prevent_recursion, true);
+  assert.ok(worldbook.content.includes('崖邊似乎有人在這裡等待已久'));
+  assert.ok(!worldbook.content.includes('平時空無一人'));
+  assert.ok(!worldbook.content.includes('對戰主題曲'));
+  assert.ok(!worldbook.content.includes('PIQING_ELEGANT_ILLUSION'));
+  assert.ok(!worldbook.content.includes('此遭遇只在這個點位出現'));
+  assert.match(worldbook.content, /battle_type 必須是 "double"/);
+  assert.match(worldbook.content, /p2 訓練家：name「皮慶」、id「piqing」、type「trainer」、tier 4、difficulty「expert」/);
+  assert.match(worldbook.content, /Zoroark 索羅亞克/);
+  assert.match(worldbook.content, /shiny:true/);
+  assert.match(worldbook.content, /mechanic "mega"/);
+  assert.match(worldbook.content, /玩家尚未選擇對戰時，不要自行輸出 <PKM_BATTLE>/);
 });
 
 test('Piqing runtime is encounter-only and leaves battle, reward and affection to AI narrative', async () => {
