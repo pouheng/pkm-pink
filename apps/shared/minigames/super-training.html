@@ -1428,7 +1428,12 @@ h1 em{font-style:italic; color:var(--teal-d)}
     if (isTyping) return;
 
     if (key === ' ' || key === 'Spacebar' || key === 'Enter') {
-      // Let focused stat cards / summary buttons keep native keyboard activation.
+      if (state.phase === 'summary') {
+        e.preventDefault();
+        if (ae === el.btnChange) backToSelect(); else replay();
+        return;
+      }
+      // Let a focused stat card keep its native keyboard activation in select phase.
       if (ae && ae.tagName === 'BUTTON' && ae !== el.btnPrimary) return;
       e.preventDefault();
       handlePrimary();
