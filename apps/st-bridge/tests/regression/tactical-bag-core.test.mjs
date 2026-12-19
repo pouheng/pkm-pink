@@ -532,6 +532,7 @@ test('inventory stylesheet keeps desktop three columns and mobile panel switchin
   assert.match(css, /\.pkm-bag-inv-panel\.mobile-active\s*\{[^}]*display:\s*flex/);
   assert.match(css, /\.pkm-bag-hint-mobile\s*\{[^}]*display:\s*none/);
   assert.match(css, /\.pkm-bag-box-offline\s*\{[^}]*grid-column:\s*1\s*\/\s*-1/);
+  assert.match(css, /\.pkm-bag-pending-list\s*\{[^}]*max-height:\s*min\(28vh,\s*180px\)[^}]*overflow:\s*auto/);
 });
 
 test('shared cloud box signal enforces PC BOX coverage rules for both dashboards', async () => {
@@ -609,6 +610,9 @@ test('dashboards load the shared cloud box signal before box and bag managers', 
   assert.match(universalApp, /PKMCloudBoxSignal/);
   assert.match(universalApp, /await signal\.ensureLoaded\(\)/);
   assert.match(universalApp, /signal\.buildOfflineOverlay/);
+  assert.match(mainApp, /refreshTacticalBag/);
+  assert.match(mainApp, /refreshAfterLocalLocationChange/);
+  assert.match(universalApp, /refreshTacticalBag/);
   const bagSource = await readFile(path.resolve(ST_BRIDGE_ROOT, '../shared/dashboard/bag-manager.js'), 'utf8');
   assert.match(bagSource, /PKMCloudBoxSignal/);
   assert.match(bagSource, /buildBagOfflineNotice/);

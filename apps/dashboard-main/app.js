@@ -963,6 +963,7 @@ function handleRefreshDebounced(eventData) {
         if (typeof renderSocialList === 'function') renderSocialList();
         if (typeof renderSettings === 'function') renderSettings();
         if (typeof renderBoxPage === 'function') renderBoxPage();
+        if (typeof refreshTacticalBag === 'function') refreshTacticalBag();
         if (typeof updateClock === 'function') updateClock();
         
         forwardMapStateToMap(eventData?.type || 'refresh');
@@ -1512,6 +1513,18 @@ function getCurrentBridgeLocation() {
     return db?.world?.location || db?.world_state?.location || null;
 }
 
+function refreshAfterLocalLocationChange() {
+    if (typeof initStickyStatusBar === 'function' && document.querySelector('.ver-dawn-frame')) {
+        initStickyStatusBar();
+    }
+    if (dashboardInitialized) {
+        if (typeof renderDashboard === 'function') renderDashboard();
+        if (typeof renderBoxPage === 'function') renderBoxPage();
+        if (typeof updateStatusLocation === 'function') updateStatusLocation();
+    }
+    if (typeof refreshTacticalBag === 'function') refreshTacticalBag();
+}
+
 function setLocalMapLocation(location) {
     if (!location || typeof location.x !== 'number' || typeof location.y !== 'number') return;
     const nextLocation = {
@@ -1526,6 +1539,7 @@ function setLocalMapLocation(location) {
         db.world.location = { ...(db.world.location || {}), ...nextLocation };
         db.world_state.location = { ...(db.world_state.location || {}), ...nextLocation };
     }
+    refreshAfterLocalLocationChange();
 }
 
 async function requestMapEnvironmentUpdate(location, options = {}) {

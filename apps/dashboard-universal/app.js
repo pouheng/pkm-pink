@@ -208,6 +208,7 @@ function handleRefreshDebounced(eventData) {
         if (typeof renderBoxPage === 'function') renderBoxPage();
         if (typeof renderSocialList === 'function') renderSocialList();
         if (typeof updateStatusLocation === 'function') updateStatusLocation();
+        if (typeof refreshTacticalBag === 'function') refreshTacticalBag();
         
         refreshDebounceTimer = null;
     }, 100);

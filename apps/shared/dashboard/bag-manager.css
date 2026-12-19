@@ -976,20 +976,75 @@
 /* Pending summary + super training modal */
 .pkm-bag-pending {
     margin-bottom: 12px;
-    padding: 9px 12px;
     border-radius: 12px;
     border: 1px solid #ffd27d;
     background: #fff9e9;
     color: #6b4a12;
     font-size: 10px;
     line-height: 1.55;
+    overflow: hidden;
 }
 
-.pkm-bag-pending b {
+.pkm-bag-pending-toggle {
+    width: 100%;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.pkm-bag-pending-toggle:hover {
+    background: #fff3d6;
+}
+
+.pkm-bag-pending-title {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.pkm-bag-pending-title b {
     display: block;
-    margin-bottom: 2px;
+    margin: 0;
     font-size: 11px;
     color: #9b5a00;
+}
+
+.pkm-bag-pending-title small {
+    font-size: 9px;
+    font-weight: 700;
+    color: #9b6a1e;
+    opacity: 0.85;
+}
+
+.pkm-bag-pending-action {
+    flex: 0 0 auto;
+    padding: 4px 9px;
+    border-radius: 999px;
+    border: 1px solid #e8bd5e;
+    background: #fff0c7;
+    color: #8a5200;
+    font-size: 10px;
+    font-weight: 900;
+    white-space: nowrap;
+}
+
+.pkm-bag-pending-list {
+    max-height: min(28vh, 180px);
+    overflow: auto;
+    padding: 0 10px 9px;
+    font-size: 10px;
+    line-height: 1.55;
+    word-break: break-word;
 }
 
 .pkm-bag-minigame {
@@ -1104,4 +1159,5 @@
     .pkm-bag-title strong { font-size: 16px; }
     .pkm-bag-inventory-shell .pkm-bag-hint { font-size: 10px; padding: 7px 9px; }
     .pkm-bag-selection-bar { font-size: 10px; padding: 7px 8px; }
+    .pkm-bag-pending-list { max-height: min(24vh, 140px); }
 }

@@ -38,7 +38,8 @@
             shopId: null,
             shopCurrency: 'C',
             minigameStat: null,
-            settling: false
+            settling: false,
+            pendingCollapsed: null
         };
         var overlayBound = false;
         var messageBound = false;
@@ -229,6 +230,7 @@
             };
             draft.work = clone(draft.base);
             ui.invPanel = 'party';
+            ui.pendingCollapsed = null;
             ui.selection = null;
             ui.selectedBagItem = null;
             ui.tradeCode = '';
@@ -1325,10 +1327,33 @@
                 '</div>';
         }
 
+        function isCompactPendingViewport() {
+            try {
+                return typeof root.matchMedia === 'function' &&
+                    root.matchMedia('(max-width: 980px)').matches === true;
+            } catch (_) {
+                return false;
+            }
+        }
+
+        function isPendingCollapsed(diff) {
+            if (ui.pendingCollapsed === true || ui.pendingCollapsed === false) return ui.pendingCollapsed;
+            return isCompactPendingViewport() || diff.lines.length > 6;
+        }
+
         function renderPendingBanner(diff) {
             if (!diff.hasChanges) return '';
-            return '<div class="pkm-bag-pending"><b>待結算變更（' + diff.lines.length + ' 項）— 尚未寫入世界狀態</b>' +
-                diff.lines.map(function (l) { return '・' + escapeHtml(l); }).join('<br>') + '</div>';
+            var collapsed = isPendingCollapsed(diff);
+            var linesHtml = diff.lines.map(function (l) { return '・' + escapeHtml(l); }).join('<br>');
+            return '<div class="pkm-bag-pending' + (collapsed ? ' collapsed' : '') + '">' +
+                '<button type="button" class="pkm-bag-pending-toggle" data-toggle-pending="1" aria-expanded="' +
+                (collapsed ? 'false' : 'true') + '">' +
+                '<span class="pkm-bag-pending-title"><b>待結算變更（' + diff.lines.length + ' 項）</b>' +
+                '<small>尚未寫入世界狀態</small></span>' +
+                '<span class="pkm-bag-pending-action">' + (collapsed ? '展開 ▾' : '折疊 ▴') + '</span>' +
+                '</button>' +
+                (collapsed ? '' : '<div class="pkm-bag-pending-list">' + linesHtml + '</div>') +
+                '</div>';
         }
 
         function renderSelectionBar() {
@@ -1825,6 +1850,12 @@
             }
             if (t.closest('[data-clear-selection]')) {
                 clearSelection();
+                render();
+                return;
+            }
+            if (t.closest('[data-toggle-pending]')) {
+                var pendingDiff = computeDiff();
+                ui.pendingCollapsed = !isPendingCollapsed(pendingDiff);
                 render();
                 return;
             }

@@ -723,6 +723,56 @@ test('cloud box shows a loading state until terminal map data resolves', async (
   assert.ok(h.html.includes('Pidgey'));
 });
 
+test('pending changes banner collapses and expands with one click', async () => {
+  const h = createBagHarness({
+    db: makeTestDb({
+      party: { 1: makeTestPokemon('Bulbasaur', 1) },
+      items: { leftovers: 1, choiceband: 1 }
+    })
+  });
+  h.open();
+  h.click(h.bagItemTarget('leftovers'));
+  h.click(h.monCardTarget('party', 'slot1'));
+  assert.ok(h.html.includes('data-toggle-pending="1"'));
+  assert.ok(h.html.includes('aria-expanded="true"'));
+  assert.ok(h.html.includes('pkm-bag-pending-list'));
+  assert.ok(h.html.includes('折疊 ▴'));
+
+  h.click(h.buttonTarget('data-toggle-pending', '1'));
+  assert.ok(h.html.includes('pkm-bag-pending collapsed'));
+  assert.ok(h.html.includes('aria-expanded="false"'));
+  assert.ok(!h.html.includes('pkm-bag-pending-list'), 'collapsed banner hides the changed-lines list');
+  assert.match(h.html, /待結算變更（\d+ 項）/);
+  assert.ok(h.html.includes('展開 ▾'));
+
+  h.click(h.buttonTarget('data-toggle-pending', '1'));
+  assert.ok(h.html.includes('pkm-bag-pending-list'));
+  assert.ok(h.html.includes('aria-expanded="true"'));
+  assert.ok(h.html.includes('待結算變更'));
+
+  await h.settleAndWait();
+  assert.equal(h.actions.length, 1);
+});
+
+test('compact mobile viewport starts with the pending banner collapsed', async () => {
+  const h = createBagHarness({
+    compactViewport: true,
+    db: makeTestDb({
+      party: { 1: makeTestPokemon('Bulbasaur', 1) },
+      items: { leftovers: 1 }
+    })
+  });
+  h.open();
+  h.click(h.bagItemTarget('leftovers'));
+  h.click(h.monCardTarget('party', 'slot1'));
+  assert.ok(h.html.includes('pkm-bag-pending collapsed'));
+  assert.ok(!h.html.includes('pkm-bag-pending-list'));
+  assert.ok(h.html.includes('展開 ▾'));
+  h.click(h.buttonTarget('data-toggle-pending', '1'));
+  assert.ok(h.html.includes('pkm-bag-pending-list'));
+  assert.ok(h.html.includes('折疊 ▴'));
+});
+
 test('EV vitamins, feathers and berries obey per-stat and total caps', async () => {
   const h = createBagHarness({
     db: makeTestDb({

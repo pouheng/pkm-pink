@@ -345,6 +345,14 @@ export function createBagHarness(options = {}) {
     }
   };
   if (typeof options.fetch === 'function') sandbox.fetch = options.fetch;
+  sandbox.matchMedia = typeof options.matchMedia === 'function'
+    ? options.matchMedia
+    : (query) => ({
+      matches: options.compactViewport === true && /max-width/.test(String(query || '')),
+      media: String(query || ''),
+      addEventListener() {},
+      removeEventListener() {}
+    });
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
   sandbox.self = sandbox;
