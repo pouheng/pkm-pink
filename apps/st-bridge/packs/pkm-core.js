@@ -52,7 +52,8 @@
     enable_z_move: false,
     enable_dynamax: false,
     enable_tera: false,
-    enable_proficiency_cap: false
+    enable_proficiency_cap: false,
+    enable_tactical_bag: false
   };
 
   function clone(value, fallback = null) {
@@ -376,6 +377,65 @@
     return next;
   }
 
+  function createEmptyEvs() {
+    return { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
+  }
+
+  function normalizeEvs(value, legacyEvLevel) {
+    let src = null;
+    const readStatTable = (input) => {
+      if (Array.isArray(input)) {
+        return { hp: input[0], atk: input[1], def: input[2], spa: input[3], spd: input[4], spe: input[5] };
+      }
+      return isObject(input) ? input : null;
+    };
+    src = readStatTable(value);
+    if (!src) src = readStatTable(legacyEvLevel);
+    if (!src && typeof legacyEvLevel === 'number' && legacyEvLevel > 0) {
+      // Legacy uniform ev_level value: migrate to a legal 510-total spread.
+      const per = Math.min(85, clampNumber(legacyEvLevel, 0, 252, 0));
+      src = { hp: per, atk: per, def: per, spa: per, spd: per, spe: per };
+    }
+    const evs = createEmptyEvs();
+    if (src) {
+      for (const stat of STAT_KEYS) {
+        evs[stat] = clampNumber(src[stat], 0, 252, 0);
+      }
+    }
+    let total = STAT_KEYS.reduce((sum, stat) => sum + evs[stat], 0);
+    while (total > 510) {
+      let target = STAT_KEYS[0];
+      for (const stat of STAT_KEYS) {
+        if (evs[stat] > evs[target] || (evs[stat] === evs[target] && STAT_KEYS.indexOf(stat) > STAT_KEYS.indexOf(target))) {
+          target = stat;
+        }
+      }
+      if (evs[target] <= 0) break;
+      evs[target] -= 1;
+      total -= 1;
+    }
+    return evs;
+  }
+
+  function normalizeBagItems(value) {
+    const catalog = ROOT.PKM_BAG_CATALOG;
+    const src = isObject(value)
+      ? (isObject(value.items) ? value.items : value)
+      : {};
+    const items = {};
+    Object.entries(src).forEach(([rawKey, rawCount]) => {
+      const countValue = isObject(rawCount) ? (rawCount.count ?? rawCount.qty ?? 0) : rawCount;
+      const count = clampNumber(countValue, 0, 999, 0);
+      if (count <= 0) return;
+      const key = normalizeString(rawKey, '');
+      if (!key) return;
+      const item = typeof catalog?.getItem === 'function' ? catalog.getItem(key) : null;
+      const id = item?.id || key;
+      items[id] = Math.min(999, (items[id] || 0) + count);
+    });
+    return { items };
+  }
+
   function normalizeStatsMeta(statsMeta, pokemon) {
     const src = isObject(statsMeta) ? clone(statsMeta, {}) : {};
     const hasPokemon = isObject(pokemon) && Boolean(pokemon.name || pokemon.species || pokemon.nickname);
@@ -393,12 +453,16 @@
       ? (validQualities.includes(quality) ? quality : randomIvQuality())
       : '';
     const shouldGenerateIvs = Boolean(generatedQuality);
+    const evsSource = src.evs !== undefined && src.evs !== null ? src.evs : src.ev;
+    const evs = normalizeEvs(evsSource, evLevel);
     const next = {
       ...src,
       ivs: shouldGenerateIvs ? generateIvsByQuality(generatedQuality) : normalizedIvs,
-      ev_level: evLevel
+      ev_level: evLevel,
+      evs
     };
     delete next.iv_quality;
+    delete next.ev;
     return next;
   }
 
@@ -476,7 +540,8 @@
       moves,
       stats_meta: {
         ivs: normalizeIvs(null),
-        ev_level: 0
+        ev_level: 0,
+        evs: createEmptyEvs()
       },
       notes: null
     };
@@ -523,10 +588,12 @@
         ...clone(state?.player, {}),
         party,
         box,
+        bag: clone(state?.bag, { items: {} }),
         settings: clone(state?.settings, {})
       },
       party,
       box,
+      bag: clone(state?.bag, { items: {} }),
       settings: clone(state?.settings, {}),
       world_state: clone(state?.world, {}),
       world: clone(state?.world, {})
@@ -624,6 +691,9 @@
     needsLazyPokemonCompletion,
     completeLazyPokemon,
     normalizeStatsMeta,
+    createEmptyEvs,
+    normalizeEvs,
+    normalizeBagItems,
     autofillPokemonStatsPatches,
     autofillPokemonStatsInText,
     createEmptySlot,

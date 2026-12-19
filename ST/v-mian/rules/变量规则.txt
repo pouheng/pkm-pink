@@ -43,13 +43,19 @@
 - 升级：`replace` `/pkm/party/slots/<i>/lv`。
 - 进化：`replace` `/pkm/party/slots/<i>/name` 和 `/species`，必要时改 `ability`、`moves`。
 - 道具/特性变化：`replace` `/pkm/party/slots/<i>/item`、`/ability`。
-- EV：`delta` `/pkm/party/slots/<i>/stats_meta/ev_level`。
+- EV（六项努力值）：`delta` `/pkm/party/slots/<i>/stats_meta/evs/<hp|atk|def|spa|spd|spe>`；单项上限 252、总和 510（由 schema 截断）。`ev_level` 是旧版兼容字段，不需要写。
 - AVS：`delta` `/pkm/party/slots/<i>/friendship/avs/<trust|passion|insight|devotion>`。
 - 熟练度：`delta` `/pkm/player/trainerProficiency`。
 - 机制：Mega/Z 写 `mechanic` 和 `item`；Tera 写 `mechanic` 和 `teraType`。
 
+战术背包与商店
+- 解锁战术背包：剧情让玩家获得战术背包时，`replace` `/pkm/player/unlocks/enable_tactical_bag` 为 true。解锁后 Dashboard 的 ITEMS 按钮会打开战术背包，并依所在地点（对战塔补给柜台、各区商店、流动摊车等）开放对应商店。
+- 货币：`/pkm/player/credits`（C 点，通用货币）与 `/pkm/player/bp`（BP，只能兑换皇冠、特性胶囊/膏药、薄荷、PP 提升等特殊道具）。剧情奖励或消费可用 `replace` 写最终值，或用 `delta` 写增减。
+- 背包道具：`/pkm/bag/items/<itemId>`，值为正整数持有数量；`itemId` 使用 `pkm-common/bag-catalog.js` 的英文小写 id（例如 `leftovers`、`hpup`、`bottlecap`、`goldbottlecap`、`abilitycapsule`、`adamantmint`）。获得或消耗可用 `replace` / `delta`。
+- 属性改造与极限特训：六项努力值写 `/pkm/party/slots/<i>/stats_meta/evs/<hp|atk|def|spa|spd|spe>`；个体值写 `/pkm/party/slots/<i>/stats_meta/ivs/<hp|atk|def|spa|spd|spe>`（0~31）。银色王冠把单项个体提升到 31，金色王冠把六项提升到 31；薄荷改变 `nature`、特性胶囊/膏药改变 `ability`，通常由战术背包界面完成并一次结算。
+
 解锁
-- 合法的 unlockKey 只有 8 个：`enable_bond`、`enable_styles`、`enable_insight`、`enable_mega`、`enable_z_move`、`enable_dynamax`、`enable_tera`、`enable_proficiency_cap`；不要自创 `tera`、`mega` 之类的简写。
+- 合法的 unlockKey 只有 9 个：`enable_bond`、`enable_styles`、`enable_insight`、`enable_mega`、`enable_z_move`、`enable_dynamax`、`enable_tera`、`enable_proficiency_cap`、`enable_tactical_bag`；不要自创 `tera`、`mega`、`bag` 之类的简写。
 - 羁绊解锁（正常流程，优先）：同时 `replace` `/pkm/player/bonds/<unlockKey>` 与 `/pkm/player/unlocks/<unlockKey>` 为 true。
 - 直接解锁（跳过羁绊剧情；通常不推荐，仅在玩家明确要求或剧情确有必要时使用）：只 `replace` `/pkm/player/unlocks/<unlockKey>` 为 true，不写 `/pkm/player/bonds/...`。
 - 两种写法都能让能力生效；`bonds` 只是羁绊遗物与 NPC 徽章纪录，战斗与仪表板解锁看 `unlocks`。
@@ -79,7 +85,7 @@ NPC
 [
   { "op": "delta", "path": "/pkm/player/trainerProficiency", "value": 5 },
   { "op": "replace", "path": "/pkm/party/slots/0/lv", "value": 21 },
-  { "op": "delta", "path": "/pkm/party/slots/0/stats_meta/ev_level", "value": 2 },
+  { "op": "delta", "path": "/pkm/party/slots/0/stats_meta/evs/atk", "value": 2 },
   { "op": "delta", "path": "/pkm/party/slots/0/friendship/avs/trust", "value": 1 },
   { "op": "delta", "path": "/pkm/npcs/records/sonia/love", "value": 3 },
   { "op": "replace", "path": "/pkm/world/time/day_advance", "value": "next_period" }

@@ -203,6 +203,12 @@ function makeEmptySlot(slot) {
   return CORE.createEmptySlot(slot);
 }
 
+function normalizeBag(value) {
+  return typeof CORE.normalizeBagItems === 'function'
+    ? CORE.normalizeBagItems(value)
+    : { items: {} };
+}
+
 function normalizeMoves(value) {
   return CORE.normalizeMovesArray(value);
 }
@@ -387,8 +393,11 @@ export function normalizePkmState(value = {}) {
     player: {
       name: normalizeString(player.name, '{{user}}'),
       proficiency: clampNumber(player.proficiency, 0, 255, 0),
+      credits: clampNumber(player.credits ?? player.credit ?? player.c_points, 0, 99999999, 0),
+      bp: clampNumber(player.bp ?? player.battle_points, 0, 99999999, 0),
       unlocks: { ...DEFAULT_UNLOCKS, ...(isObject(player.unlocks) ? player.unlocks : {}) }
     },
+    bag: normalizeBag(source.bag || player.bag),
     party: {
       slots: partySlots,
       transferBuffer: pickTransferBuffer(party),

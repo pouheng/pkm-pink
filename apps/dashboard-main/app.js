@@ -5,6 +5,11 @@ DashboardBridgeClient.install({
     product: 'main',
     defaultInputSource: 'dashboard-main'
 });
+DashboardBagManager.install({
+    product: 'dashboard-main',
+    getDb: () => db,
+    bagInputSource: 'dashboard-main:bag'
+});
 
 function formatMapRuntimeError(data) {
     return data?.message || data?.reason || 'PKM map runtime request failed';
@@ -1294,7 +1299,7 @@ function renderDashboard() {
                 <div class="hero-name">${playerName}</div>
                 <div class="hero-meta-row">
                     <div class="hero-zone" style="background:${currZone.color};box-shadow:2px 2px 0 ${currZone.shadow};"><span>LOC: ZONE-${currLocCode}</span></div>
-                    <div class="hero-bag-btn refined" onclick="triggerBagAccessDenied(this)">
+                    <div class="hero-bag-btn refined" onclick="openTacticalBag(this)">
                         <div class="hbb-icon">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>

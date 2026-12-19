@@ -12,10 +12,15 @@
 - `/pkm/player/unlocks/enable_dynamax`
 - `/pkm/player/unlocks/enable_tera`
 - `/pkm/player/unlocks/enable_proficiency_cap`
+- `/pkm/player/unlocks/enable_tactical_bag`
+- `/pkm/player/credits`
+- `/pkm/player/bp`
+- `/pkm/bag/items/<itemId>`
 - `/pkm/party/slots/0` ~ `/pkm/party/slots/5`
 - `/pkm/party/slots/<0-5>/<field>`
 - `/pkm/party/slots/<0-5>/moves/<0-3>`
-- `/pkm/party/slots/<0-5>/stats_meta/ev_level`
+- `/pkm/party/slots/<0-5>/stats_meta/evs/hp|atk|def|spa|spd|spe`
+- `/pkm/party/slots/<0-5>/stats_meta/ivs/hp|atk|def|spa|spd|spe`
 - `/pkm/party/slots/<0-5>/bonds`
 - `/pkm/party/transferBuffer`
 - `/pkm/box/boxes/0/slots/-`
@@ -29,7 +34,7 @@
 
 操作约定
 - `replace`: 写入最终值；用于名字、等级、道具、机制、设置、地点摘要、时间指令、首发状态、NPC 好感度。
-- `delta`: 仅用于数字增减；优先用于 `/pkm/player/proficiency`、`/pkm/party/slots/*/stats_meta/ev_level`、`/pkm/party/slots/*/bonds`。
+- `delta`: 仅用于数字增减；优先用于 `/pkm/player/proficiency`、`/pkm/player/credits`、`/pkm/player/bp`、`/pkm/party/slots/*/stats_meta/evs/*`、`/pkm/party/slots/*/bonds`。
 - `insert`: 用于创建新的 `/pkm/npcs/records/<npcKey>`，或插入明确的数组项。队伍空槽新增通常用 `replace` 写整个槽位对象。
 - 不新增未声明路径，不整段替换 `/pkm`、`/pkm/player`、`/pkm/party`、`/pkm/world`、`/pkm/npcs`。
 
@@ -68,15 +73,22 @@
 
 成长与变动
 - 等级变化: `replace` `/pkm/party/slots/<i>/lv` 为新等级
-- 努力值成长: 对 `/pkm/party/slots/<i>/stats_meta/ev_level` 使用 `delta`
+- 努力值成长: 对 `/pkm/party/slots/<i>/stats_meta/evs/<hp|atk|def|spa|spd|spe>` 使用 `delta`（单场战斗推荐普通 +1~3、Boss 战 +5~10；单项 252 / 总和 510 由 schema 截断）
+- 个体值/极限特训: 写 `/pkm/party/slots/<i>/stats_meta/ivs/<hp|atk|def|spa|spd|spe>`（0~31）；通常由战术背包的银色/金色王冠完成
 - 羁绊成长: 对 `/pkm/party/slots/<i>/bonds` 使用 `delta`
 - 进化: `replace` `/pkm/party/slots/<i>/name`，必要时同步 `species`、`ability`、`moves`
 - 获得 Mega 石/Z 晶/太晶能力: 写 `item`、`mechanic`、必要时写 `teraType`
 
 解锁
-- 合法的 unlockKey 只有 8 个：`enable_bond`、`enable_styles`、`enable_insight`、`enable_mega`、`enable_z_move`、`enable_dynamax`、`enable_tera`、`enable_proficiency_cap`；不要自创 `tera`、`mega` 之类的简写。
+- 合法的 unlockKey 只有 9 个：`enable_bond`、`enable_styles`、`enable_insight`、`enable_mega`、`enable_z_move`、`enable_dynamax`、`enable_tera`、`enable_proficiency_cap`、`enable_tactical_bag`；不要自创 `tera`、`mega`、`bag` 之类的简写。
 - 解锁能力：`replace` `/pkm/player/unlocks/<unlockKey>` 为 true。Universal 没有 `/pkm/player/bonds/<key>` 路径。
 - 通常应让玩家通过剧情/羁绊取得解锁；仅在玩家明确要求或剧情确有必要时直接写入 unlocks。
+- 战术背包：剧情让玩家获得战术背包时 `replace` `/pkm/player/unlocks/enable_tactical_bag` 为 true；解锁后 Dashboard 的 ITEMS 会依所在地点开放商店。
+
+货币与战术背包
+- `/pkm/player/credits` 为 C 点（可买一般道具与培育用品），`/pkm/player/bp` 为 BP（只能兑换皇冠、特性胶囊/膏药、薄荷、PP 提升等特殊道具）。剧情奖励/消费可用 `replace` 或 `delta`。
+- 背包道具存于 `/pkm/bag/items/<itemId>`，值为正整数数量；id 使用 `pkm-common/bag-catalog.js` 的英文小写 id（如 `leftovers`、`hpup`、`bottlecap`、`goldbottlecap`、`abilitycapsule`、`adamantmint`）。
+- 六项努力值：`/pkm/party/slots/<i>/stats_meta/evs/<hp|atk|def|spa|spd|spe>`；薄荷改 `nature`、胶囊/膏药改 `ability`、王冠改 `stats_meta/ivs`，通常由战术背包界面完成并一次结算。
 
 世界状态
 - 地点:
@@ -111,7 +123,7 @@ NPC 好感度
 [
   { "op": "delta", "path": "/pkm/player/proficiency", "value": 10 },
   { "op": "replace", "path": "/pkm/party/slots/0/lv", "value": 55 },
-  { "op": "delta", "path": "/pkm/party/slots/0/stats_meta/ev_level", "value": 10 },
+  { "op": "delta", "path": "/pkm/party/slots/0/stats_meta/evs/atk", "value": 10 },
   { "op": "delta", "path": "/pkm/party/slots/0/bonds", "value": 5 },
   { "op": "replace", "path": "/pkm/party/slots/0/item", "value": "Lucarionite" },
   { "op": "replace", "path": "/pkm/party/slots/0/mechanic", "value": "mega" },
@@ -151,7 +163,8 @@ NPC 好感度
       "bonds": 100,
       "stats_meta": {
         "ivs": { "hp": null, "atk": null, "def": null, "spa": null, "spd": null, "spe": null },
-        "ev_level": 0
+        "ev_level": 0,
+        "evs": { "hp": 0, "atk": 0, "def": 0, "spa": 0, "spd": 0, "spe": 0 }
       },
       "notes": null
     }

@@ -1,0 +1,1773 @@
+/* ============================================================
+   PKM PINK - Tactical Bag Manager
+   Shared by dashboard-main and dashboard-universal.
+   All edits are staged in a client draft; nothing is written to
+   MVU until the player presses "結算" (single merged action + one
+   Tavern input message).
+   ============================================================ */
+(function (root) {
+    'use strict';
+
+    var STAT_KEYS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
+    var STAT_LABELS = { hp: 'HP', atk: '攻擊', def: '防禦', spa: '特攻', spd: '特防', spe: '速度' };
+    var NATURES = [
+        'Adamant', 'Bashful', 'Bold', 'Brave', 'Calm', 'Careful', 'Docile', 'Gentle', 'Hardy',
+        'Hasty', 'Impish', 'Jolly', 'Lax', 'Lonely', 'Mild', 'Modest', 'Naive', 'Naughty',
+        'Quiet', 'Quirky', 'Rash', 'Relaxed', 'Sassy', 'Serious', 'Timid'
+    ];
+
+    function install(config) {
+        config = config || {};
+        var getDb = config.getDb || function () { return root.db; };
+        var product = config.product || 'dashboard';
+        var inputSource = config.bagInputSource || (product + ':bag');
+
+        var draft = null;
+        var ui = {
+            open: false,
+            tab: 'inventory',
+            selectedBagItem: null,
+            selection: null,
+            selectedMon: null,
+            tradeOfferKey: '',
+            tradeCode: '',
+            tradePaste: '',
+            wonderKey: '',
+            mintSelect: '',
+            shopId: null,
+            shopCurrency: 'C',
+            minigameStat: null,
+            settling: false
+        };
+        var overlayBound = false;
+        var messageBound = false;
+
+        function clone(v) {
+            if (v === undefined || v === null) return v;
+            return JSON.parse(JSON.stringify(v));
+        }
+
+        function escapeHtml(value) {
+            if (typeof root.escapeHtml === 'function') return root.escapeHtml(value);
+            return String(value == null ? '' : value)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
+        function clamp(n, min, max) {
+            n = Number(n);
+            if (!Number.isFinite(n)) n = min;
+            return Math.max(min, Math.min(max, n));
+        }
+
+        function stableStringify(value) {
+            if (Array.isArray(value)) return '[' + value.map(stableStringify).join(',') + ']';
+            if (value && typeof value === 'object') {
+                return '{' + Object.keys(value).sort().filter(function (k) { return value[k] !== undefined; })
+                    .map(function (k) { return JSON.stringify(k) + ':' + stableStringify(value[k]); }).join(',') + '}';
+            }
+            return JSON.stringify(value === undefined ? null : value);
+        }
+
+        function sameValue(a, b) {
+            return stableStringify(a) === stableStringify(b);
+        }
+
+        function notify(message, type) {
+            if (typeof root.showMovePoolNotification === 'function') {
+                root.showMovePoolNotification(message, type || 'info');
+            } else if (typeof root.showDashboardNotice === 'function') {
+                root.showDashboardNotice(type === 'error' ? 'ERROR' : 'TACTICAL BAG', message, type !== 'error');
+            }
+        }
+
+        function catalog() {
+            return root.PKM_BAG_CATALOG || null;
+        }
+
+        function itemDef(key) {
+            var c = catalog();
+            if (!c || !key) return null;
+            return c.getItem(key);
+        }
+
+        function itemId(key) {
+            var def = itemDef(key);
+            return def ? def.id : String(key || '').trim();
+        }
+
+        function itemDisplayName(key) {
+            var def = itemDef(key);
+            return def ? (def.cn || def.name || def.id) : String(key || '');
+        }
+
+        function itemIconUrl(key) {
+            var def = itemDef(key);
+            var slugSource = def ? (def.name || def.id) : String(key || '');
+            if (typeof root.getItemIconUrl === 'function') return root.getItemIconUrl(slugSource);
+            return 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/' +
+                slugSource.toLowerCase().replace(/[\s_]+/g, '-').replace(/[^a-z0-9-]/g, '') + '.png';
+        }
+
+        function itemIconFallback(key) {
+            var def = itemDef(key);
+            var slugSource = def ? (def.name || def.id) : String(key || '');
+            if (typeof root.getItemIconUrlPS === 'function') return root.getItemIconUrlPS(slugSource);
+            return 'https://play.pokemonshowdown.com/sprites/itemicons/' +
+                slugSource.toLowerCase().replace(/[^a-z0-9]/g, '') + '.png';
+        }
+
+        function itemImgHtml(key, cls) {
+            var def = itemDef(key);
+            var name = def ? (def.name || def.id) : key;
+            var url = itemIconUrl(key);
+            var fallback = itemIconFallback(key);
+            return '<img class="' + (cls || '') + '" src="' + escapeHtml(url) + '" alt="' + escapeHtml(name) +
+                '" onerror="if(!this.dataset.t){this.dataset.t=1;this.src=\'' + escapeHtml(fallback) +
+                '\';}else{this.style.visibility=\'hidden\';}" />';
+        }
+
+        function displayPkmName(pkm) {
+            if (!pkm) return '';
+            if (pkm.nickname) return pkm.nickname;
+            var species = pkm.species || pkm.name || '';
+            if (root.Locale && typeof root.Locale.pokemon === 'function') {
+                var translated = root.Locale.pokemon(species);
+                if (translated) return translated;
+            }
+            return species;
+        }
+
+        function spriteUrl(pkm) {
+            var species = pkm && (pkm.species || pkm.name) || '';
+            try {
+                if (typeof root.getCustomSpeciesIcon === 'function') {
+                    var custom = root.getCustomSpeciesIcon(species);
+                    if (custom) return custom;
+                }
+                if (typeof root.getSpriteUrl === 'function') return root.getSpriteUrl(species);
+            } catch (_) {}
+            return '';
+        }
+
+        function emptyEvs() {
+            return { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
+        }
+
+        function normalizeBag(input) {
+            var src = input && typeof input === 'object' ? input : {};
+            if (src.items && typeof src.items === 'object') src = src.items;
+            var out = {};
+            Object.keys(src).forEach(function (key) {
+                var raw = src[key];
+                var count = raw && typeof raw === 'object' ? (raw.count != null ? raw.count : raw.qty) : raw;
+                count = Math.floor(clamp(count, 0, 999));
+                if (count <= 0) return;
+                var id = itemId(key);
+                out[id] = Math.min(999, (out[id] || 0) + count);
+            });
+            return out;
+        }
+
+        function getPlayer(db) {
+            return (db && db.player) || {};
+        }
+
+        function getLegacyParty(db) {
+            var player = getPlayer(db);
+            return (player.party || (db && db.party) || {});
+        }
+
+        function getLegacyBox(db) {
+            var player = getPlayer(db);
+            return (player.box || (db && db.box) || {});
+        }
+
+        function getBagSource(db) {
+            var player = getPlayer(db);
+            if (player.bag) return player.bag;
+            if (db && db.bag) return db.bag;
+            return { items: {} };
+        }
+
+        function createSnapshot(db) {
+            var player = getPlayer(db);
+            var partySrc = getLegacyParty(db);
+            var boxSrc = getLegacyBox(db);
+            var party = {};
+            for (var i = 1; i <= 6; i += 1) {
+                var key = 'slot' + i;
+                party[key] = clone(partySrc[key] || { slot: i, name: null });
+            }
+            var box = {};
+            Object.keys(boxSrc).filter(function (k) {
+                return /^storage_\d+$/i.test(k) && boxSrc[k] && boxSrc[k].name;
+            }).sort().forEach(function (k) {
+                box[k] = clone(boxSrc[k]);
+            });
+            Object.keys(party).forEach(function (k) {
+                if (party[k] && party[k].name) ensureStatsMeta(party[k]);
+            });
+            Object.keys(box).forEach(function (k) {
+                if (box[k] && box[k].name) ensureStatsMeta(box[k]);
+            });
+            return {
+                credits: Math.max(0, Math.floor(Number(player.credits) || 0)),
+                bp: Math.max(0, Math.floor(Number(player.bp) || 0)),
+                bag: normalizeBag(getBagSource(db)),
+                party: party,
+                box: box
+            };
+        }
+
+        function startDraft() {
+            var db = getDb();
+            draft = {
+                base: createSnapshot(db),
+                work: null
+            };
+            draft.work = clone(draft.base);
+            ui.selection = null;
+            ui.selectedBagItem = null;
+            ui.tradeCode = '';
+            ui.tradePaste = '';
+            ui.selectedMon = null;
+            ui.mintSelect = '';
+            ui.tradeOfferKey = '';
+            ui.wonderKey = '';
+            ui.shopId = null;
+            ui.shopCurrency = 'C';
+            ui.tab = 'inventory';
+        }
+
+        function isUnlocked() {
+            var db = getDb();
+            return Boolean(db && db.player && db.player.unlocks && db.player.unlocks.enable_tactical_bag === true);
+        }
+
+        function openTacticalBag(el) {
+            if (!isUnlocked()) {
+                if (typeof root.triggerBagAccessDenied === 'function') root.triggerBagAccessDenied(el);
+                return;
+            }
+            if (!draft || !ui.open) startDraft();
+            ui.open = true;
+            ui.tab = ui.tab || 'inventory';
+            ensurePokedexLoaded();
+            render();
+        }
+
+        function closeBag(force) {
+            if (!force && draft) {
+                var diff = computeDiff();
+                if (diff.hasChanges) {
+                    if (typeof root.confirm === 'function') {
+                        var ok = root.confirm('尚有未結算的變更，關閉將放棄這些變更。確定關閉？');
+                        if (!ok) return;
+                    }
+                }
+            }
+            ui.open = false;
+            draft = null;
+            ui.selection = null;
+            ui.selectedBagItem = null;
+            closeMiniGame();
+            var el = document.getElementById('pkm-bag-overlay');
+            if (el) el.remove();
+            overlayBound = false;
+        }
+
+        function updateDbAfterSettle(diff) {
+            // Optimistically mirror the settled draft into the local legacy db.
+            // The host will also push fresh state from MVU.
+            var db = getDb();
+            if (!db || !db.player || !draft) return;
+            var work = draft.work;
+            if (diff.payload.credits !== undefined) db.player.credits = work.credits;
+            if (diff.payload.bp !== undefined) db.player.bp = work.bp;
+            if (diff.payload.bagItems !== undefined) {
+                var bagObj = { items: clone(work.bag) };
+                db.player.bag = bagObj;
+                if (db.bag) db.bag = clone(bagObj);
+            }
+            if (diff.payload.partySlots !== undefined) {
+                var party = db.player.party || db.party || {};
+                for (var i = 1; i <= 6; i += 1) party['slot' + i] = clone(work.party['slot' + i]);
+                db.player.party = party;
+                if (db.party) db.party = party;
+            }
+            if (diff.payload.boxSlots !== undefined) {
+                var box = {};
+                Object.keys(work.box).sort().forEach(function (k, index) {
+                    if (work.box[k] && work.box[k].name) {
+                        box['storage_' + String(index + 1).padStart(2, '0')] = clone(work.box[k]);
+                    }
+                });
+                db.player.box = box;
+                if (db.box) db.box = box;
+            }
+            if (typeof root.renderDashboard === 'function') root.renderDashboard();
+            if (typeof root.renderPartyList === 'function') root.renderPartyList();
+            if (typeof root.renderBoxPage === 'function') {
+                try { root.renderBoxPage(); } catch (_) {}
+            }
+        }
+
+        async function settleDraft() {
+            if (!draft || ui.settling) return;
+            var diff = computeDiff();
+            if (!diff.hasChanges) {
+                notify('沒有實際變更，無需結算。', 'info');
+                closeBag(true);
+                return;
+            }
+            if (typeof root.postPkmAction !== 'function') {
+                notify('找不到橋接介面，無法結算。', 'error');
+                return;
+            }
+            ui.settling = true;
+            render();
+            try {
+                await root.postPkmAction('draft.settle', diff.payload);
+            } catch (error) {
+                console.error('[PKM BAG] settle action failed:', error);
+                ui.settling = false;
+                notify('結算寫入失敗：' + (error && error.message ? error.message : error), 'error');
+                render();
+                return;
+            }
+            var narrative = '【戰術背包結算】\n' + diff.lines.map(function (line) { return '- ' + line; }).join('\n');
+            var inputOk = true;
+            if (typeof root.postTavernInput === 'function') {
+                try {
+                    await root.postTavernInput(narrative, { source: inputSource });
+                } catch (error2) {
+                    inputOk = false;
+                    console.error('[PKM BAG] tavern input failed:', error2);
+                }
+            }
+            updateDbAfterSettle(diff);
+            ui.settling = false;
+            closeBag(true);
+            if (inputOk) {
+                notify('戰術背包已結算，變更已合併送出。', 'success');
+            } else {
+                notify('狀態已寫入，但送出酒館輸入失敗。', 'warning');
+            }
+        }
+
+        /* ---------------- Draft diff ---------------- */
+        function totalEvs(pkm) {
+            var meta = pkm && pkm.stats_meta || {};
+            var evs = meta.evs;
+            if (!evs || typeof evs !== 'object') return Number(meta.ev_level) || 0;
+            return STAT_KEYS.reduce(function (sum, k) { return sum + (Number(evs[k]) || 0); }, 0);
+        }
+
+        function diffPokemonLine(label, before, after) {
+            if (!before || !before.name) {
+                if (after && after.name) return label + '：加入 ' + displayPkmName(after);
+                return '';
+            }
+            if (!after || !after.name) return label + '：' + displayPkmName(before) + ' 已移出';
+            var nameA = displayPkmName(before);
+            var nameB = displayPkmName(after);
+            var parts = [];
+            var speciesChanged = String(before.species || before.name).toLowerCase() !==
+                String(after.species || after.name).toLowerCase() || String(before.name || '').toLowerCase() !== String(after.name || '').toLowerCase();
+            if (speciesChanged) {
+                parts.push(nameA + ' → ' + nameB);
+            }
+            if (String(before.item || '') !== String(after.item || '')) {
+                parts.push('持有物 ' + (before.item ? itemDisplayName(before.item) : '無') + ' → ' +
+                    (after.item ? itemDisplayName(after.item) : '無'));
+            }
+            var metaA = before.stats_meta || {};
+            var metaB = after.stats_meta || {};
+            var evA = metaA.evs || {};
+            var evB = metaB.evs || {};
+            var evParts = [];
+            STAT_KEYS.forEach(function (stat) {
+                var va = Number(evA[stat]) || 0;
+                var vb = Number(evB[stat]) || 0;
+                if (va !== vb) evParts.push(STAT_LABELS[stat] + ' ' + va + '→' + vb);
+            });
+            if (evParts.length) parts.push('EV ' + evParts.join('、'));
+            var ivA = metaA.ivs || {};
+            var ivB = metaB.ivs || {};
+            var ivParts = [];
+            STAT_KEYS.forEach(function (stat) {
+                var va = Number(ivA[stat]) || 0;
+                var vb = Number(ivB[stat]) || 0;
+                if (va !== vb) ivParts.push(STAT_LABELS[stat] + ' ' + va + '→' + vb);
+            });
+            if (ivParts.length) parts.push('IV ' + ivParts.join('、'));
+            if (String(before.nature || '') !== String(after.nature || '')) {
+                parts.push('性格 ' + (before.nature || '?') + ' → ' + (after.nature || '?'));
+            }
+            if (String(before.ability || '') !== String(after.ability || '')) {
+                parts.push('特性 ' + (before.ability || '?') + ' → ' + (after.ability || '?'));
+            }
+            if (String(before.gender || '') !== String(after.gender || '')) {
+                parts.push('性別 ' + (before.gender || '?') + ' → ' + (after.gender || '?'));
+            }
+            if (Boolean(before.shiny) !== Boolean(after.shiny)) {
+                parts.push(after.shiny ? '變為閃光' : '不再是閃光');
+            }
+            if (Number(before.lv || 0) !== Number(after.lv || 0)) {
+                parts.push('Lv.' + (before.lv || '?') + ' → Lv.' + (after.lv || '?'));
+            }
+            if (!parts.length) {
+                // Fallback: if deep comparison says changed but no specific field matched.
+                if (!sameValue(before, after)) parts.push('資料更新');
+                else return '';
+            }
+            return label + (speciesChanged ? '' : ' ' + nameA) + '：' + parts.join('、');
+        }
+
+        function computeDiff() {
+            if (!draft) return { hasChanges: false, payload: {}, lines: [] };
+            var base = draft.base;
+            var work = draft.work;
+            var lines = [];
+            var payload = {};
+
+            if (work.credits !== base.credits) {
+                payload.credits = work.credits;
+                lines.push('C 點：' + base.credits + ' → ' + work.credits);
+            }
+            if (work.bp !== base.bp) {
+                payload.bp = work.bp;
+                lines.push('BP：' + base.bp + ' → ' + work.bp);
+            }
+
+            var bagChanged = false;
+            var bagParts = [];
+            var bagKeys = {};
+            Object.keys(base.bag).forEach(function (k) { bagKeys[k] = true; });
+            Object.keys(work.bag).forEach(function (k) { bagKeys[k] = true; });
+            Object.keys(bagKeys).sort().forEach(function (id) {
+                var a = base.bag[id] || 0;
+                var b = work.bag[id] || 0;
+                if (a === b) return;
+                bagChanged = true;
+                var delta = b - a;
+                bagParts.push(itemDisplayName(id) + ' ' + (delta > 0 ? '+' : '') + delta);
+            });
+            if (bagChanged) {
+                payload.bagItems = clone(work.bag);
+                lines.push('背包道具：' + bagParts.join('、'));
+            }
+
+            var partyChanged = false;
+            var partyArray = [];
+            for (var i = 1; i <= 6; i += 1) {
+                var key = 'slot' + i;
+                var before = base.party[key];
+                var after = work.party[key];
+                partyArray.push(clone(after));
+                if (!sameValue(before, after)) {
+                    partyChanged = true;
+                    var line = diffPokemonLine('隊伍 ' + i, before, after);
+                    if (line) lines.push(line);
+                }
+            }
+            if (partyChanged) payload.partySlots = partyArray;
+
+            var boxKeys = {};
+            Object.keys(base.box).forEach(function (k) { boxKeys[k] = true; });
+            Object.keys(work.box).forEach(function (k) { boxKeys[k] = true; });
+            var boxChanged = false;
+            var boxLines = [];
+            Object.keys(boxKeys).sort().forEach(function (k) {
+                var before = base.box[k];
+                var after = work.box[k];
+                if (!sameValue(before, after)) {
+                    boxChanged = true;
+                    var label = '盒子 #' + (k.replace(/^storage_/i, '') || '?');
+                    var line = before && !after ? label + '：' + displayPkmName(before) + ' 已移出'
+                        : diffPokemonLine(label, before, after);
+                    if (line) boxLines.push(line);
+                }
+            });
+            if (boxChanged) {
+                payload.boxSlots = Object.keys(work.box).sort()
+                    .map(function (k) { return work.box[k]; })
+                    .filter(function (p) { return p && p.name; });
+                lines = lines.concat(boxLines);
+            }
+
+            var hasChanges = Object.keys(payload).length > 0;
+            return { hasChanges: hasChanges, payload: payload, lines: lines };
+        }
+
+        /* ---------------- Pokedex ---------------- */
+        var pokedexPromise = null;
+        function ensurePokedexLoaded() {
+            if (root.POKEDEX) return Promise.resolve(root.POKEDEX);
+            if (pokedexPromise) return pokedexPromise;
+            pokedexPromise = new Promise(function (resolve) {
+                try {
+                    var script = document.createElement('script');
+                    script.src = '../shared/pokedex-data.js?v=20261219-tactical-bag';
+                    script.onload = function () { resolve(root.POKEDEX); };
+                    script.onerror = function () { resolve(null); };
+                    document.head.appendChild(script);
+                } catch (_) { resolve(null); }
+            });
+            return pokedexPromise;
+        }
+
+        function findDexEntry(species) {
+            var dex = root.POKEDEX;
+            if (!dex || !species) return null;
+            var raw = String(species).trim().toLowerCase();
+            var norm = raw.replace(/[^a-z0-9]/g, '');
+            if (dex[norm]) return dex[norm];
+            if (dex[raw]) return dex[raw];
+            var keys = Object.keys(dex);
+            for (var i = 0; i < keys.length; i += 1) {
+                var entry = dex[keys[i]];
+                if (!entry || !entry.name) continue;
+                if (entry.name.toLowerCase() === raw || entry.name.toLowerCase().replace(/[^a-z0-9]/g, '') === norm) {
+                    return entry;
+                }
+            }
+            return null;
+        }
+
+        function pickRandomSpecies(avoid) {
+            var dex = root.POKEDEX;
+            if (!dex) return null;
+            var keys = Object.keys(dex).filter(function (k) {
+                var e = dex[k];
+                return e && e.baseStats && typeof e.num === 'number' && e.num > 0 && /^[a-z]+$/.test(k) &&
+                    !/^(missingno|unown|mew|celebi|jirachi|deoxys|phione|manaphy|darkrai|shaymin|arceus|victini|keldeo|meloetta|genesect|diancie|hoopa|volcanion|magearna|marshadow|zeraora|meltan|melmetal|zarude|pecharunt)$/.test(k);
+            });
+            if (!keys.length) return null;
+            for (var tries = 0; tries < 8; tries += 1) {
+                var key = keys[Math.floor(Math.random() * keys.length)];
+                if (avoid && String(avoid).toLowerCase().replace(/[^a-z0-9]/g, '') === key && tries < 7) continue;
+                return dex[key];
+            }
+            return dex[keys[Math.floor(Math.random() * keys.length)]];
+        }
+
+        function randomIvTable() {
+            var ivs = {};
+            STAT_KEYS.forEach(function (k) { ivs[k] = Math.floor(Math.random() * 32); });
+            return ivs;
+        }
+
+        function buildGeneratedPokemon(dexEntry, level, genderHint) {
+            var abilityList = dexEntry && dexEntry.abilities
+                ? Object.keys(dexEntry.abilities).map(function (k) { return dexEntry.abilities[k]; }).filter(Boolean)
+                : [];
+            var ability = abilityList.length ? abilityList[Math.floor(Math.random() * abilityList.length)] : null;
+            var gender = 'N';
+            if (genderHint) {
+                gender = genderHint;
+            } else if (dexEntry && dexEntry.genderRatio) {
+                var ratioM = Number(dexEntry.genderRatio.M);
+                var ratioF = Number(dexEntry.genderRatio.F);
+                if (ratioM || ratioF) {
+                    gender = Math.random() < (ratioM / (ratioM + ratioF)) ? 'M' : 'F';
+                }
+            }
+            var ivs = randomIvTable();
+            var sum = STAT_KEYS.reduce(function (s, k) { return s + ivs[k]; }, 0);
+            var quality = sum >= 160 ? 'high' : (sum >= 110 ? 'medium' : 'low');
+            return {
+                name: dexEntry ? dexEntry.name : 'Pokemon',
+                nickname: null,
+                species: dexEntry ? dexEntry.name : 'Pokemon',
+                gender: gender,
+                lv: clamp(level, 1, 100),
+                quality: quality,
+                nature: NATURES[Math.floor(Math.random() * NATURES.length)],
+                ability: ability,
+                shiny: Math.random() < (1 / 64),
+                item: null,
+                mechanic: null,
+                teraType: null,
+                isAce: true,
+                isLead: false,
+                friendship: null,
+                moves: { move1: 'Tackle', move2: null, move3: null, move4: null },
+                stats_meta: { ivs: ivs, ev_level: 0, evs: emptyEvs() },
+                notes: null
+            };
+        }
+
+        /* ---------------- Draft helpers ---------------- */
+        function getMonAt(loc, key) {
+            if (!draft) return null;
+            if (loc === 'party') return draft.work.party[key] || null;
+            if (loc === 'box') return draft.work.box[key] || null;
+            return null;
+        }
+
+        function setMonAt(loc, key, value) {
+            if (!draft) return;
+            if (loc === 'party') {
+                if (value && value.name) draft.work.party[key] = value;
+                else draft.work.party[key] = { slot: Number(key.replace('slot', '')) || 1, name: null };
+            } else if (loc === 'box') {
+                if (value && value.name) draft.work.box[key] = value;
+                else delete draft.work.box[key];
+            }
+        }
+
+        function nextBoxKey() {
+            var max = 0;
+            Object.keys(draft.work.box).forEach(function (k) {
+                var m = k.match(/^storage_(\d+)$/i);
+                if (m) max = Math.max(max, Number(m[1]));
+            });
+            return 'storage_' + String(max + 1).padStart(2, '0');
+        }
+
+        function addItem(id, count) {
+            if (!id) return;
+            id = itemId(id);
+            var next = Math.min(999, (draft.work.bag[id] || 0) + count);
+            if (next > 0) draft.work.bag[id] = next;
+            else delete draft.work.bag[id];
+        }
+
+        function consumeItem(id, count) {
+            id = itemId(id);
+            var have = draft.work.bag[id] || 0;
+            if (have < count) return false;
+            if (have === count) delete draft.work.bag[id];
+            else draft.work.bag[id] = have - count;
+            return true;
+        }
+
+        function bagCount(id) {
+            return (draft && draft.work.bag[itemId(id)]) || 0;
+        }
+
+        function ensureStatsMeta(pkm) {
+            if (!pkm) return null;
+            if (!pkm.stats_meta || typeof pkm.stats_meta !== 'object') pkm.stats_meta = {};
+            var meta = pkm.stats_meta;
+            if (!meta.ivs || typeof meta.ivs !== 'object') {
+                meta.ivs = { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 };
+            } else {
+                STAT_KEYS.forEach(function (k) {
+                    var v = Number(meta.ivs[k]);
+                    meta.ivs[k] = Number.isFinite(v) ? clamp(Math.round(v), 0, 31) : 31;
+                });
+            }
+            if (!meta.evs || typeof meta.evs !== 'object') {
+                meta.evs = emptyEvs();
+                var legacy = meta.ev_level;
+                if (Array.isArray(legacy)) {
+                    STAT_KEYS.forEach(function (k, i) { meta.evs[k] = clamp(legacy[i], 0, 252); });
+                } else if (legacy && typeof legacy === 'object') {
+                    STAT_KEYS.forEach(function (k) { meta.evs[k] = clamp(legacy[k], 0, 252); });
+                } else if (Number(legacy) > 0) {
+                    var per = Math.min(85, clamp(legacy, 0, 252));
+                    STAT_KEYS.forEach(function (k) { meta.evs[k] = per; });
+                }
+            }
+            STAT_KEYS.forEach(function (k) { meta.evs[k] = clamp(Math.floor(Number(meta.evs[k]) || 0), 0, 252); });
+            return meta;
+        }
+
+        /* ---------------- Inventory actions ---------------- */
+        function equipItem(itemKey, loc, key) {
+            var pkm = getMonAt(loc, key);
+            if (!pkm || !pkm.name) { notify('請選擇一隻寶可夢。', 'warning'); return; }
+            var id = itemId(itemKey);
+            var def = itemDef(id);
+            if (!def) { notify('找不到這個道具。', 'warning'); return; }
+            if (def.category !== 'held' && def.category !== 'berry') {
+                notify(itemDisplayName(id) + ' 不是可攜帶道具。', 'warning'); return;
+            }
+            if (bagCount(id) <= 0) { notify('背包中已沒有 ' + itemDisplayName(id) + '。', 'warning'); return; }
+            if (pkm.item && itemId(pkm.item) === id) {
+                notify(displayPkmName(pkm) + ' 已經持有 ' + itemDisplayName(id) + '。', 'info');
+                return;
+            }
+            var oldItem = pkm.item;
+            consumeItem(id, 1);
+            if (oldItem) addItem(itemId(oldItem), 1);
+            pkm.item = def.name || id;
+            ui.selection = null;
+            ui.selectedBagItem = null;
+            notify(displayPkmName(pkm) + ' 裝備了 ' + itemDisplayName(id) + '。', 'success');
+            render();
+        }
+
+        function unequipItem(loc, key) {
+            var pkm = getMonAt(loc, key);
+            if (!pkm || !pkm.name || !pkm.item) { notify('這隻寶可夢沒有持有物。', 'info'); return; }
+            var id = itemId(pkm.item);
+            addItem(id, 1);
+            var name = itemDisplayName(id);
+            pkm.item = null;
+            ui.selection = null;
+            notify(name + ' 已收回背包。', 'success');
+            render();
+        }
+
+        function swapHeld(fromLoc, fromKey, toLoc, toKey) {
+            if (fromLoc === toLoc && fromKey === toKey) { ui.selection = null; return; }
+            var from = getMonAt(fromLoc, fromKey);
+            var to = getMonAt(toLoc, toKey);
+            if (!from || !from.name) { notify('來源沒有寶可夢。', 'warning'); return; }
+            if (!to || !to.name) { notify('目標位置是空的。', 'warning'); return; }
+            if (!from.item) { notify(displayPkmName(from) + ' 沒有持有物可交換。', 'info'); return; }
+            var a = from.item;
+            var b = to.item || null;
+            from.item = b;
+            to.item = a;
+            ui.selection = null;
+            notify(displayPkmName(from) + ' 與 ' + displayPkmName(to) + ' 交換了持有物。', 'success');
+            render();
+        }
+
+        function swapPokemon(fromLoc, fromKey, toLoc, toKey) {
+            if (fromLoc === toLoc && fromKey === toKey) { ui.selection = null; return; }
+            var from = getMonAt(fromLoc, fromKey);
+            var to = getMonAt(toLoc, toKey);
+            if (!from || !from.name) { notify('來源位置是空的。', 'info'); return; }
+            var fromCopy = clone(from);
+            var toCopy = to && to.name ? clone(to) : null;
+            setMonAt(toLoc, toKey, fromCopy);
+            setMonAt(fromLoc, fromKey, toCopy);
+            // Normalize slot / lead metadata for display.
+            for (var i = 1; i <= 6; i += 1) {
+                var p = draft.work.party['slot' + i];
+                if (p && p.name) {
+                    p.slot = i;
+                    if (!('isLead' in p)) p.isLead = false;
+                } else {
+                    draft.work.party['slot' + i] = { slot: i, name: null };
+                }
+            }
+            Object.keys(draft.work.box).forEach(function (k) {
+                var p = draft.work.box[k];
+                if (p && p.name) { delete p.slot; p.isLead = false; }
+            });
+            ui.selection = null;
+            notify('已交換寶可夢位置。', 'success');
+            render();
+        }
+
+        function selectBagItem(id) {
+            id = itemId(id);
+            if (ui.selection && ui.selection.kind === 'held') {
+                unequipItem(ui.selection.loc, ui.selection.key);
+                return;
+            }
+            if (ui.selectedBagItem === id) ui.selectedBagItem = null;
+            else {
+                ui.selectedBagItem = id;
+                ui.selection = { kind: 'bag', itemId: id };
+            }
+            render();
+        }
+
+        function selectHeld(loc, key) {
+            var pkm = getMonAt(loc, key);
+            if (!pkm || !pkm.item) return;
+            if (ui.selection && ui.selection.kind === 'bag') {
+                equipItem(ui.selection.itemId, loc, key);
+                return;
+            }
+            if (ui.selectedBagItem) {
+                equipItem(ui.selectedBagItem, loc, key);
+                return;
+            }
+            if (ui.selection && ui.selection.kind === 'held') {
+                var sel = ui.selection;
+                if (sel.loc === loc && sel.key === key) ui.selection = null;
+                else swapHeld(sel.loc, sel.key, loc, key);
+                render();
+                return;
+            }
+            ui.selection = { kind: 'held', loc: loc, key: key };
+            render();
+        }
+
+        function clickMonCard(loc, key) {
+            var pkm = getMonAt(loc, key);
+            if (ui.selection && ui.selection.kind === 'bag') {
+                equipItem(ui.selection.itemId, loc, key);
+                return;
+            }
+            if (ui.selection && ui.selection.kind === 'held') {
+                if (!pkm || !pkm.name) { notify('目標位置是空的。', 'warning'); return; }
+                swapHeld(ui.selection.loc, ui.selection.key, loc, key);
+                return;
+            }
+            if (ui.selection && ui.selection.kind === 'mon') {
+                swapPokemon(ui.selection.loc, ui.selection.key, loc, key);
+                return;
+            }
+            if (pkm && pkm.name && ui.selectedBagItem) {
+                equipItem(ui.selectedBagItem, loc, key);
+            }
+        }
+
+        /* ---------------- Shop ---------------- */
+        function buyItem(shopId, currency, id) {
+            var c = catalog();
+            var shop = c && c.SHOPS && c.SHOPS[shopId];
+            if (!shop) return;
+            var items = c.listShopItems(shopId, currency);
+            var found = null;
+            for (var i = 0; i < items.length; i += 1) {
+                if (items[i].id === id) { found = items[i]; break; }
+            }
+            if (!found) { notify('此商店沒有販售這個道具。', 'warning'); return; }
+            if (found.buyPrice == null) { notify('此道具尚未開放購買。', 'warning'); return; }
+            if (currency === 'BP') {
+                if (!shop.acceptsBP) { notify('此商店不接受 BP。', 'warning'); return; }
+                if (draft.work.bp < found.buyPrice) { notify('BP 不足（需要 ' + found.buyPrice + ' BP）。', 'error'); return; }
+                draft.work.bp -= found.buyPrice;
+            } else {
+                if (draft.work.credits < found.buyPrice) { notify('C 點不足（需要 ' + found.buyPrice + ' C）。', 'error'); return; }
+                draft.work.credits -= found.buyPrice;
+            }
+            addItem(found.id, 1);
+            notify('已購買 ' + (found.cn || found.name) + ' ×1（-' + found.buyPrice + ' ' + currency + '）。', 'success');
+            render();
+        }
+
+        function getLocationCoords(db) {
+            var loc = (db && db.world && db.world.location) ||
+                (db && db.world_state && db.world_state.location) || {};
+            var x = Number(loc.x);
+            var y = Number(loc.y);
+            if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+            return { x: x, y: y };
+        }
+
+        /* ---------------- Trades ---------------- */
+        function utf8ToB64(str) {
+            return btoa(unescape(encodeURIComponent(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+        }
+
+        function b64ToUtf8(str) {
+            str = String(str).replace(/-/g, '+').replace(/_/g, '/');
+            while (str.length % 4) str += '=';
+            return decodeURIComponent(escape(atob(str)));
+        }
+
+        function simpleHash(str) {
+            var h = 2166136261;
+            for (var i = 0; i < str.length; i += 1) {
+                h ^= str.charCodeAt(i);
+                h = Math.imul(h, 16777619);
+            }
+            return (h >>> 0).toString(36);
+        }
+
+        function generateExchangeCode() {
+            if (!draft) return;
+            var select = document.getElementById('bag-trade-offer');
+            var value = select ? select.value : ui.tradeOfferKey;
+            if (!value) { notify('請先選擇要交換出去的寶可夢。', 'warning'); return; }
+            var parts = value.split('|');
+            var pkm = getMonAt(parts[0], parts[1]);
+            if (!pkm || !pkm.name) { notify('選擇的位置是空的。', 'warning'); return; }
+            var db = getDb();
+            var playerName = (db && db.player && db.player.name) || 'Trainer';
+            var payload = {
+                v: 1,
+                kind: 'pkm-trade',
+                trainer: playerName,
+                at: new Date().toISOString(),
+                offer: clone(pkm)
+            };
+            delete payload.offer.isLead;
+            delete payload.offer.slot;
+            var encoded = utf8ToB64(JSON.stringify(payload));
+            var code = 'PKM1.' + encoded + '.' + simpleHash(encoded);
+            ui.tradeOfferKey = value;
+            ui.tradeCode = code;
+            ui.tradePaste = '';
+            render();
+            notify('交換代碼已產生，複製後傳給朋友。', 'success');
+        }
+
+        function decodeExchangeCode(code) {
+            var text = String(code || '').trim();
+            if (!text) return null;
+            var parts = text.split('.');
+            if (parts.length < 3) return null;
+            // Keep checksum as last segment; code body itself never contains '.'
+            var hash = parts.pop();
+            var prefix = parts.shift();
+            var encoded = parts.join('.');
+            if (prefix !== 'PKM1') return null;
+            if (simpleHash(encoded) !== hash) return null;
+            try {
+                var payload = JSON.parse(b64ToUtf8(encoded));
+                if (!payload || payload.v !== 1 || payload.kind !== 'pkm-trade') return null;
+                if (!payload.offer || !payload.offer.name) return null;
+                return payload;
+            } catch (_) {
+                return null;
+            }
+        }
+
+        function acceptExchangeCode() {
+            if (!draft) return;
+            var textarea = document.getElementById('bag-trade-paste');
+            var text = textarea ? textarea.value : ui.tradePaste;
+            var payload = decodeExchangeCode(text);
+            if (!payload) { notify('交換代碼無效或已損毀。', 'error'); return; }
+            var offerSelect = document.getElementById('bag-trade-offer');
+            var offerValue = offerSelect ? offerSelect.value : ui.tradeOfferKey;
+            if (!offerValue) { notify('請先選擇要交換出去的寶可夢。', 'warning'); return; }
+            var parts = offerValue.split('|');
+            var loc = parts[0];
+            var key = parts[1];
+            var mine = getMonAt(loc, key);
+            if (!mine || !mine.name) { notify('要交換出去的位置是空的。', 'warning'); return; }
+            var incoming = clone(payload.offer);
+            incoming.isLead = false;
+            if (loc === 'party') incoming.slot = Number(key.replace('slot', '')) || 1;
+            else delete incoming.slot;
+            ensureStatsMeta(incoming);
+            var outgoingName = displayPkmName(mine);
+            setMonAt(loc, key, incoming);
+            ui.tradePaste = '';
+            ui.tradeCode = '';
+            notify('已與 ' + (payload.trainer || '朋友') + ' 完成交換：' + outgoingName + ' → ' + displayPkmName(incoming) + '。', 'success');
+            render();
+        }
+
+        function doWonderTrade() {
+            if (!draft) return;
+            var select = document.getElementById('bag-wonder-select');
+            var value = select ? select.value : ui.wonderKey;
+            if (!value) { notify('請先選擇要送去奇蹟交換的寶可夢。', 'warning'); return; }
+            var parts = value.split('|');
+            var loc = parts[0];
+            var key = parts[1];
+            var mine = getMonAt(loc, key);
+            if (!mine || !mine.name) { notify('選擇的位置是空的。', 'warning'); return; }
+            ensurePokedexLoaded().then(function () {
+                var dexEntry = pickRandomSpecies(mine.species || mine.name);
+                if (!dexEntry) { notify('無法載入寶可夢圖鑑資料。', 'error'); return; }
+                var lv = clamp(Number(mine.lv) || 5, 1, 100);
+                var incoming = buildGeneratedPokemon(dexEntry, lv, null);
+                if (loc === 'party') incoming.slot = Number(key.replace('slot', '')) || 1;
+                else delete incoming.slot;
+                var outgoingName = displayPkmName(mine);
+                setMonAt(loc, key, incoming);
+                notify('奇蹟交換：' + outgoingName + ' → ' + displayPkmName(incoming) + '！', 'success');
+                render();
+            });
+        }
+
+        /* ---------------- Training ---------------- */
+        function selectedMonRef() {
+            if (!draft || !ui.selectedMon) return null;
+            var pkm = getMonAt(ui.selectedMon.loc, ui.selectedMon.key);
+            if (pkm && pkm.name) return { loc: ui.selectedMon.loc, key: ui.selectedMon.key, pkm: pkm };
+            return null;
+        }
+
+        function applyEvDelta(pkm, stat, delta) {
+            var meta = ensureStatsMeta(pkm);
+            var cur = meta.evs[stat] || 0;
+            var total = STAT_KEYS.reduce(function (s, k) { return s + (meta.evs[k] || 0); }, 0);
+            var applied;
+            if (delta > 0) {
+                var roomStat = 252 - cur;
+                var roomTotal = 510 - total;
+                applied = Math.max(0, Math.min(delta, roomStat, roomTotal));
+            } else {
+                applied = Math.max(delta, -cur);
+            }
+            if (applied !== 0) meta.evs[stat] = cur + applied;
+            return applied;
+        }
+
+        function useEvItem(itemIdRaw, stat) {
+            var ref = selectedMonRef();
+            if (!ref) { notify('請先選擇要培育的寶可夢。', 'warning'); return; }
+            var id = itemId(itemIdRaw);
+            var def = itemDef(id);
+            if (!def || !def.effect) return;
+            if (bagCount(id) <= 0) { notify('背包中已沒有 ' + itemDisplayName(id) + '。', 'warning'); return; }
+            var amount = Math.abs(Number(def.effect.amount) || 10);
+            var delta = def.effect.kind === 'evLower' ? -amount : amount;
+            var applied = applyEvDelta(ref.pkm, stat, delta);
+            if (applied === 0) {
+                notify(delta > 0 ? '此項努力值已達上限（單項 252 / 總和 510）。' : '此項努力值已是 0。', 'warning');
+                return;
+            }
+            consumeItem(id, 1);
+            notify(itemDisplayName(id) + '：' + STAT_LABELS[stat] + ' EV ' + (applied > 0 ? '+' : '') + applied + '。', 'success');
+            render();
+        }
+
+        function useBottleCap(stat) {
+            var ref = selectedMonRef();
+            if (!ref) { notify('請先選擇要培育的寶可夢。', 'warning'); return; }
+            if (bagCount('bottlecap') <= 0) { notify('背包中沒有銀色王冠。', 'warning'); return; }
+            var meta = ensureStatsMeta(ref.pkm);
+            if (meta.ivs[stat] >= 31) { notify(STAT_LABELS[stat] + ' 個體值已經是 31。', 'info'); return; }
+            consumeItem('bottlecap', 1);
+            var old = meta.ivs[stat];
+            meta.ivs[stat] = 31;
+            notify('極限特訓：' + displayPkmName(ref.pkm) + ' 的 ' + STAT_LABELS[stat] + ' IV ' + old + ' → 31。', 'success');
+            render();
+        }
+
+        function useGoldBottleCap() {
+            var ref = selectedMonRef();
+            if (!ref) { notify('請先選擇要培育的寶可夢。', 'warning'); return; }
+            if (bagCount('goldbottlecap') <= 0) { notify('背包中沒有金色王冠。', 'warning'); return; }
+            var meta = ensureStatsMeta(ref.pkm);
+            if (STAT_KEYS.every(function (k) { return meta.ivs[k] >= 31; })) {
+                notify('全部個體值已經是 31。', 'info'); return;
+            }
+            consumeItem('goldbottlecap', 1);
+            STAT_KEYS.forEach(function (k) { meta.ivs[k] = 31; });
+            notify('極限特訓：' + displayPkmName(ref.pkm) + ' 全部六項 IV → 31。', 'success');
+            render();
+        }
+
+        function useMint() {
+            var ref = selectedMonRef();
+            if (!ref) { notify('請先選擇要培育的寶可夢。', 'warning'); return; }
+            var select = document.getElementById('bag-mint-select');
+            var id = select ? select.value : ui.mintSelect;
+            if (!id) { notify('請先選擇薄荷。', 'warning'); return; }
+            id = itemId(id);
+            var def = itemDef(id);
+            if (!def || !def.effect || def.effect.kind !== 'mint') return;
+            if (bagCount(id) <= 0) { notify('背包中沒有這個薄荷。', 'warning'); return; }
+            if (String(ref.pkm.nature || '') === String(def.effect.nature)) {
+                notify(displayPkmName(ref.pkm) + ' 的性格已經是 ' + def.effect.nature + '。', 'info');
+                return;
+            }
+            consumeItem(id, 1);
+            var old = ref.pkm.nature || '?';
+            ref.pkm.nature = def.effect.nature;
+            notify('薄荷：性格 ' + old + ' → ' + def.effect.nature + '。', 'success');
+            render();
+        }
+
+        function useAbilityItem(kind) {
+            var ref = selectedMonRef();
+            if (!ref) { notify('請先選擇要培育的寶可夢。', 'warning'); return; }
+            var itemKey = kind === 'patch' ? 'abilitypatch' : 'abilitycapsule';
+            var title = kind === 'patch' ? '特性膏藥' : '特性膠囊';
+            if (bagCount(itemKey) <= 0) { notify('背包中沒有' + title + '。', 'warning'); return; }
+            ensurePokedexLoaded().then(function () {
+                var dex = findDexEntry(ref.pkm.species || ref.pkm.name);
+                if (!dex || !dex.abilities) { notify('找不到這隻寶可夢的特性資料。', 'error'); return; }
+                var normal = [];
+                var hidden = null;
+                Object.keys(dex.abilities).forEach(function (k) {
+                    var val = dex.abilities[k];
+                    if (!val) return;
+                    if (String(k).toUpperCase() === 'H') hidden = val;
+                    else if (normal.indexOf(val) < 0) normal.push(val);
+                });
+                var current = String(ref.pkm.ability || '');
+                var target = null;
+                if (kind === 'patch') {
+                    if (hidden && current.toLowerCase() !== String(hidden).toLowerCase()) target = hidden;
+                    else if (normal.length) target = normal.find(function (n) { return n.toLowerCase() !== current.toLowerCase(); }) || null;
+                } else {
+                    if (normal.length >= 2) {
+                        var idx = normal.findIndex(function (n) { return n.toLowerCase() === current.toLowerCase(); });
+                        if (idx < 0) idx = normal.indexOf(current);
+                        target = normal[(idx + 1) % normal.length];
+                        if (target && target.toLowerCase() === current.toLowerCase()) target = null;
+                    }
+                }
+                if (!target) {
+                    notify(kind === 'patch' ? '這隻寶可夢已擁有隱藏特性或無可切換特性。' : '這隻寶可夢沒有可切換的普通特性。', 'info');
+                    return;
+                }
+                if (!consumeItem(itemKey, 1)) { notify('背包中已沒有' + title + '。', 'warning'); return; }
+                var old = ref.pkm.ability || '?';
+                ref.pkm.ability = target;
+                notify(title + '：特性 ' + old + ' → ' + target + '。', 'success');
+                render();
+            });
+        }
+
+        /* ---------------- Super Training minigame ---------------- */
+        function openSuperTraining(stat) {
+            var ref = selectedMonRef();
+            if (!ref) { notify('請先選擇要培育的寶可夢。', 'warning'); return; }
+            ui.minigameStat = stat;
+            closeMiniGame();
+            var wrap = document.createElement('div');
+            wrap.id = 'pkm-bag-minigame';
+            wrap.className = 'pkm-bag-minigame';
+            wrap.innerHTML = '<div class="pkm-bag-minigame-box">' +
+                '<button type="button" class="pkm-bag-minigame-close" data-close-minigame="1">關閉</button>' +
+                '<iframe id="pkm-super-training-frame" src="../shared/minigames/super-training.html?stat=' +
+                encodeURIComponent(stat) + '" title="XY 超級訓練"></iframe></div>';
+            wrap.addEventListener('click', function (event) {
+                if (event.target === wrap) closeMiniGame();
+                if (event.target && event.target.closest && event.target.closest('[data-close-minigame]')) {
+                    closeMiniGame();
+                }
+            });
+            document.body.appendChild(wrap);
+        }
+
+        function closeMiniGame() {
+            var wrap = document.getElementById('pkm-bag-minigame');
+            if (wrap) wrap.remove();
+        }
+
+        function handleMessage(event) {
+            var data = event && event.data;
+            if (!data || typeof data !== 'object') return;
+            var type = String(data.type || data.event || '');
+            if (type !== 'super-training-result' && type !== 'pkm-super-training-result') return;
+            var detail = data.detail || data.payload || data.result || data;
+            if (!detail || typeof detail !== 'object') return;
+            var ref = selectedMonRef();
+            if (!ref) { closeMiniGame(); return; }
+            var stat = STAT_KEYS.indexOf(detail.stat) >= 0 ? detail.stat : ui.minigameStat;
+            if (STAT_KEYS.indexOf(stat) < 0) stat = 'hp';
+            var gained = clamp(Math.round(Number(detail.gained) || 0), 0, 120);
+            var applied = applyEvDelta(ref.pkm, stat, gained);
+            closeMiniGame();
+            if (applied > 0) {
+                notify('超級訓練完成：' + displayPkmName(ref.pkm) + ' ' + STAT_LABELS[stat] + ' EV +' + applied +
+                    '（總分 ' + (Number(detail.score) || 0) + '）。', 'success');
+            } else {
+                notify('超級訓練完成，但 ' + STAT_LABELS[stat] + ' EV 已達上限，未增加。', 'warning');
+            }
+            render();
+        }
+
+        /* ---------------- Rendering ---------------- */
+        function renderMonCard(loc, key, pkm, label) {
+            var has = pkm && pkm.name;
+            if (!has) {
+                return '<div class="pkm-bag-mon empty" data-mon-card="1" data-mon-loc="' + loc + '" data-mon-key="' +
+                    key + '" data-drop-mon="1">空位 · ' + escapeHtml(label) + '</div>';
+            }
+            var isSelected = ui.selectedMon && ui.selectedMon.loc === loc && ui.selectedMon.key === key;
+            var img = spriteUrl(pkm);
+            var heldHtml;
+            if (pkm.item) {
+                var itemName = itemDisplayName(pkm.item);
+                heldHtml = '<span class="pkm-bag-held" draggable="true" data-drag-kind="held" data-loc="' + loc +
+                    '" data-key="' + key + '" data-held-mon="' + loc + '" data-held-key="' + key + '">' +
+                    itemImgHtml(pkm.item, '') + '<span>' + escapeHtml(itemName) + '</span></span>';
+            } else {
+                heldHtml = '<span class="pkm-bag-held none">無持有物</span>';
+            }
+            var isLead = loc === 'party' && pkm.isLead === true;
+            return '<div class="pkm-bag-mon' + (isSelected ? ' selected' : '') + '" data-mon-card="1" draggable="true" ' +
+                'data-drag-kind="mon" data-loc="' + loc + '" data-key="' + key + '" data-mon-loc="' + loc +
+                '" data-mon-key="' + key + '" data-drop-mon="1">' +
+                '<span class="pkm-bag-slot-tag">' + escapeHtml(isLead ? label + ' ★' : label) + '</span>' +
+                '<img class="pkm-bag-sprite" src="' + escapeHtml(img) + '" alt="' + escapeHtml(displayPkmName(pkm)) + '" loading="lazy" />' +
+                '<div class="pkm-bag-mon-info">' +
+                '<div class="pkm-bag-mon-name">' + escapeHtml(displayPkmName(pkm)) + ' <small>Lv.' + escapeHtml(pkm.lv || '?') + '</small></div>' +
+                '<div class="pkm-bag-mon-sub">EV ' + totalEvs(pkm) + ' / 510</div>' +
+                heldHtml +
+                '</div>' +
+                '<button type="button" class="pkm-bag-train-btn" data-train-mon="' + loc + '|' + key + '">培育</button>' +
+                '</div>';
+        }
+
+        function renderPendingBanner(diff) {
+            if (!diff.hasChanges) return '';
+            return '<div class="pkm-bag-pending"><b>待結算變更（' + diff.lines.length + ' 項）— 尚未寫入世界狀態</b>' +
+                diff.lines.map(function (l) { return '・' + escapeHtml(l); }).join('<br>') + '</div>';
+        }
+
+        function renderInventory() {
+            var work = draft.work;
+            var partyHtml = '';
+            for (var i = 1; i <= 6; i += 1) {
+                var key = 'slot' + i;
+                partyHtml += renderMonCard('party', key, work.party[key], '隊伍 ' + i);
+            }
+            var boxKeys = Object.keys(work.box).sort();
+            // Show a few trailing empty slots to make drop targets obvious.
+            var boxHtml = '';
+            boxKeys.forEach(function (k, idx) {
+                boxHtml += renderMonCard('box', k, work.box[k], 'BOX ' + (idx + 1));
+            });
+            if (!boxKeys.length) {
+                boxHtml = '<div class="pkm-bag-empty-text">雲端盒子目前沒有寶可夢<br>可透過交換或夥伴系統放入</div>';
+            }
+            var bagIds = Object.keys(work.bag).filter(function (id) { return work.bag[id] > 0; }).sort(function (a, b) {
+                var catOrder = { held: 0, berry: 1, ball: 2, ev: 3, crown: 4, ability: 5, mint: 6, pp: 7, medicine: 8 };
+                var da = itemDef(a) || {};
+                var db = itemDef(b) || {};
+                var ca = catOrder[da.category] != null ? catOrder[da.category] : 99;
+                var cb = catOrder[db.category] != null ? catOrder[db.category] : 99;
+                return (ca - cb) || itemDisplayName(a).localeCompare(itemDisplayName(b));
+            });
+            var bagHtml = bagIds.map(function (id) {
+                var def = itemDef(id) || { id: id, cn: id, name: id, desc: '' };
+                var selected = ui.selectedBagItem === id;
+                return '<div class="pkm-bag-item' + (selected ? ' selected' : '') + '" draggable="true" data-drag-kind="bag" ' +
+                    'data-item-id="' + escapeHtml(id) + '" data-bag-item="' + escapeHtml(id) + '" title="' +
+                    escapeHtml(def.cn || def.name || id) + '：' + escapeHtml(def.desc || '') + '">' +
+                    '<span class="pkm-bag-item-count">×' + work.bag[id] + '</span>' +
+                    itemImgHtml(id, '') +
+                    '<span class="pkm-bag-item-name">' + escapeHtml(def.cn || def.name || id) + '</span>' +
+                    '</div>';
+            }).join('');
+            if (!bagHtml) bagHtml = '<div class="pkm-bag-empty-text">背包是空的。前往商店購買道具，或進行培育與交換吧。</div>';
+
+            return renderPendingBanner(computeDiff()) +
+                '<p class="pkm-bag-hint">拖曳操作：背包道具 → 寶可夢（裝備／替換）；寶可夢持有物 → 其他寶可夢（交換）；持有物 → 背包（收回）；寶可夢卡片 → 其他位置（交換位置）。也可以點選道具後點擊目標，再點擊「結算」一次合併送出。</p>' +
+                '<div class="pkm-bag-section">' +
+                '<div class="pkm-bag-section-head"><h4>隊伍 / PARTY</h4><small>6 隻 · 點「培育」進行努力值與極限特訓</small></div>' +
+                '<div class="pkm-bag-party-grid">' + partyHtml + '</div>' +
+                '</div>' +
+                '<div class="pkm-bag-section">' +
+                '<div class="pkm-bag-section-head"><h4>雲端盒子 / BOX</h4><small>' + boxKeys.length + ' 隻 · 同樣可整理持有物与培育</small></div>' +
+                '<div class="pkm-bag-box-grid">' + boxHtml + '</div>' +
+                '</div>' +
+                '<div class="pkm-bag-section">' +
+                '<div class="pkm-bag-section-head"><h4>背包 / BAG</h4><small>點擊道具選取；點擊此區可收回已選取的持有物</small></div>' +
+                '<div class="pkm-bag-bag-grid" data-drop-bag="1">' + bagHtml + '</div>' +
+                '</div>';
+        }
+
+        function renderShop() {
+            var c = catalog();
+            if (!c) return '<div class="pkm-bag-empty-text">商店資料載入失敗。</div>';
+            var db = getDb();
+            var coords = getLocationCoords(db);
+            var nearby = coords ? c.findNearbyShop(coords.x, coords.y) : null;
+            if (nearby && nearby.shop && !ui.shopId) ui.shopId = nearby.shop.id;
+            if (ui.shopId && (!nearby || nearby.shop.id !== ui.shopId)) {
+                // Keep selection only if user explicitly picked a nearby shop.
+            }
+            var shopList = Object.values(c.SHOPS).map(function (shop) {
+                var isNear = nearby && nearby.shop && nearby.shop.id === shop.id;
+                var isActive = ui.shopId === shop.id && isNear;
+                return '<button type="button" class="pkm-bag-shop-card' + (isActive ? ' active' : '') + (isNear ? '' : ' locked') +
+                    '" data-shop="' + escapeHtml(shop.id) + '">' +
+                    '<strong>' + escapeHtml(shop.name) + '</strong>' +
+                    '<small>' + escapeHtml(shop.subtitle || '') + (isNear ? ' · 可進入' : ' · 不在附近') + '</small>' +
+                    '</button>';
+            }).join('');
+            var body = '';
+            if (!coords) {
+                body = '<div class="pkm-bag-empty-text">尚未取得目前地圖座標，無法判斷附近商店。</div>';
+            } else if (!nearby) {
+                body = '<div class="pkm-bag-empty-text">目前座標 [' + coords.x + ', ' + coords.y +
+                    '] 附近沒有商店。<br>請移動到各區商店或對戰塔補給櫃檯後再打開戰術背包。</div>';
+            } else {
+                var shop = nearby.shop;
+                if (ui.shopCurrency === 'BP' && !shop.acceptsBP) ui.shopCurrency = 'C';
+                var currency = ui.shopCurrency === 'BP' ? 'BP' : 'C';
+                var items = c.listShopItems(shop.id, currency);
+                var toolbar = '<div class="pkm-bag-shop-toolbar">' +
+                    '<span class="pkm-bag-sub" style="font-size:10px;margin-right:auto">目前位置 [' + coords.x + ', ' + coords.y + '] · 距離 ' + nearby.distance + ' 格</span>' +
+                    (shop.acceptsBP ? ('<button type="button" class="pkm-bag-currency-btn' + (currency === 'C' ? ' active' : '') + '" data-currency="C">C 點</button>' +
+                        '<button type="button" class="pkm-bag-currency-btn' + (currency === 'BP' ? ' active' : '') + '" data-currency="BP">BP</button>') : '') +
+                    '</div>';
+                var itemsHtml = items.map(function (item) {
+                    var price = item.buyPrice;
+                    var balance = currency === 'BP' ? draft.work.bp : draft.work.credits;
+                    var canAfford = price != null && balance >= price;
+                    return '<div class="pkm-bag-shop-item">' +
+                        itemImgHtml(item.id, '') +
+                        '<div class="pkm-bag-shop-item-info">' +
+                        '<div class="pkm-bag-shop-item-name">' + escapeHtml(item.cn || item.name) +
+                        ' <small style="font-weight:600;color:#8aa2ac">' + escapeHtml(item.name || '') + '</small></div>' +
+                        '<div class="pkm-bag-shop-item-desc">' + escapeHtml(item.desc || '') + '</div>' +
+                        '</div>' +
+                        '<button type="button" class="pkm-bag-buy-btn" data-buy="' + escapeHtml(shop.id) + '|' +
+                        currency + '|' + escapeHtml(item.id) + '"' + (canAfford ? '' : ' disabled') + '>' +
+                        (price == null ? '未定價' : price + ' ' + currency) + '</button>' +
+                        '</div>';
+                }).join('');
+                if (!itemsHtml) itemsHtml = '<div class="pkm-bag-empty-text">此分類目前沒有商品。</div>';
+                body = '<div class="pkm-bag-shop-main">' +
+                    '<div class="pkm-bag-shop-sub">' + escapeHtml(shop.subtitle || '') + '</div>' +
+                    '<h3>' + escapeHtml(shop.name) + '</h3>' +
+                    '<p class="pkm-bag-shop-desc">' + escapeHtml(shop.desc || '') +
+                    (shop.acceptsBP ? '<br>C 點可購買所有商品；BP 僅限兌換皇冠、特性膠囊／膏藥、薄荷與 PP 提升道具。' : '') + '</p>' +
+                    toolbar +
+                    '<div class="pkm-bag-shop-grid">' + itemsHtml + '</div>' +
+                    '</div>';
+            }
+            return renderPendingBanner(computeDiff()) +
+                '<p class="pkm-bag-hint">商店依所在地點開放；購買會先計入暫存草稿，按「結算」才正式扣款與入袋。</p>' +
+                '<div class="pkm-bag-shop-layout">' +
+                '<div class="pkm-bag-shop-list">' + shopList + '</div>' +
+                body +
+                '</div>';
+        }
+
+        function pokemonOptionsHtml(selected, includeEmpty) {
+            var work = draft.work;
+            var options = [];
+            if (includeEmpty) options.push('<option value="">— 請選擇寶可夢 —</option>');
+            for (var i = 1; i <= 6; i += 1) {
+                var key = 'slot' + i;
+                var pkm = work.party[key];
+                if (pkm && pkm.name) {
+                    var val = 'party|' + key;
+                    options.push('<option value="' + val + '"' + (selected === val ? ' selected' : '') + '>隊伍 ' + i +
+                        ' · ' + escapeHtml(displayPkmName(pkm)) + ' Lv.' + (pkm.lv || '?') + '</option>');
+                }
+            }
+            Object.keys(work.box).sort().forEach(function (k, idx) {
+                var pkm = work.box[k];
+                if (pkm && pkm.name) {
+                    var val = 'box|' + k;
+                    options.push('<option value="' + val + '"' + (selected === val ? ' selected' : '') + '>BOX ' + (idx + 1) +
+                        ' · ' + escapeHtml(displayPkmName(pkm)) + ' Lv.' + (pkm.lv || '?') + '</option>');
+                }
+            });
+            if (options.length === (includeEmpty ? 1 : 0)) {
+                options.push('<option value="">沒有可選擇的寶可夢</option>');
+            }
+            return options.join('');
+        }
+
+        function renderTrade() {
+            var tradeOfferValue = ui.tradeOfferKey;
+            var selectOffer = document.getElementById('bag-trade-offer');
+            if (selectOffer && selectOffer.value) tradeOfferValue = selectOffer.value;
+            var wonderValue = ui.wonderKey;
+            var selectWonder = document.getElementById('bag-wonder-select');
+            if (selectWonder && selectWonder.value) wonderValue = selectWonder.value;
+            var codeText = ui.tradeCode || '';
+            var pasteText = ui.tradePaste || '';
+            var codeReadonly = codeText ? '' : ' readonly';
+            var copyBtn = '<button type="button" class="pkm-bag-btn alt" data-copy-code="1"' + (codeText ? '' : ' disabled') + '>複製</button>';
+            return renderPendingBanner(computeDiff()) +
+                '<p class="pkm-bag-hint">奇蹟交換可隨時進行，會用一隻隨機寶可夢替換你選定的寶可夢；朋友交換採交換代碼（非同步）：上方產生並複製你的代碼傳給朋友，朋友把代碼貼到下方即可完成交換。</p>' +
+                '<div class="pkm-bag-trade-grid">' +
+                '<div class="pkm-bag-card">' +
+                '<h4>奇蹟交換 / WONDER TRADE</h4>' +
+                '<p>選一隻寶可夢送出，隨機換回一隻野生寶可夢（等級相近、隨機個體與性格）。這項操作沒有次數限制。</p>' +
+                '<select id="bag-wonder-select" class="pkm-bag-select">' + pokemonOptionsHtml(wonderValue, true) + '</select>' +
+                '<button type="button" class="pkm-bag-btn" data-wonder="1">開始奇蹟交換</button>' +
+                '</div>' +
+                '<div class="pkm-bag-card">' +
+                '<h4>交換代碼 / EXCHANGE CODE</h4>' +
+                '<p>先選定要交換出去的寶可夢，再產生代碼。對方貼上你的代碼後，你就會收到對方選定的寶可夢（對方也會收到你的）。</p>' +
+                '<select id="bag-trade-offer" class="pkm-bag-select">' + pokemonOptionsHtml(tradeOfferValue, true) + '</select>' +
+                '<div class="pkm-bag-code-row"><button type="button" class="pkm-bag-btn alt" data-gen-code="1" style="margin-top:8px">產生我的交換代碼</button>' + copyBtn + '</div>' +
+                '<textarea id="bag-trade-code" class="pkm-bag-textarea" style="margin-top:8px" readonly placeholder="產生的交換代碼會顯示在這裡">' + escapeHtml(codeText) + '</textarea>' +
+                '</div>' +
+                '<div class="pkm-bag-card pkm-bag-trade-full">' +
+                '<h4>貼上朋友的交換代碼</h4>' +
+                '<p>在下方貼上朋友給的 PKM1 交換代碼，並確認上方「要交換出去的寶可夢」選擇正確，再按確認交換。</p>' +
+                '<textarea id="bag-trade-paste" class="pkm-bag-textarea" placeholder="貼上朋友的交換代碼：PKM1.XXXXX.XXXX">' + escapeHtml(pasteText) + '</textarea>' +
+                '<button type="button" class="pkm-bag-btn" data-paste-trade="1">確認交換</button>' +
+                '</div>' +
+                '</div>';
+        }
+
+        function renderTraining() {
+            var work = draft.work;
+            if (!ui.selectedMon) {
+                for (var i = 1; i <= 6 && !ui.selectedMon; i += 1) {
+                    if (work.party['slot' + i] && work.party['slot' + i].name) {
+                        ui.selectedMon = { loc: 'party', key: 'slot' + i };
+                    }
+                }
+                if (!ui.selectedMon) {
+                    var firstBox = Object.keys(work.box).sort()[0];
+                    if (firstBox) ui.selectedMon = { loc: 'box', key: firstBox };
+                }
+            }
+            var ref = selectedMonRef();
+            var selectorHtml = '';
+            for (var j = 1; j <= 6; j += 1) {
+                var p = work.party['slot' + j];
+                if (p && p.name) {
+                    var active = ui.selectedMon && ui.selectedMon.loc === 'party' && ui.selectedMon.key === ('slot' + j);
+                    selectorHtml += '<button type="button" class="pkm-bag-train-chip' + (active ? ' active' : '') +
+                        '" data-train-mon="party|slot' + j + '"><img src="' + escapeHtml(spriteUrl(p)) + '" alt="" />' +
+                        escapeHtml(displayPkmName(p)) + '</button>';
+                }
+            }
+            Object.keys(work.box).sort().forEach(function (k) {
+                var p = work.box[k];
+                if (!p || !p.name) return;
+                var active = ui.selectedMon && ui.selectedMon.loc === 'box' && ui.selectedMon.key === k;
+                selectorHtml += '<button type="button" class="pkm-bag-train-chip' + (active ? ' active' : '') +
+                    '" data-train-mon="box|' + k + '"><img src="' + escapeHtml(spriteUrl(p)) + '" alt="" />' +
+                    escapeHtml(displayPkmName(p)) + '</button>';
+            });
+            if (!selectorHtml) selectorHtml = '<div class="pkm-bag-empty-text">沒有可培育的寶可夢。</div>';
+            if (!ref) {
+                return renderPendingBanner(computeDiff()) +
+                    '<div class="pkm-bag-train-selector">' + selectorHtml + '</div>' +
+                    '<div class="pkm-bag-empty-text">請選擇要培育的寶可夢。</div>';
+            }
+            var meta = ensureStatsMeta(ref.pkm);
+            var evRows = STAT_KEYS.map(function (stat) {
+                var val = meta.evs[stat] || 0;
+                var pct = Math.min(100, Math.round(val / 252 * 100));
+                var toolHtml = [];
+                Object.keys(work.bag).sort().forEach(function (id) {
+                    var count = work.bag[id];
+                    if (count <= 0) return;
+                    var def = itemDef(id);
+                    if (!def || !def.effect) return;
+                    if ((def.effect.kind === 'ev' || def.effect.kind === 'evLower') && def.effect.stat === stat) {
+                        var amount = Math.abs(Number(def.effect.amount) || 10);
+                        var label = (def.effect.kind === 'evLower' ? '-' : '+') + amount;
+                        toolHtml.push('<button type="button" class="pkm-bag-mini-btn" data-use-ev="' + escapeHtml(id) +
+                            '|' + stat + '">' + escapeHtml(def.cn || def.name) + ' ×' + count + ' (' + label + ')</button>');
+                    }
+                });
+                return '<div class="pkm-bag-ev-row">' +
+                    '<span class="pkm-bag-ev-label">' + STAT_LABELS[stat] + '</span>' +
+                    '<div class="pkm-bag-ev-bar"><div class="pkm-bag-ev-fill' + (val >= 252 ? ' max' : '') +
+                    '" style="width:' + pct + '%"></div></div>' +
+                    '<span class="pkm-bag-ev-val">' + val + '/252</span>' +
+                    '</div>' +
+                    '<div class="pkm-bag-ev-tools"><button type="button" class="pkm-bag-mini-btn primary" data-super-train="' +
+                    stat + '">XY 超級訓練</button>' + toolHtml.join('') + '</div>';
+            }).join('');
+            var total = totalEvs(ref.pkm);
+            var ivHtml = STAT_KEYS.map(function (stat) {
+                var iv = meta.ivs[stat] || 0;
+                var canCap = bagCount('bottlecap') > 0 && iv < 31;
+                return '<div class="pkm-bag-iv-chip' + (iv >= 31 ? ' max' : '') + '">' + STAT_LABELS[stat] +
+                    '<b>' + iv + '</b>' +
+                    (canCap ? '<button type="button" class="pkm-bag-mini-btn" data-bottle-cap="' + stat + '">王冠→31</button>' : '') +
+                    '</div>';
+            }).join('');
+            var mintIds = Object.keys(work.bag).filter(function (id) {
+                var def = itemDef(id);
+                return def && def.category === 'mint' && work.bag[id] > 0;
+            }).sort();
+            var mintHtml = '';
+            if (mintIds.length) {
+                mintHtml = '<div class="pkm-bag-mint-row">' +
+                    '<select id="bag-mint-select" class="pkm-bag-select">' + mintIds.map(function (id) {
+                        var def = itemDef(id);
+                        return '<option value="' + escapeHtml(id) + '"' + (ui.mintSelect === id ? ' selected' : '') + '>' +
+                            escapeHtml(def.cn || def.name) + ' ×' + work.bag[id] + '</option>';
+                    }).join('') + '</select>' +
+                    '<button type="button" class="pkm-bag-btn alt" style="margin-top:0" data-use-mint="1">使用薄荷</button>' +
+                    '</div>';
+            }
+            var abilityHtml = '';
+            if (bagCount('abilitycapsule') > 0) {
+                abilityHtml += '<button type="button" class="pkm-bag-btn alt" style="margin-right:6px" data-use-ability="capsule">特性膠囊 ×' + bagCount('abilitycapsule') + '</button>';
+            }
+            if (bagCount('abilitypatch') > 0) {
+                abilityHtml += '<button type="button" class="pkm-bag-btn alt" data-use-ability="patch">特性膏藥 ×' + bagCount('abilitypatch') + '</button>';
+            }
+            return renderPendingBanner(computeDiff()) +
+                '<div class="pkm-bag-train-selector">' + selectorHtml + '</div>' +
+                '<div class="pkm-bag-train-panel">' +
+                '<div class="pkm-bag-card">' +
+                '<h4>' + escapeHtml(displayPkmName(ref.pkm)) + ' · 努力值 EVs <small style="font-weight:600;color:#6e8b98">' + total + ' / 510</small></h4>' +
+                '<p>單項上限 252、六項總和上限 510。可使用背包中的努力值藥劑／羽毛／降努力值樹果，或遊玩 XY 超級訓練踢球小遊戲直接增加努力值。</p>' +
+                evRows +
+                '</div>' +
+                '<div class="pkm-bag-card">' +
+                '<h4>極限特訓 · 個體值 IVs</h4>' +
+                '<p>銀色王冠可把一項個體值提升到 31；金色王冠一次把全部六項提升到 31。切換下方按鈕可查看／使用持有的王冠。</p>' +
+                '<div class="pkm-bag-iv-grid">' + ivHtml + '</div>' +
+                '<button type="button" class="pkm-bag-btn" data-gold-cap="1"' + (bagCount('goldbottlecap') > 0 ? '' : ' disabled') + '>' +
+                '使用金色王冠（×' + bagCount('goldbottlecap') + '）全部 → 31</button>' +
+                '<h4 style="margin-top:14px">性格與特性</h4>' +
+                '<p>目前性格：<b>' + escapeHtml(ref.pkm.nature || '未知') + '</b>　目前特性：<b>' + escapeHtml(ref.pkm.ability || '未知') + '</b></p>' +
+                mintHtml +
+                (abilityHtml ? '<div style="margin-top:9px">' + abilityHtml + '</div>' : '') +
+                '</div>' +
+                '</div>';
+        }
+
+        function render() {
+            if (!ui.open || !draft) return;
+            var overlay = ensureOverlay();
+            var diff = computeDiff();
+            var player = getPlayer(getDb());
+            var unlockHint = isUnlocked() ? '' : '';
+            var tabs = [
+                ['inventory', '背包整理'],
+                ['shop', '商店'],
+                ['trade', '交換'],
+                ['training', '培育 / 極限特訓']
+            ].map(function (t) {
+                return '<button type="button" class="pkm-bag-tab' + (ui.tab === t[0] ? ' active' : '') +
+                    '" data-tab="' + t[0] + '">' + t[1] + '</button>';
+            }).join('');
+            var body;
+            if (ui.tab === 'shop') body = renderShop();
+            else if (ui.tab === 'trade') body = renderTrade();
+            else if (ui.tab === 'training') body = renderTraining();
+            else body = renderInventory();
+            overlay.innerHTML = '<div class="pkm-bag-panel" role="dialog" aria-modal="true" aria-label="戰術背包">' +
+                '<div class="pkm-bag-header">' +
+                '<div class="pkm-bag-title"><strong>戰術背包 · TACTICAL BAG</strong><span>' + escapeHtml(unlockHint || 'PKM PINK FIELD KIT') + '</span></div>' +
+                '<div class="pkm-bag-wallet">' +
+                '<span class="pkm-bag-chip">C 點 <b>' + draft.work.credits + '</b></span>' +
+                '<span class="pkm-bag-chip">BP <b>' + draft.work.bp + '</b></span>' +
+                '</div>' +
+                '<button type="button" class="pkm-bag-settle" data-settle="1"' +
+                (!diff.hasChanges || ui.settling ? ' disabled' : '') + '>' +
+                (ui.settling ? '結算中...' : '結算' + (diff.hasChanges ? '（' + diff.lines.length + '）' : '')) + '</button>' +
+                '<button type="button" class="pkm-bag-close" data-bag-close="1">關閉</button>' +
+                '</div>' +
+                '<div class="pkm-bag-tabs">' + tabs + '</div>' +
+                '<div class="pkm-bag-body">' + body + '</div>' +
+                '</div>';
+        }
+
+        /* ---------------- Events ---------------- */
+        function ensureOverlay() {
+            var overlay = document.getElementById('pkm-bag-overlay');
+            if (!overlay) {
+                overlay = document.createElement('div');
+                overlay.id = 'pkm-bag-overlay';
+                overlay.className = 'pkm-bag-overlay';
+                document.body.appendChild(overlay);
+            }
+            if (!overlayBound) {
+                overlayBound = true;
+                overlay.addEventListener('click', handleClick);
+                overlay.addEventListener('change', handleChange);
+                overlay.addEventListener('input', handleInput);
+                overlay.addEventListener('dragstart', handleDragStart);
+                overlay.addEventListener('dragover', handleDragOver);
+                overlay.addEventListener('dragleave', handleDragLeave);
+                overlay.addEventListener('drop', handleDrop);
+                overlay.addEventListener('dragend', clearDropHighlights);
+            }
+            if (!messageBound) {
+                messageBound = true;
+                root.addEventListener('message', handleMessage);
+            }
+            return overlay;
+        }
+
+        function handleClick(event) {
+            var t = event.target;
+            if (!t || !t.closest) return;
+            if (t.closest('[data-close-minigame]')) {
+                closeMiniGame();
+                return;
+            }
+            if (t.closest('[data-bag-close]')) {
+                closeBag(false);
+                return;
+            }
+            if (t.closest('[data-settle]')) {
+                settleDraft();
+                return;
+            }
+            var tab = t.closest('[data-tab]');
+            if (tab) {
+                ui.tab = tab.getAttribute('data-tab') || 'inventory';
+                render();
+                return;
+            }
+            var train = t.closest('[data-train-mon]');
+            if (train) {
+                event.stopPropagation();
+                var parts = String(train.getAttribute('data-train-mon') || '').split('|');
+                if (parts.length === 2 && getMonAt(parts[0], parts[1])?.name) {
+                    ui.selectedMon = { loc: parts[0], key: parts[1] };
+                }
+                ui.tab = 'training';
+                render();
+                return;
+            }
+            var shopBtn = t.closest('[data-shop]');
+            if (shopBtn) {
+                var db = getDb();
+                var coords = getLocationCoords(db);
+                var c = catalog();
+                var nearby = coords && c ? c.findNearbyShop(coords.x, coords.y) : null;
+                var wanted = shopBtn.getAttribute('data-shop');
+                if (nearby && nearby.shop && nearby.shop.id === wanted) {
+                    ui.shopId = wanted;
+                    ui.shopCurrency = 'C';
+                    render();
+                } else {
+                    notify('不在這間商店附近，請移動到該地點後再進入。', 'warning');
+                }
+                return;
+            }
+            var currencyBtn = t.closest('[data-currency]');
+            if (currencyBtn) {
+                ui.shopCurrency = currencyBtn.getAttribute('data-currency') === 'BP' ? 'BP' : 'C';
+                render();
+                return;
+            }
+            var buyBtn = t.closest('[data-buy]');
+            if (buyBtn) {
+                var bparts = String(buyBtn.getAttribute('data-buy') || '').split('|');
+                if (bparts.length === 3) buyItem(bparts[0], bparts[1], bparts[2]);
+                return;
+            }
+            if (t.closest('[data-copy-code]')) {
+                var codeArea = document.getElementById('bag-trade-code');
+                var codeVal = (codeArea && codeArea.value) || ui.tradeCode || '';
+                if (!codeVal) return;
+                var done = function () { notify('交換代碼已複製。', 'success'); };
+                if (root.navigator && root.navigator.clipboard && root.navigator.clipboard.writeText) {
+                    root.navigator.clipboard.writeText(codeVal).then(done).catch(function () {
+                        if (codeArea) { codeArea.select(); document.execCommand && document.execCommand('copy'); }
+                        done();
+                    });
+                } else if (codeArea) {
+                    codeArea.select();
+                    try { document.execCommand && document.execCommand('copy'); } catch (_) {}
+                    done();
+                }
+                return;
+            }
+            if (t.closest('[data-gen-code]')) { generateExchangeCode(); return; }
+            if (t.closest('[data-paste-trade]')) { acceptExchangeCode(); return; }
+            if (t.closest('[data-wonder]')) { doWonderTrade(); return; }
+            var evBtn = t.closest('[data-use-ev]');
+            if (evBtn) {
+                var eparts = String(evBtn.getAttribute('data-use-ev') || '').split('|');
+                if (eparts.length === 2) useEvItem(eparts[0], eparts[1]);
+                return;
+            }
+            var bottle = t.closest('[data-bottle-cap]');
+            if (bottle) { useBottleCap(bottle.getAttribute('data-bottle-cap')); return; }
+            if (t.closest('[data-gold-cap]')) { useGoldBottleCap(); return; }
+            var stBtn = t.closest('[data-super-train]');
+            if (stBtn) { openSuperTraining(stBtn.getAttribute('data-super-train')); return; }
+            if (t.closest('[data-use-mint]')) { useMint(); return; }
+            var abBtn = t.closest('[data-use-ability]');
+            if (abBtn) { useAbilityItem(abBtn.getAttribute('data-use-ability')); return; }
+
+            var monCard = t.closest('[data-mon-card]');
+            if (monCard) {
+                // Held chip inside card has its own handler first.
+                var held = t.closest('[data-held-mon]');
+                if (held) {
+                    event.stopPropagation();
+                    selectHeld(held.getAttribute('data-held-mon'), held.getAttribute('data-held-key'));
+                    return;
+                }
+                clickMonCard(monCard.getAttribute('data-mon-loc'), monCard.getAttribute('data-mon-key'));
+                // If the click selected a mon for swapping, remember it.
+                if (ui.selection === null && draft && getMonAt(monCard.getAttribute('data-mon-loc'), monCard.getAttribute('data-mon-key'))?.name) {
+                    // no-op; click on mon without a selection does not change state
+                }
+                return;
+            }
+            var bagItem = t.closest('[data-bag-item]');
+            if (bagItem) {
+                selectBagItem(bagItem.getAttribute('data-item-id'));
+                return;
+            }
+            if (t.closest('[data-drop-bag]')) {
+                if (ui.selection && ui.selection.kind === 'held') {
+                    unequipItem(ui.selection.loc, ui.selection.key);
+                }
+                return;
+            }
+        }
+
+        function handleChange(event) {
+            var t = event.target;
+            if (!t || !t.id) return;
+            if (t.id === 'bag-trade-offer') {
+                ui.tradeOfferKey = t.value;
+                ui.tradeCode = '';
+                render();
+            } else if (t.id === 'bag-wonder-select') {
+                ui.wonderKey = t.value;
+            } else if (t.id === 'bag-mint-select') {
+                ui.mintSelect = t.value;
+            }
+        }
+
+        function handleInput(event) {
+            var t = event.target;
+            if (!t || !t.id) return;
+            if (t.id === 'bag-trade-paste') ui.tradePaste = t.value;
+        }
+
+        function handleDragStart(event) {
+            var source = event.target && event.target.closest && event.target.closest('[data-drag-kind]');
+            if (!source) return;
+            var kind = source.getAttribute('data-drag-kind');
+            var spec = { kind: kind };
+            if (kind === 'bag') {
+                spec.itemId = source.getAttribute('data-item-id');
+            } else if (kind === 'held') {
+                spec.loc = source.getAttribute('data-loc');
+                spec.key = source.getAttribute('data-key');
+            } else if (kind === 'mon') {
+                spec.loc = source.getAttribute('data-loc');
+                spec.key = source.getAttribute('data-key');
+            }
+            ui.dragSpec = spec;
+            try {
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', JSON.stringify(spec));
+            } catch (_) {}
+        }
+
+        function handleDragOver(event) {
+            var target = event.target && event.target.closest && event.target.closest('[data-drop-mon],[data-drop-bag]');
+            if (!target) return;
+            event.preventDefault();
+            clearDropHighlights();
+            target.classList.add('drop-hot');
+            try { event.dataTransfer.dropEffect = 'move'; } catch (_) {}
+        }
+
+        function handleDragLeave(event) {
+            var target = event.target && event.target.closest && event.target.closest('[data-drop-mon],[data-drop-bag]');
+            if (target) target.classList.remove('drop-hot');
+        }
+
+        function clearDropHighlights() {
+            document.querySelectorAll('.drop-hot').forEach(function (el) { el.classList.remove('drop-hot'); });
+        }
+
+        function handleDrop(event) {
+            var target = event.target && event.target.closest && event.target.closest('[data-drop-mon],[data-drop-bag]');
+            if (!target) return;
+            event.preventDefault();
+            clearDropHighlights();
+            var spec = ui.dragSpec || null;
+            if (!spec) {
+                try { spec = JSON.parse(event.dataTransfer.getData('text/plain') || 'null'); } catch (_) {}
+            }
+            if (!spec || !spec.kind) return;
+            var dropMon = target.hasAttribute('data-drop-mon');
+            var dropBag = target.hasAttribute('data-drop-bag');
+            if (dropMon) {
+                var loc = target.getAttribute('data-mon-loc');
+                var key = target.getAttribute('data-mon-key');
+                if (spec.kind === 'bag') equipItem(spec.itemId, loc, key);
+                else if (spec.kind === 'held') swapHeld(spec.loc, spec.key, loc, key);
+                else if (spec.kind === 'mon') swapPokemon(spec.loc, spec.key, loc, key);
+            } else if (dropBag) {
+                if (spec.kind === 'held') unequipItem(spec.loc, spec.key);
+                else notify('只有寶可夢持有的道具可以收回背包。', 'info');
+            }
+            ui.dragSpec = null;
+        }
+
+        Object.assign(root, {
+            openTacticalBag: openTacticalBag,
+            refreshTacticalBag: function () { if (ui.open) render(); }
+        });
+    }
+
+    root.DashboardBagManager = { install: install };
+})(typeof globalThis !== 'undefined' ? globalThis : window);

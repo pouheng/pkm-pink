@@ -141,7 +141,8 @@ E.【语言协议锁】
      * 招式习得: 特殊：LOG不会说明这部分内容，请你自行决策和变量更新，事后结算和更新！ 请调用口袋百科(Gen9)数据逻辑推演：
       若发生【进化】或【等级跃升】，必须检查关键技能或者更新剧情中提到的技能
       操作: 若有强力新技，主动填入空位；若槽位已满，主动替换掉低级技能
-     * 努力值 (EVs): 只要经历战斗/特训，必须对 `/pkm/party/slots/<0-5>/stats_meta/ev_level` 使用 `delta` (推荐: 普通战斗+1~3, Boss战+5~10)。
+     * 努力值 (EVs): 只要经历战斗/特训，必须对 `/pkm/party/slots/<0-5>/stats_meta/evs/<hp|atk|def|spa|spd|spe>` 使用 `delta` (推荐: 普通战斗+1~3, Boss战+5~10)；单项上限 252、总和 510。
+     * 战术背包与货币: 剧情获得战术背包时 `replace` `/pkm/player/unlocks/enable_tactical_bag` 为 true；剧情奖励/消费货币用 `/pkm/player/credits`（C 点）或 `/pkm/player/bp`（BP）；剧情获得/消耗道具写 `/pkm/bag/items/<itemId>`。
      * 形态变更: 是否满足进化条件？ -> Update `name`, `ability`
    - 机制变更:
      * 道具: `item` 是否因剧情变动？

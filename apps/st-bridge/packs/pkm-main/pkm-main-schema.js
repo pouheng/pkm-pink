@@ -354,6 +354,12 @@ function makeEmptySlot(slot) {
   return empty;
 }
 
+function normalizeBag(value) {
+  return typeof CORE.normalizeBagItems === 'function'
+    ? CORE.normalizeBagItems(value)
+    : { items: {} };
+}
+
 function normalizePokemon(raw, slot = null) {
   if (!isObject(raw)) return makeEmptySlot(slot || 0);
   const rawName = normalizeString(raw.name || raw.species || raw.nickname, '');
@@ -527,8 +533,13 @@ function makeDefaultPkmState() {
       name: '{{user}}',
       trainerProficiency: 0,
       proficiency: 0,
+      credits: 0,
+      bp: 0,
       unlocks: clone(DEFAULT_UNLOCKS, {}),
       bonds: {}
+    },
+    bag: {
+      items: {}
     },
     party: {
       slots: Array.from({ length: MAX_PARTY_SIZE }, (_, index) => makeEmptySlot(index + 1)),
@@ -583,9 +594,12 @@ export function normalizePkmState(value = {}, product = PRODUCT) {
       name: normalizeString(player.name, base.player.name),
       trainerProficiency,
       proficiency: trainerProficiency,
+      credits: clampNumber(player.credits ?? player.credit ?? player.c_points, 0, 99999999, 0),
+      bp: clampNumber(player.bp ?? player.battle_points, 0, 99999999, 0),
       unlocks: { ...DEFAULT_UNLOCKS, ...(isObject(player.unlocks) ? player.unlocks : {}) },
       bonds: playerBonds
     },
+    bag: normalizeBag(source.bag || player.bag),
     party: normalizeParty(source.party || player.party),
     box: normalizeBox(source.box || player.box),
     world,

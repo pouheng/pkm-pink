@@ -160,12 +160,20 @@ ${formatNpcRelations(state)}
       if (unlocks.enable_styles) unlockLabels.push('Style');
       if (unlocks.enable_insight) unlockLabels.push('Insight');
       if (unlocks.enable_proficiency_cap) unlockLabels.push('ProfCap');
+      if (unlocks.enable_tactical_bag) unlockLabels.push('Bag');
 
       const boxCount = (state.box.boxes || []).reduce((sum, box) => sum + (box.slots?.length || 0), 0);
+      const credits = state.player.credits ?? 0;
+      const bp = state.player.bp ?? 0;
+      const evText = (meta) => {
+        const evs = meta?.evs;
+        if (!evs) return String(meta?.ev_level ?? 0);
+        return ['hp','atk','def','spa','spd','spe'].map((key) => `${key}:${evs[key] || 0}`).join(' ');
+      };
 
       if (!filledSlots.length) {
         return `<pkm_team_summary>
-Player: ${state.player.name} | Proficiency: ${state.player.proficiency} | Unlocks: [${unlockLabels.join('/') || 'none'}] | Party: 0/6 | Box: ${boxCount}
+Player: ${state.player.name} | Proficiency: ${state.player.proficiency} | C: ${credits} | BP: ${bp} | Unlocks: [${unlockLabels.join('/') || 'none'}] | Party: 0/6 | Box: ${boxCount}
 ${locationLine}
 --------------------------------------------------
 The player currently has no Pokémon in their party.
@@ -184,7 +192,7 @@ ${npcRelationsBlock}`;
         const lead = pokemon.isLead ? ' [LEAD]' : '';
         const nature = pokemon.nature || '???';
         const ability = pokemon.ability || '???';
-        const ev = pokemon.stats_meta?.ev_level ?? 0;
+        const ev = evText(pokemon.stats_meta);
         const ivs = formatIvsDisplay(pokemon.stats_meta?.ivs);
         const bonds = pokemon.bonds ?? 0;
         return `slot${slot}. ${formatGender(pokemon.gender)} ${name} (Lv.${lv})${lead}
@@ -202,7 +210,7 @@ ${npcRelationsBlock}`;
         ? `\nBox: ${boxNames.join(' | ')}${boxCount > boxNames.length ? ` | +${boxCount - boxNames.length} more` : ''}\n`
         : '';
       return `<pkm_team_summary>
-Player: ${state.player.name} | Proficiency: ${state.player.proficiency} | Unlocks: [${unlockLabels.join('/') || 'none'}] | Party: ${filledSlots.length}/6 | Box: ${boxCount}
+Player: ${state.player.name} | Proficiency: ${state.player.proficiency} | C: ${credits} | BP: ${bp} | Unlocks: [${unlockLabels.join('/') || 'none'}] | Party: ${filledSlots.length}/6 | Box: ${boxCount}
 ${locationLine}
 --------------------------------------------------
 ${lines}

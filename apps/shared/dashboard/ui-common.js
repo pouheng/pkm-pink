@@ -282,6 +282,10 @@ ${(bodyLines || []).filter(Boolean).join('\n')}`;
             <img src="${itemUrl}" alt="${escapeHtml(pkm.item)}" onerror="if(!this.dataset.triedPS){this.dataset.triedPS=true;this.src='${itemUrlPS}';}else{this.src='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/poke-ball.png';}" />
           </div>`
                 : '';
+            const evTable = pkm.stats_meta?.evs;
+            const totalEv = evTable && typeof evTable === 'object'
+                ? Object.values(evTable).reduce((sum, value) => sum + (Number(value) || 0), 0)
+                : (pkm.stats_meta ? pkm.stats_meta.ev_level : 0);
             const affinityHtml = renderAffinityPanel(pkm, slotIdStr, { maxCheck, escapeHtml });
 
             return `
@@ -328,7 +332,7 @@ ${(bodyLines || []).filter(Boolean).join('\n')}`;
                         <div class="kinetic-moves">${movesHtml}</div>
                         <div class="bot-stat-strip">
                             <div class="ivs-group"><span class="micro-lbl">IVs</span><div class="hex-chips">${ivsHtml}</div></div>
-                            <div class="evs-group"><span class="micro-lbl">TOTAL EVs</span><span class="evs-val">${pkm.stats_meta ? pkm.stats_meta.ev_level : 0}</span></div>
+                            <div class="evs-group"><span class="micro-lbl">TOTAL EVs</span><span class="evs-val">${totalEv}</span></div>
                         </div>
                     </div>
                 </div>

@@ -3,6 +3,8 @@ pkm:
     name: "{{user}}"
     trainerProficiency: 0
     proficiency: 0
+    credits: 0
+    bp: 0
     unlocks:
       enable_bond: false
       enable_styles: false
@@ -12,7 +14,10 @@ pkm:
       enable_dynamax: false
       enable_tera: false
       enable_proficiency_cap: false
+      enable_tactical_bag: false
     bonds: {}
+  bag:
+    items: {}
   party:
     slots:
       - slot: 1
@@ -50,6 +55,13 @@ pkm:
             spd: null
             spe: null
           ev_level: 0
+          evs:
+            hp: 0
+            atk: 0
+            def: 0
+            spa: 0
+            spd: 0
+            spe: 0
         notes: null
       - slot: 2
         name: null
@@ -86,6 +98,13 @@ pkm:
             spd: null
             spe: null
           ev_level: 0
+          evs:
+            hp: 0
+            atk: 0
+            def: 0
+            spa: 0
+            spd: 0
+            spe: 0
         notes: null
       - slot: 3
         name: null
@@ -122,6 +141,13 @@ pkm:
             spd: null
             spe: null
           ev_level: 0
+          evs:
+            hp: 0
+            atk: 0
+            def: 0
+            spa: 0
+            spd: 0
+            spe: 0
         notes: null
       - slot: 4
         name: null
@@ -158,6 +184,13 @@ pkm:
             spd: null
             spe: null
           ev_level: 0
+          evs:
+            hp: 0
+            atk: 0
+            def: 0
+            spa: 0
+            spd: 0
+            spe: 0
         notes: null
       - slot: 5
         name: null
@@ -194,6 +227,13 @@ pkm:
             spd: null
             spe: null
           ev_level: 0
+          evs:
+            hp: 0
+            atk: 0
+            def: 0
+            spa: 0
+            spd: 0
+            spe: 0
         notes: null
       - slot: 6
         name: null
@@ -230,6 +270,13 @@ pkm:
             spd: null
             spe: null
           ev_level: 0
+          evs:
+            hp: 0
+            atk: 0
+            def: 0
+            spa: 0
+            spd: 0
+            spe: 0
         notes: null
     transferBuffer: null
     previousLead: null

@@ -321,12 +321,36 @@ export function getMoveData(name) {
  * 
  * @param {StatTable} baseStats - { hp, atk, def, spa, spd, spe }
  * @param {number} level - 等级
- * @param {{ ivs?: StatTable, ev_level?: number | number[] | StatTable, nature?: string } | number} options - 可选参数
+ * @param {{ ivs?: StatTable, evs?: StatTable | number[], ev_level?: number | number[] | StatTable, nature?: string } | number} options - 可选参数
  * @returns {Required<StatTable>} 计算后的能力值 { hp, atk, def, spa, spd, spe }
  */
 export function calcStats(baseStats, level, options = {}) {
     // 兼容旧版调用: calcStats(baseStats, level, iv, ev)
     let ivs, evs, nature;
+    function parseEvTable(evInput) {
+        if (Array.isArray(evInput)) {
+            return {
+                hp: evInput[0] || 0,
+                atk: evInput[1] || 0,
+                def: evInput[2] || 0,
+                spa: evInput[3] || 0,
+                spd: evInput[4] || 0,
+                spe: evInput[5] || 0
+            };
+        }
+        if (typeof evInput === 'object' && evInput !== null) {
+            return {
+                hp: Number(evInput.hp) || 0,
+                atk: Number(evInput.atk) || 0,
+                def: Number(evInput.def) || 0,
+                spa: Number(evInput.spa) || 0,
+                spd: Number(evInput.spd) || 0,
+                spe: Number(evInput.spe) || 0
+            };
+        }
+        const evLevel = evInput !== undefined && evInput !== null ? Number(evInput) || 0 : 0;
+        return { hp: evLevel, atk: evLevel, def: evLevel, spa: evLevel, spd: evLevel, spe: evLevel };
+    }
     if (typeof options === 'number') {
         // 旧版调用方式
         const oldIv = options;
@@ -338,29 +362,11 @@ export function calcStats(baseStats, level, options = {}) {
         // 新版调用方式
         ivs = options.ivs || { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 };
         
-        // 支持三种 ev_level 格式：
-        // 1. 数字 (统一值): 252 -> 所有项都是 252
-        // 2. 数组 [HP, Atk, Def, SpA, SpD, Spe]: [252, 0, 0, 252, 6, 0]
-        // 3. 对象 { hp, atk, def, spa, spd, spe }
-        const evInput = options.ev_level;
-        if (Array.isArray(evInput)) {
-            // 数组格式: [HP, Atk, Def, SpA, SpD, Spe]
-            evs = {
-                hp: evInput[0] || 0,
-                atk: evInput[1] || 0,
-                def: evInput[2] || 0,
-                spa: evInput[3] || 0,
-                spd: evInput[4] || 0,
-                spe: evInput[5] || 0
-            };
-        } else if (typeof evInput === 'object' && evInput !== null) {
-            // 对象格式
-            evs = evInput;
-        } else {
-            // 数字格式 (统一值)
-            const evLevel = evInput !== undefined ? evInput : 0;
-            evs = { hp: evLevel, atk: evLevel, def: evLevel, spa: evLevel, spd: evLevel, spe: evLevel };
-        }
+        // 优先读取六项 evs；否则兼容旧版 ev_level 三种格式
+        const evInput = options.evs !== undefined && options.evs !== null
+            ? options.evs
+            : options.ev_level;
+        evs = parseEvTable(evInput);
         
         nature = options.nature || null;
     }
@@ -561,12 +567,13 @@ export class Pokemon {
         // === 能力值计算 ===
         // 优先使用 stats_meta 中的完整数据
         const statsMeta = config.stats_meta || {};
-        let ivs, evLevel;
-        
-        if (statsMeta.ivs || statsMeta.ev_level !== undefined) {
+        let ivs, evLevel, evs;
+        const hasEvs = statsMeta.evs !== undefined && statsMeta.evs !== null;
+        if (statsMeta.ivs || hasEvs || statsMeta.ev_level !== undefined) {
             // 新版格式：使用 stats_meta
             ivs = statsMeta.ivs || { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 };
             evLevel = statsMeta.ev_level !== undefined ? statsMeta.ev_level : 0;
+            evs = hasEvs ? statsMeta.evs : undefined;
         } else {
             // 旧版兼容：动态 EV 计算逻辑
             // 等级越高，经历的战斗越多，积累的努力值就越高
@@ -576,15 +583,15 @@ export class Pokemon {
         }
         
         // 保存原始数据以便后续查看/导出
-        this.statsMeta = {
-            ivs: ivs,
-            ev_level: evLevel
-        };
+        this.statsMeta = hasEvs
+            ? { ivs: ivs, ev_level: evLevel, evs: evs }
+            : { ivs: ivs, ev_level: evLevel };
         
         // 计算能力值
         const stats = calcStats(baseStats, level, {
             ivs: ivs,
             ev_level: evLevel,
+            evs: evs,
             nature: this.nature
         });
         
@@ -834,6 +841,7 @@ export class Pokemon {
         const stats = calcStats(this.baseStats, this.level, {
             ivs: this.statsMeta?.ivs,
             ev_level: this.statsMeta?.ev_level,
+            evs: this.statsMeta?.evs,
             nature: this.nature
         });
 

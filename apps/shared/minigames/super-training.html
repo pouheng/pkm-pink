@@ -1,0 +1,1458 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>超級訓練 · Super Training | PKM Pink</title>
+<style>
+:root{
+  --ink:#243238; --muted:#7d8f99; --line:#e3ebf0; --panel:#ffffff;
+  --bg:#eef4f7; --paper:#f7fafc;
+  --teal:#00b894; --teal-d:#008f76; --cyan:#00cec9; --blue:#0984e3;
+  --pink:#ff6b81; --pink-d:#e8435d; --yellow:#fdcb6e;
+  --accent:var(--pink); --accent-soft:rgba(255,107,129,.14);
+  --skew:-9deg; --unskew:9deg;
+  --font: "Segoe UI", "Microsoft JhengHei", "Noto Sans TC", "PingFang TC", system-ui, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  min-height:100vh; color:var(--ink); font-family:var(--font);
+  background:
+    radial-gradient(circle at 8% 10%, rgba(0,206,201,.16), transparent 34%),
+    radial-gradient(circle at 94% 6%, rgba(255,107,129,.15), transparent 30%),
+    linear-gradient(160deg,#f4f8fa 0%,#eaf1f5 55%,#f6f8fa 100%);
+  -webkit-font-smoothing:antialiased; overflow-x:hidden;
+}
+body::before{
+  content:""; position:fixed; inset:0; pointer-events:none; opacity:.5;
+  background-image:linear-gradient(rgba(36,50,56,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(36,50,56,.035) 1px,transparent 1px);
+  background-size:28px 28px;
+  -webkit-mask-image:linear-gradient(180deg,#000,transparent 75%); mask-image:linear-gradient(180deg,#000,transparent 75%);
+}
+button{font-family:inherit}
+.app{position:relative; max-width:1060px; margin:0 auto; padding:18px 16px 26px}
+
+/* ---------- Header ---------- */
+.top{
+  display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap;
+  margin-bottom:14px;
+}
+.brand{display:flex; align-items:center; gap:12px; min-width:0}
+.brand-mark{
+  flex:0 0 auto; width:52px; height:52px; display:grid; place-items:center;
+  color:#fff; font-weight:900; font-size:1rem; letter-spacing:.5px;
+  background:linear-gradient(135deg,var(--teal) 0%,var(--cyan) 55%,var(--blue) 100%);
+  transform:skewX(var(--skew)); border-radius:10px;
+  box-shadow:4px 5px 0 rgba(0,184,148,.2), 0 8px 18px rgba(0,184,148,.25);
+}
+.brand-mark span{transform:skewX(var(--unskew))}
+.brand-text{min-width:0}
+.brand-kicker{
+  display:inline-flex; align-items:center; gap:6px; font-size:.62rem; font-weight:800;
+  letter-spacing:2.2px; color:var(--pink); text-transform:uppercase;
+}
+.brand-kicker::before{content:""; width:16px; height:3px; background:var(--pink); transform:skewX(-24deg)}
+h1{
+  margin:1px 0 0; font-size:clamp(1.5rem,4vw,2.05rem); line-height:1.1; font-weight:900;
+  font-style:italic; letter-spacing:1px; color:var(--ink); white-space:nowrap;
+}
+h1 em{font-style:italic; color:var(--teal-d)}
+.total-card{
+  flex:1 1 250px; max-width:360px; background:var(--panel); border:2px solid var(--line);
+  border-radius:14px; padding:10px 14px 11px; position:relative;
+  box-shadow:0 10px 24px rgba(36,50,56,.07); overflow:hidden;
+}
+.total-card::before{
+  content:""; position:absolute; left:0; top:0; bottom:0; width:5px;
+  background:linear-gradient(180deg,var(--teal),var(--cyan));
+}
+.total-row{display:flex; align-items:baseline; justify-content:space-between; gap:8px}
+.total-label{font-size:.64rem; font-weight:900; letter-spacing:1.6px; color:var(--muted)}
+.total-label b{color:var(--ink); font-size:.72rem; margin-left:4px; letter-spacing:.5px}
+.total-num{font-size:1.05rem; font-weight:900; font-variant-numeric:tabular-nums; color:var(--ink)}
+.total-num small{color:var(--muted); font-size:.72rem; font-weight:800}
+.bar{position:relative; height:8px; background:#e8eef2; border-radius:4px; overflow:hidden}
+.bar > i{display:block; height:100%; width:0%; border-radius:4px; background:linear-gradient(90deg,var(--teal),var(--cyan)); transition:width .35s ease}
+.total-card .bar{margin-top:7px}
+.cap-tag{font-size:.6rem; font-weight:800; letter-spacing:.6px; color:var(--muted); margin-top:5px; display:flex; justify-content:space-between; gap:8px}
+.cap-tag .warn{color:var(--pink-d); display:none}
+.total-card.is-full .cap-tag .warn{display:inline}
+.total-card.is-full .total-num{color:var(--pink-d)}
+
+/* ---------- Layout ---------- */
+.layout{display:grid; grid-template-columns:minmax(0,1.55fr) minmax(290px,.9fr); gap:14px; align-items:start}
+.panel{
+  background:var(--panel); border:2px solid var(--line); border-radius:18px;
+  box-shadow:0 14px 34px rgba(36,50,56,.08); position:relative;
+}
+.stage-panel{padding:12px; overflow:hidden}
+.stage-panel::before{
+  content:""; position:absolute; right:-22px; top:16px; width:84px; height:12px;
+  background:linear-gradient(90deg,var(--pink),rgba(255,107,129,.25)); transform:skewX(-32deg); opacity:.85;
+}
+.arena{
+  position:relative; border-radius:12px; overflow:hidden; cursor:pointer; user-select:none;
+  aspect-ratio:16/9.4; background:#173f4b; border:1px solid rgba(36,50,56,.18);
+  -webkit-tap-highlight-color:transparent;
+}
+.arena svg{display:block; width:100%; height:100%}
+.arena-shake{animation:shake .38s ease}
+@keyframes shake{0%,100%{transform:translate(0,0)}25%{transform:translate(-3px,2px)}50%{transform:translate(3px,-2px)}75%{transform:translate(-2px,-1px)}}
+.hud{position:absolute; inset:0; pointer-events:none; padding:10px 11px; display:flex; flex-direction:column; justify-content:space-between}
+.hud-top{display:flex; justify-content:space-between; align-items:flex-start; gap:8px}
+.pill{
+  display:inline-flex; align-items:center; gap:6px; padding:5px 10px 5px 12px; border-radius:5px;
+  background:rgba(255,255,255,.93); color:var(--ink); font-weight:900; font-size:.68rem;
+  letter-spacing:1.1px; transform:skewX(var(--skew)); box-shadow:0 4px 10px rgba(10,30,40,.2);
+  backdrop-filter:blur(4px);
+}
+.pill > span{transform:skewX(var(--unskew)); display:inline-flex; align-items:center; gap:6px}
+.pill.shot{color:var(--teal-d)}
+.pill.shot b{font-size:.82rem; color:var(--ink); font-variant-numeric:tabular-nums}
+.pill.combo{color:#b8324a; background:rgba(255,240,243,.95)}
+.pill.combo.hot{background:var(--pink); color:#fff; animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{transform:skewX(var(--skew)) scale(1.06)}}
+.hud-bottom{display:flex; justify-content:space-between; align-items:flex-end; gap:8px}
+.phase-chip{
+  display:inline-flex; align-items:center; gap:6px; padding:5px 10px; border-radius:5px;
+  background:rgba(20,42,52,.82); color:#eafcf8; font-size:.62rem; font-weight:900; letter-spacing:1.3px;
+  transform:skewX(var(--skew)); border-left:3px solid var(--teal);
+}
+.phase-chip > span{transform:skewX(var(--unskew))}
+.phase-chip i{width:6px; height:6px; border-radius:50%; background:var(--cyan); box-shadow:0 0 0 3px rgba(0,206,201,.25); display:inline-block}
+.shot-dots{display:flex; gap:5px; align-items:center}
+.shot-dot{
+  width:9px; height:16px; border-radius:3px; background:rgba(255,255,255,.35);
+  transform:skewX(-14deg); border:1px solid rgba(255,255,255,.4); transition:all .2s;
+}
+.shot-dot.now{background:#fff; box-shadow:0 0 0 2px rgba(0,206,201,.55)}
+.shot-dot.goal{background:var(--teal); border-color:#fff}
+.shot-dot.miss{background:var(--pink); border-color:#fff}
+.shot-dot.goal.now,.shot-dot.miss.now{transform:skewX(-14deg) translateY(-2px)}
+
+/* ---------- Result toast over scene ---------- */
+.toast{
+  position:absolute; left:50%; top:44%; transform:translate(-50%,-50%) skewX(var(--skew)) scale(.86);
+  min-width:min(78%,300px); padding:10px 20px 11px; text-align:center; opacity:0; pointer-events:none;
+  background:rgba(255,255,255,.96); border-radius:10px; border-bottom:4px solid var(--teal);
+  box-shadow:0 16px 34px rgba(8,28,38,.32); transition:opacity .16s ease, transform .2s cubic-bezier(.2,1.4,.4,1);
+  z-index:4;
+}
+.toast.show{opacity:1; transform:translate(-50%,-50%) skewX(var(--skew)) scale(1)}
+.toast > div{transform:skewX(var(--unskew))}
+.toast-title{font-weight:900; font-style:italic; font-size:clamp(1.15rem,3.6vw,1.6rem); letter-spacing:1.2px; line-height:1.05; color:var(--teal-d)}
+.toast-sub{font-size:.7rem; font-weight:800; color:var(--muted); margin-top:3px; letter-spacing:.4px}
+.toast-gain{display:inline-block; margin-top:6px; padding:2px 10px; border-radius:4px; background:var(--accent-soft); color:var(--ink); font-weight:900; font-size:.78rem}
+.toast.miss{border-bottom-color:var(--pink)}
+.toast.miss .toast-title{color:var(--pink-d)}
+.toast.perfect{border-bottom-color:var(--pink); background:linear-gradient(100deg,#fff 0%,#fff5f7 55%,#eefcf9 100%)}
+.toast.perfect .toast-title{background:linear-gradient(92deg,var(--pink) 0%,#ff9f43 55%,var(--teal) 100%); -webkit-background-clip:text; background-clip:text; color:transparent; font-size:clamp(1.35rem,4.2vw,1.85rem)}
+.toast.saved{border-bottom-color:#9aa8b0}
+.toast.saved .toast-title{color:#5f7079}
+
+/* ---------- Meters ---------- */
+.meters{display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-top:10px}
+.meter{
+  background:var(--paper); border:2px solid var(--line); border-radius:10px; padding:8px 10px 10px;
+  transition:border-color .15s, box-shadow .15s, background .15s; position:relative; overflow:hidden;
+}
+.meter-head{display:flex; justify-content:space-between; align-items:baseline; gap:6px; margin-bottom:6px}
+.meter-name{font-size:.65rem; font-weight:900; letter-spacing:1.3px; color:var(--muted)}
+.meter-name b{color:var(--ink); font-size:.74rem; letter-spacing:.5px; margin-left:4px}
+.meter-val{font-size:.68rem; font-weight:900; font-variant-numeric:tabular-nums; color:var(--muted)}
+.meter.active{border-color:var(--teal); background:#f4fdfb; box-shadow:0 0 0 3px rgba(0,184,148,.11)}
+.meter.active .meter-name b{color:var(--teal-d)}
+.meter.locked{opacity:.82}
+.track{
+  position:relative; height:16px; border-radius:5px; background:#e5edf1; overflow:hidden;
+  box-shadow:inset 0 1px 2px rgba(36,50,56,.08);
+}
+.track .sweet{
+  position:absolute; top:0; bottom:0; left:68%; width:24%;
+  background:repeating-linear-gradient(-45deg,rgba(0,184,148,.32) 0 5px,rgba(0,206,201,.2) 5px 10px);
+  border-left:1px solid var(--teal); border-right:1px solid var(--teal);
+}
+.track .sweet-label{
+  position:absolute; inset:0; left:68%; width:24%; display:grid; place-items:center;
+  font-size:.48rem; font-weight:900; letter-spacing:.8px; color:var(--teal-d); pointer-events:none;
+}
+.track .zone{
+  position:absolute; top:0; bottom:0; border-radius:3px; background:var(--accent-soft);
+  border-left:1px solid var(--accent); border-right:1px solid var(--accent); display:none;
+}
+.track .zone::after{
+  content:""; position:absolute; left:50%; top:50%; width:8px; height:8px; margin:-4px 0 0 -4px;
+  border-radius:50%; background:var(--accent); box-shadow:0 0 0 2px #fff;
+}
+.track .tick{
+  position:absolute; top:-2px; bottom:-2px; width:5px; margin-left:-2.5px; border-radius:2px;
+  background:var(--ink); box-shadow:0 0 0 2px #fff, 0 2px 4px rgba(0,0,0,.2); left:0%; opacity:0;
+  transition:opacity .12s;
+}
+.track .tick.on{opacity:1}
+.track .tick.pink{background:var(--pink)}
+#aimTrack .sweet{display:none}
+#aimTrack .zone{display:block}
+
+/* ---------- Action bar ---------- */
+.action-bar{
+  display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+  padding:11px 3px 2px; min-height:62px;
+}
+.hint{min-width:0; flex:1 1 200px}
+.hint-title{font-size:.83rem; font-weight:900; color:var(--ink); line-height:1.3}
+.hint-sub{font-size:.68rem; font-weight:700; color:var(--muted); margin-top:2px; line-height:1.45}
+.hint-sub kbd{
+  display:inline-block; padding:0 5px; border-radius:4px; border:1px solid #cfdae0; border-bottom-width:2px;
+  background:#fff; font-family:inherit; font-size:.63rem; font-weight:900; color:var(--ink); margin:0 1px;
+}
+.btn{
+  border:0; cursor:pointer; font-weight:900; letter-spacing:.7px; border-radius:9px;
+  transform:skewX(var(--skew)); transition:transform .12s, box-shadow .12s, filter .12s, opacity .15s;
+  -webkit-tap-highlight-color:transparent; white-space:nowrap;
+}
+.btn > span{display:inline-flex; align-items:center; justify-content:center; gap:7px; transform:skewX(var(--unskew))}
+.btn:hover{transform:skewX(var(--skew)) translateY(-2px)}
+.btn:active{transform:skewX(var(--skew)) translateY(1px)}
+.btn:focus-visible,.stat-card:focus-visible{outline:3px solid rgba(9,132,227,.55); outline-offset:3px}
+.btn-primary{
+  padding:12px 24px; font-size:.86rem; color:#fff;
+  background:linear-gradient(120deg,var(--teal) 0%,#00a8a0 55%,var(--teal-d) 100%);
+  box-shadow:4px 5px 0 rgba(0,143,118,.24), 0 10px 18px rgba(0,184,148,.25);
+}
+.btn-primary.pink{
+  background:linear-gradient(120deg,var(--pink) 0%,#ff7d8f 55%,var(--pink-d) 100%);
+  box-shadow:4px 5px 0 rgba(232,67,93,.22), 0 10px 18px rgba(255,107,129,.25);
+}
+.btn-primary:disabled{opacity:.45; cursor:not-allowed; filter:grayscale(.4); transform:skewX(var(--skew)); box-shadow:none}
+.btn-ghost{
+  padding:10px 16px; font-size:.76rem; color:var(--ink); background:#fff; border:2px solid var(--line);
+}
+.btn-ghost:hover{border-color:var(--teal); color:var(--teal-d)}
+.btn-sm{padding:9px 15px; font-size:.74rem}
+.key-hint{display:inline-flex; gap:4px; align-items:center; opacity:.85}
+
+/* ---------- Side panel ---------- */
+.side-panel{padding:13px 13px 14px; overflow:hidden}
+.side-panel::before{
+  content:""; position:absolute; left:0; top:0; width:100%; height:4px;
+  background:linear-gradient(90deg,var(--teal) 0 42%,var(--cyan) 42% 62%,var(--pink) 62% 100%);
+}
+.side-head{display:flex; justify-content:space-between; align-items:flex-end; gap:8px; margin-bottom:9px}
+.side-title{font-size:1rem; font-weight:900; font-style:italic; letter-spacing:.4px; line-height:1.15}
+.side-title small{display:block; font-style:normal; font-size:.57rem; font-weight:900; letter-spacing:1.7px; color:var(--muted); margin-bottom:2px}
+.side-badge{
+  font-size:.58rem; font-weight:900; letter-spacing:1px; color:var(--teal-d); background:#e9fbf7;
+  border:1px solid #bdeee5; border-radius:999px; padding:3px 9px; white-space:nowrap;
+}
+.current{
+  border:2px solid var(--line); border-radius:12px; padding:10px 11px; background:linear-gradient(135deg,#fff,var(--paper));
+  position:relative; overflow:hidden; margin-bottom:10px;
+}
+.current::after{
+  content:""; position:absolute; right:-16px; top:-16px; width:68px; height:68px; border-radius:50%;
+  background:var(--accent-soft); pointer-events:none;
+}
+.current-top{display:flex; align-items:center; gap:9px; position:relative; z-index:1}
+.badge-sq{
+  width:38px; height:38px; flex:0 0 auto; display:grid; place-items:center; border-radius:8px;
+  background:var(--accent); color:#fff; font-size:.68rem; font-weight:900; letter-spacing:.4px;
+  transform:skewX(var(--skew)); box-shadow:3px 3px 0 var(--accent-soft);
+}
+.badge-sq > span{transform:skewX(var(--unskew))}
+.current-name{flex:1; min-width:0}
+.current-name b{display:block; font-size:.98rem; font-weight:900; line-height:1.15}
+.current-name small{display:block; font-size:.57rem; font-weight:900; letter-spacing:1.3px; color:var(--muted); margin-top:1px}
+.current-ev{font-size:1.12rem; font-weight:900; font-variant-numeric:tabular-nums; white-space:nowrap}
+.current-ev small{font-size:.68rem; color:var(--muted); font-weight:800}
+.ev-bar{height:9px; margin-top:9px; border-radius:5px; background:#e8eef2; overflow:hidden; position:relative}
+.ev-bar > i{display:block; height:100%; width:0; border-radius:5px; background:linear-gradient(90deg,var(--accent),#ffd0d7); transition:width .4s ease}
+.ev-scale{display:flex; justify-content:space-between; font-size:.56rem; font-weight:800; color:var(--muted); margin-top:3px; letter-spacing:.3px}
+.cap-msg{
+  font-size:.68rem; font-weight:800; line-height:1.45; color:#a64b00; background:#fff6e6; border:1px solid #ffe0b2;
+  border-radius:8px; padding:6px 9px; margin-bottom:9px; display:none;
+}
+.cap-msg.show{display:block}
+.cap-msg.ok{color:var(--teal-d); background:#effcf8; border-color:#c4f0e7}
+.stat-grid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px}
+.stat-card{
+  position:relative; display:block; width:100%; text-align:left; padding:8px 9px 8px; border-radius:10px;
+  background:#fff; border:2px solid var(--line); cursor:pointer; color:var(--ink);
+  transition:border-color .14s, box-shadow .14s, transform .14s, background .14s; min-width:0;
+  -webkit-tap-highlight-color:transparent;
+}
+.stat-card:hover:not(:disabled){border-color:var(--sc); transform:translateY(-2px); box-shadow:0 6px 12px rgba(36,50,56,.09)}
+.stat-card.active{border-color:var(--sc); background:linear-gradient(140deg,#fff,var(--sc-soft)); box-shadow:0 0 0 3px var(--sc-soft), 0 6px 12px rgba(36,50,56,.07)}
+.stat-card.active::before{
+  content:""; position:absolute; right:8px; top:8px; width:7px; height:7px; border-radius:50%; background:var(--sc);
+  box-shadow:0 0 0 3px var(--sc-soft);
+}
+.stat-card:disabled{cursor:not-allowed; opacity:.55; transform:none; box-shadow:none}
+.stat-card.active:disabled{cursor:default; opacity:1; box-shadow:0 0 0 3px var(--sc-soft), 0 6px 12px rgba(36,50,56,.07)}
+.stat-card.full{background:repeating-linear-gradient(-45deg,#f7f9fa 0 6px,#fff 6px 12px)}
+.stat-top{display:flex; align-items:center; gap:6px; min-width:0}
+.stat-chip{
+  flex:0 0 auto; width:27px; height:22px; border-radius:5px; display:grid; place-items:center;
+  background:var(--sc); color:#fff; font-size:.5rem; font-weight:900; letter-spacing:.2px;
+  transform:skewX(-10deg);
+}
+.stat-chip > span{transform:skewX(10deg)}
+.stat-card[data-stat="def"] .stat-chip{color:#5b4300}
+.stat-name{font-weight:900; font-size:.78rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.stat-en{font-size:.5rem; font-weight:900; letter-spacing:1px; color:var(--muted); margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.stat-meta{display:flex; align-items:center; justify-content:space-between; gap:5px; margin-top:7px}
+.stat-mini{flex:1; height:5px; border-radius:3px; background:#e9eff3; overflow:hidden}
+.stat-mini > i{display:block; height:100%; width:0; background:var(--sc); border-radius:3px; transition:width .35s ease}
+.stat-val{font-size:.65rem; font-weight:900; font-variant-numeric:tabular-nums; color:var(--ink); white-space:nowrap}
+.stat-val small{color:var(--muted); font-weight:800; font-size:.55rem}
+.side-foot{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:9px; font-size:.6rem; font-weight:800; color:var(--muted); line-height:1.4}
+.keys{display:flex; gap:4px; flex-wrap:wrap; justify-content:flex-end}
+.keys span{background:#f1f6f8; border:1px solid var(--line); border-radius:4px; padding:1px 5px; font-weight:900; color:#5e707a; font-size:.56rem; white-space:nowrap}
+
+/* ---------- Summary overlay ---------- */
+.summary{
+  position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center; padding:18px;
+  background:linear-gradient(150deg,rgba(10,34,44,.72),rgba(6,58,58,.68)); backdrop-filter:blur(6px);
+  cursor:default;
+}
+.summary.show{display:flex; animation:fadeIn .22s ease}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.summary-card{
+  width:min(100%,440px); max-height:calc(100vh - 36px); max-height:calc(100dvh - 36px); overflow:auto;
+  background:#fff; border-radius:14px; padding:16px 17px 15px;
+  box-shadow:0 22px 50px rgba(0,0,0,.35); border-top:5px solid var(--teal); animation:pop .25s cubic-bezier(.2,1.3,.4,1);
+}
+@keyframes pop{from{transform:translateY(10px) scale(.96); opacity:0}to{transform:none; opacity:1}}
+.summary-head{display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:9px}
+.summary-kicker{font-size:.57rem; font-weight:900; letter-spacing:1.7px; color:var(--pink)}
+.summary-title{font-size:1.25rem; font-weight:900; font-style:italic; line-height:1.15; margin-top:1px}
+.summary-stat{
+  display:flex; align-items:center; gap:8px; padding:7px 9px; border-radius:9px; background:var(--accent-soft);
+  font-weight:900; font-size:.82rem; margin-bottom:9px;
+}
+.summary-stat .badge-sq{width:32px; height:30px; font-size:.58rem}
+.summary-stat small{margin-left:auto; font-size:.64rem; font-weight:800; color:var(--muted); text-align:right}
+.summary-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:7px; margin-bottom:9px}
+.sum-cell{background:var(--paper); border:1px solid var(--line); border-radius:9px; padding:8px 7px; text-align:center}
+.sum-cell span{display:block; font-size:.56rem; font-weight:900; color:var(--muted); letter-spacing:.7px}
+.sum-cell b{display:block; font-size:1.08rem; font-weight:900; line-height:1.25; font-variant-numeric:tabular-nums; margin-top:2px}
+.sum-cell.gain b{color:var(--teal-d)}
+.sum-cell.score b{color:var(--pink-d)}
+.sum-cell small{font-size:.53rem; font-weight:800; color:var(--muted)}
+.sum-shots{display:flex; gap:5px; justify-content:center; margin-bottom:8px}
+.sum-shots i{
+  width:22px; height:8px; border-radius:3px; transform:skewX(-16deg); background:#e2e9ed;
+}
+.sum-shots i.goal{background:var(--teal)}
+.sum-shots i.miss{background:var(--pink)}
+.sum-bar-row{display:flex; justify-content:space-between; gap:8px; font-size:.64rem; font-weight:900; margin-bottom:4px}
+.sum-bar-row span:last-child{color:var(--muted); font-variant-numeric:tabular-nums}
+.summary-note{font-size:.63rem; font-weight:800; color:var(--muted); line-height:1.45; margin:7px 0 10px}
+.summary-note.warn{color:#a64b00; background:#fff6e6; border:1px solid #ffe0b2; border-radius:7px; padding:5px 8px}
+.summary-actions{display:flex; gap:7px; align-items:center; flex-wrap:wrap}
+.summary-actions .btn-primary{flex:1 1 150px; padding:10px 14px; font-size:.8rem}
+.summary-actions .btn-ghost{flex:0 1 auto; padding:9px 12px; font-size:.7rem}
+.foot-note{text-align:center; font-size:.59rem; font-weight:700; color:#96a6ae; letter-spacing:.5px; margin-top:11px}
+.foot-note b{color:var(--teal-d)}
+
+/* ---------- Responsive ---------- */
+@media (max-width:800px){
+  .layout{grid-template-columns:minmax(0,1fr)}
+  .side-panel{order:-1}
+  .layout.playing .side-panel{order:2}
+  .layout.playing .stage-panel{order:1}
+  .stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .app{max-width:600px; padding:12px 11px 20px}
+  .top{gap:9px; margin-bottom:10px}
+  .brand-mark{width:44px; height:44px; font-size:.86rem}
+  .total-card{max-width:none; flex-basis:100%; padding:8px 12px 9px}
+  .side-panel{padding:11px 11px 12px}
+  .current{margin-bottom:8px; padding:8px 10px}
+  .side-foot{display:none}
+}
+@media (max-width:430px){
+  .arena{aspect-ratio:16/10.6}
+  .meters{grid-template-columns:1fr; gap:7px}
+  .stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .action-bar{gap:8px}
+  .btn-primary{flex:1 1 100%; padding:12px 16px}
+  .summary{padding:8px}
+  .summary-card{padding:11px 11px 10px}
+  .summary-title{font-size:1.08rem}
+  .summary-grid{gap:5px}
+  .sum-cell{padding:6px 4px}
+  .sum-cell b{font-size:.95rem}
+}
+@media (prefers-reduced-motion:reduce){
+  .pill.combo.hot,.arena-shake,.summary.show,.summary-card{animation:none!important}
+  *{scroll-behavior:auto!important}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true"><span>PKM</span></div>
+      <div class="brand-text">
+        <div class="brand-kicker">PKM Pink · Super Training</div>
+        <h1>超級訓練 <em>EV</em></h1>
+      </div>
+    </div>
+    <div class="total-card" id="totalCard">
+      <div class="total-row">
+        <div class="total-label">TOTAL EV <b>總努力值</b></div>
+        <div class="total-num"><span id="totalEvNum">0</span><small> / 510</small></div>
+      </div>
+      <div class="bar"><i id="totalEvBar"></i></div>
+      <div class="cap-tag"><span>每項上限 252 · 總上限 510</span><span class="warn">已達總上限</span></div>
+    </div>
+  </header>
+
+  <main class="layout" id="layout">
+    <section class="panel stage-panel" aria-label="超級訓練遊戲區">
+      <div class="arena" id="arena">
+        <svg id="scene" viewBox="0 0 640 376" preserveAspectRatio="xMidYMid slice" role="img" aria-label="射門訓練場景">
+          <defs>
+            <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#15495a"/><stop offset=".5" stop-color="#0f6a70"/><stop offset="1" stop-color="#0a8f86"/>
+            </linearGradient>
+            <linearGradient id="pitch" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#1fbf9b"/><stop offset="1" stop-color="#0c7f78"/>
+            </linearGradient>
+            <linearGradient id="frame" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cdeee8"/>
+            </linearGradient>
+            <pattern id="net" width="14" height="14" patternUnits="userSpaceOnUse">
+              <path d="M0 0H14M0 0V14" stroke="rgba(255,255,255,.3)" stroke-width="1"/>
+            </pattern>
+            <pattern id="netFine" width="7" height="7" patternUnits="userSpaceOnUse">
+              <path d="M0 0H7M0 0V7" stroke="rgba(255,255,255,.12)" stroke-width=".7"/>
+            </pattern>
+            <radialGradient id="targetGlow" cx=".5" cy=".5" r=".5">
+              <stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+            </radialGradient>
+            <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="5"/>
+            </filter>
+            <filter id="ballDrop" x="-60%" y="-60%" width="220%" height="220%">
+              <feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#052f35" flood-opacity=".45"/>
+            </filter>
+          </defs>
+
+          <!-- backdrop -->
+          <rect width="640" height="376" fill="url(#sky)"/>
+          <polygon points="0,0 220,0 80,196 0,196" fill="rgba(255,255,255,.045)"/>
+          <polygon points="470,0 640,0 640,250 600,250" fill="rgba(255,107,129,.1)"/>
+          <circle cx="574" cy="58" r="70" fill="rgba(0,206,201,.12)"/>
+          <circle cx="574" cy="58" r="42" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="2" stroke-dasharray="6 7"/>
+          <path d="M0 238 Q160 214 320 232 T640 228 L640 376 L0 376Z" fill="url(#pitch)"/>
+          <path d="M0 282 Q200 262 360 276 T640 268 L640 376 L0 376Z" fill="rgba(7,80,80,.25)"/>
+          <path d="M42 376 L252 232 M598 376 L388 232" stroke="rgba(255,255,255,.28)" stroke-width="3"/>
+          <path d="M94 376 Q320 300 546 376" fill="none" stroke="rgba(255,255,255,.32)" stroke-width="3"/>
+          <path d="M190 232 H450" stroke="rgba(255,255,255,.25)" stroke-width="2" stroke-dasharray="2 8" stroke-linecap="round"/>
+
+          <!-- goal -->
+          <ellipse cx="320" cy="228" rx="186" ry="16" fill="rgba(4,45,52,.35)" filter="url(#soft)"/>
+          <rect x="136" y="58" width="368" height="172" rx="4" fill="#0b3d4a"/>
+          <rect x="136" y="58" width="368" height="172" rx="4" fill="url(#netFine)"/>
+          <rect x="136" y="58" width="368" height="172" rx="4" fill="url(#net)"/>
+          <path d="M136 144 H504 M136 200 H504" stroke="rgba(255,255,255,.18)" stroke-width="1"/>
+          <path d="M228 58 V230 M320 58 V230 M412 58 V230" stroke="rgba(255,255,255,.18)" stroke-width="1"/>
+          <g id="goalFrame">
+            <rect x="130" y="52" width="380" height="182" rx="8" fill="none" stroke="#063b46" stroke-width="15" opacity=".45"/>
+            <rect x="128" y="48" width="384" height="184" rx="8" fill="none" stroke="url(#frame)" stroke-width="10"/>
+            <rect x="128" y="48" width="384" height="184" rx="8" fill="none" stroke="rgba(0,184,148,.55)" stroke-width="2"/>
+          </g>
+          <path d="M128 232 H512" stroke="#fff" stroke-width="6" opacity=".85"/>
+          <path d="M128 236 H512" stroke="rgba(4,45,52,.3)" stroke-width="3"/>
+
+          <!-- target ring (shown during aim) -->
+          <g id="targetGroup" opacity="0">
+            <ellipse id="targetAura" cx="320" cy="140" rx="84" ry="72" fill="url(#targetGlow)"/>
+            <ellipse id="targetOuter" cx="320" cy="140" rx="68" ry="56" fill="rgba(255,255,255,.08)" stroke="#fff" stroke-width="3" stroke-dasharray="9 7"/>
+            <ellipse id="targetMid" cx="320" cy="140" rx="36" ry="30" fill="none" stroke="#fff" stroke-width="2" opacity=".8"/>
+            <ellipse id="targetCore" cx="320" cy="140" rx="11" ry="10" fill="#fff"/>
+            <path id="targetCross" d="M320 74 V90 M320 190 V206 M240 140 H264 M376 140 H400" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".9"/>
+          </g>
+
+          <!-- goalie -->
+          <g id="goalie" transform="translate(320 184)">
+           <g id="goalieRig">
+            <ellipse cx="0" cy="46" rx="30" ry="7" fill="rgba(3,35,42,.35)"/>
+            <!-- gloves -->
+            <g id="gloves">
+              <circle cx="-31" cy="-4" r="9" fill="#ff6b81"/><circle cx="31" cy="-4" r="9" fill="#ff6b81"/>
+              <rect x="-37" y="-8" width="12" height="9" rx="4" fill="#ffd0d7"/><rect x="25" y="-8" width="12" height="9" rx="4" fill="#ffd0d7"/>
+            </g>
+            <!-- arms -->
+            <path d="M-15 -26 L-31 -5 M15 -26 L31 -5" stroke="#0b4d59" stroke-width="8" stroke-linecap="round"/>
+            <!-- body -->
+            <path d="M-17 -30 Q0 -38 17 -30 L20 10 Q0 18 -20 10Z" fill="#ff6b81"/>
+            <path d="M-6 -33 L0 -22 L6 -33Z" fill="#fff" opacity=".85"/>
+            <path d="M-19 0 H19" stroke="#fff" stroke-width="4" opacity=".7"/>
+            <!-- head -->
+            <circle cx="0" cy="-47" r="15" fill="#ffe0c2"/>
+            <path d="M-15 -50 Q-12 -66 2 -64 Q17 -63 15 -48 Q8 -55 -2 -53 Q-9 -52 -15 -50Z" fill="#133b45"/>
+            <path d="M-13 -49 H13" stroke="#00b894" stroke-width="4" stroke-linecap="round"/>
+            <!-- legs -->
+            <path d="M-10 12 L-13 36 M10 12 L13 36" stroke="#0b4d59" stroke-width="9" stroke-linecap="round"/>
+            <rect x="-22" y="34" width="16" height="8" rx="4" fill="#eafcf8"/><rect x="6" y="34" width="16" height="8" rx="4" fill="#eafcf8"/>
+           </g>
+          </g>
+
+          <!-- aim marker -->
+          <g id="aimMarker" opacity="0">
+            <rect id="aimBeam" x="317" y="62" width="6" height="172" rx="3" fill="#fff" opacity=".92"/>
+            <polygon id="aimHead" points="320,50 308,68 332,68" fill="#fff"/>
+            <polygon id="aimFoot" points="320,246 310,232 330,232" fill="#ff6b81"/>
+            <circle id="aimDot" cx="320" cy="248" r="5" fill="#ff6b81"/>
+          </g>
+
+          <!-- burst particles -->
+          <g id="burst" opacity="0"></g>
+
+          <!-- ball -->
+          <g id="ballGroup" transform="translate(320 318)" filter="url(#ballDrop)">
+            <ellipse id="ballShadow" cx="0" cy="22" rx="22" ry="6" fill="rgba(3,35,42,.35)"/>
+            <g id="ballSpin">
+              <circle r="19" fill="#ffffff"/>
+              <circle r="19" fill="none" stroke="#d7e5ea" stroke-width="2"/>
+              <path id="ballPatch" d="M0 -11 L10 -4 L7 8 L-7 8 L-10 -4Z" fill="#ff6b81"/>
+              <path d="M0 -19 V-11 M10 -4 L18 -8 M7 8 L14 14 M-7 8 L-14 14 M-10 -4 L-18 -8" stroke="#20343b" stroke-width="2.4"/>
+              <path id="ballArc" d="M-16 9 Q-10 17 0 19 Q10 17 16 9" fill="none" stroke="#00b894" stroke-width="3" stroke-linecap="round" opacity=".85"/>
+              <circle cx="-6" cy="-6" r="3" fill="rgba(255,255,255,.8)"/>
+            </g>
+          </g>
+
+          <!-- ball trail -->
+          <g id="trail" opacity="0">
+            <circle cx="0" cy="0" r="9" fill="#fff" opacity=".22"/>
+            <circle cx="0" cy="0" r="5" fill="#fff" opacity=".3"/>
+          </g>
+        </svg>
+
+        <div class="hud">
+          <div class="hud-top">
+            <div class="pill shot"><span>SHOT <b id="shotNow">–</b> / 5</span></div>
+            <div class="pill combo" id="comboPill"><span>COMBO ×<b id="comboNum">0</b></span></div>
+          </div>
+          <div class="hud-bottom">
+            <div class="phase-chip"><span><i></i><span id="phaseChip">READY</span></span></div>
+            <div class="shot-dots" id="shotDots" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <div class="toast" id="toast" role="status" aria-live="polite">
+          <div>
+            <div class="toast-title" id="toastTitle">GOAL!</div>
+            <div class="toast-sub" id="toastSub"></div>
+            <div class="toast-gain" id="toastGain"></div>
+          </div>
+        </div>
+
+        <div class="summary" id="summary">
+          <div class="summary-card" role="dialog" aria-modal="true" aria-labelledby="summaryTitle">
+            <div class="summary-head">
+              <div>
+                <div class="summary-kicker">ROUND SUMMARY · 回合結算</div>
+                <div class="summary-title" id="summaryTitle">訓練完成！</div>
+              </div>
+              <div class="badge-sq" id="summaryBadge" style="--accent:#ff6b81"><span>HP</span></div>
+            </div>
+            <div class="summary-stat"><span id="summaryStatName">HP 努力值</span><small id="summaryStatEn">VITALITY</small></div>
+            <div class="summary-grid">
+              <div class="sum-cell"><span>進球數 GOALS</span><b id="summaryGoals">0 / 5</b><small id="summaryMisses">MISS 0</small></div>
+              <div class="sum-cell gain"><span>獲得努力值 EV</span><b id="summaryGain">+0</b><small>本回合實際獲得</small></div>
+              <div class="sum-cell score"><span>回合得分 SCORE</span><b id="summaryScore">0</b><small>PERFECT +300</small></div>
+            </div>
+            <div class="sum-shots" id="summaryShots" aria-hidden="true"></div>
+            <div class="sum-bar-row"><span id="summaryEvLabel">HP 努力值</span><span id="summaryEvNum">0 / 252</span></div>
+            <div class="ev-bar" style="margin-top:0"><i id="summaryEvBar"></i></div>
+            <div class="summary-note" id="summaryNote"></div>
+            <div class="summary-actions">
+              <button type="button" class="btn btn-primary" id="btnAgain"><span>再玩一次 <small>PLAY AGAIN</small></span></button>
+              <button type="button" class="btn btn-ghost" id="btnChange"><span>更換項目</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="meters">
+        <div class="meter" id="powerMeter">
+          <div class="meter-head">
+            <div class="meter-name">POWER <b>力度</b></div>
+            <div class="meter-val" id="powerVal">—</div>
+          </div>
+          <div class="track" id="powerTrack">
+            <div class="sweet"></div><div class="sweet-label">SWEET</div>
+            <div class="tick pink" id="powerTick"></div>
+          </div>
+        </div>
+        <div class="meter" id="aimMeter">
+          <div class="meter-head">
+            <div class="meter-name">AIM <b>落點</b></div>
+            <div class="meter-val" id="aimVal">—</div>
+          </div>
+          <div class="track" id="aimTrack">
+            <div class="zone" id="aimZone"></div>
+            <div class="tick" id="aimTick"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="action-bar">
+        <div class="hint">
+          <div class="hint-title" id="hintTitle">選擇努力值項目，開始超級訓練！</div>
+          <div class="hint-sub" id="hintSub">點擊卡片或按 <kbd>1</kbd>–<kbd>6</kbd> 選擇，按 <kbd>Space</kbd> 開始。</div>
+        </div>
+        <button type="button" class="btn btn-primary" id="btnPrimary"><span id="btnPrimaryText">開始訓練</span></button>
+      </div>
+    </section>
+
+    <aside class="panel side-panel" aria-label="努力值項目選擇">
+      <div class="side-head">
+        <div class="side-title"><small>TRAINER LOADOUT</small>選擇訓練項目</div>
+        <div class="side-badge" id="sideBadge">5 SHOTS / ROUND</div>
+      </div>
+
+      <div class="current" id="currentCard">
+        <div class="current-top">
+          <div class="badge-sq" id="currentBadge"><span>HP</span></div>
+          <div class="current-name"><b id="currentName">HP</b><small id="currentEn">VITALITY</small></div>
+          <div class="current-ev"><span id="currentEvNum">0</span><small> / 252</small></div>
+        </div>
+        <div class="ev-bar"><i id="currentEvBar"></i></div>
+        <div class="ev-scale"><span>0</span><span>126</span><span>252 MAX</span></div>
+      </div>
+
+      <div class="cap-msg" id="capMsg"></div>
+      <div class="stat-grid" id="statGrid" role="group" aria-label="六項努力值"></div>
+      <div class="side-foot">
+        <span>每回合 5 球 · 完美命中 +12 EV</span>
+        <div class="keys"><span>1–6</span><span>SPACE</span><span>ENTER</span></div>
+      </div>
+    </aside>
+  </main>
+  <div class="foot-note"><b>PKM PINK</b> · SUPER TRAINING PREVIEW · 本頁僅為本機預覽，不會寫入存檔</div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ================= Constants & state ================= */
+  const SHOTS = 5;
+  const STAT_MAX = 252;
+  const TOTAL_MAX = 510;
+  const POWER_MIN = 68;
+  const POWER_MAX = 92;
+  const WEAK_POWER = 36;
+  const POWER_PERIOD = 1900;
+  const AIM_PERIOD = 2400;
+  const GX0 = 150, GW = 340, GOAL_Y = 140, GOALIE_Y = 184;
+  const TARGET_R = 0.2, PERFECT_D = 0.042, GREAT_D = 0.115;
+
+  const STATS = [
+    { id: 'hp',  name: 'HP',   en: 'VITALITY', short: 'HP',  color: '#ff6b81', soft: 'rgba(255,107,129,.15)' },
+    { id: 'atk', name: '攻擊', en: 'ATTACK',   short: 'ATK', color: '#ff7a45', soft: 'rgba(255,122,69,.15)' },
+    { id: 'def', name: '防禦', en: 'DEFENSE',  short: 'DEF', color: '#f0b429', soft: 'rgba(240,180,41,.2)', dark: true },
+    { id: 'spa', name: '特攻', en: 'SP. ATK',  short: 'SPA', color: '#7c6cf2', soft: 'rgba(124,108,242,.15)' },
+    { id: 'spd', name: '特防', en: 'SP. DEF',  short: 'SPD', color: '#00b894', soft: 'rgba(0,184,148,.14)' },
+    { id: 'spe', name: '速度', en: 'SPEED',    short: 'SPE', color: '#0984e3', soft: 'rgba(9,132,227,.14)' }
+  ];
+  const STAT_MAP = Object.fromEntries(STATS.map(s => [s.id, s]));
+  const $ = id => document.getElementById(id);
+
+  const state = {
+    ev: Object.fromEntries(STATS.map(s => [s.id, 0])),
+    selected: 'hp',
+    phase: 'select',
+    shot: 0,
+    combo: 0,
+    results: [],
+    target: 0.5,
+    powerVal: 0,
+    powerLocked: null,
+    powerGood: false,
+    aimVal: 0,
+    lockedAim: null,
+    powerStart: 0,
+    aimStart: 0,
+    shotStart: 0,
+    roundGained: 0,
+    roundScore: 0,
+    overflowed: false,
+    lastShotOutcome: null,
+    lastResult: null
+  };
+
+  try {
+    const initialStat = new URLSearchParams(window.location.search).get('stat');
+    if (initialStat && STAT_MAP[initialStat]) state.selected = initialStat;
+  } catch (_) {}
+
+  let rafId = 0;
+  let burstRaf = 0;
+
+  const el = {};
+  ['arena','layout','totalCard','totalEvNum','totalEvBar','targetGroup','targetAura','targetOuter','targetMid',
+   'targetCore','targetCross','goalieRig','aimMarker','aimHead','aimFoot','aimDot','burst','ballGroup',
+   'ballSpin','ballPatch','ballArc','shotNow','comboPill','comboNum','phaseChip','shotDots','toast',
+   'toastTitle','toastSub','toastGain','summary','summaryBadge','summaryStatName','summaryStatEn',
+   'summaryGoals','summaryMisses','summaryGain','summaryScore','summaryShots','summaryEvLabel',
+   'summaryEvNum','summaryEvBar','summaryNote','btnAgain','btnChange','powerMeter','powerVal','powerTick',
+   'aimMeter','aimVal','aimZone','aimTick','hintTitle','hintSub','btnPrimary','btnPrimaryText','sideBadge',
+   'currentBadge','currentName','currentEn','currentEvNum','currentEvBar','capMsg','statGrid'
+  ].forEach(id => { el[id] = $(id); });
+
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const tri = (elapsed, period) => {
+    const t = ((elapsed % period) + period) % period / period;
+    return t < 0.5 ? t * 2 : 2 - t * 2;
+  };
+  const normX = n => GX0 + n * GW;
+  const totalEV = () => STATS.reduce((sum, s) => sum + state.ev[s.id], 0);
+  const capacity = id => Math.max(0, Math.min(STAT_MAX - state.ev[id], TOTAL_MAX - totalEV()));
+  const getStat = id => STAT_MAP[id] || STATS[0];
+  const isRoundOver = () => state.shot + 1 >= SHOTS || capacity(state.selected) <= 0;
+
+  /* ================= Public preview hook =================
+     gained = EV actually applied this round (after 252 / 510 caps)
+     score  = performance score (PERFECT 300, GREAT 200, GOOD 120, sweet +60, combo +40 each) */
+  window.SuperTrainingPreview = {
+    submitResult(detail) {
+      const d = detail || {};
+      const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
+      const payload = {
+        stat: d.stat || state.selected,
+        gained: Math.max(0, num(d.gained)),
+        score: Math.max(0, num(d.score))
+      };
+      state.lastResult = payload;
+      window.dispatchEvent(new CustomEvent('super-training-result', { detail: payload }));
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'super-training-result', detail: payload }, '*');
+        }
+      } catch (_) {}
+      return payload;
+    },
+    getState() {
+      return {
+        phase: state.phase,
+        selectedStat: state.selected,
+        ev: { ...state.ev },
+        totalEV: totalEV(),
+        statCap: STAT_MAX,
+        totalCap: TOTAL_MAX,
+        shotsPerRound: SHOTS,
+        round: {
+          shot: state.shot + 1,
+          combo: state.combo,
+          goals: state.results.filter(r => r.goal).length,
+          gained: state.roundGained,
+          score: state.roundScore,
+          results: state.results.map(r => ({ ...r }))
+        },
+        lastResult: state.lastResult ? { ...state.lastResult } : null
+      };
+    }
+  };
+
+  /* ================= Rendering ================= */
+  function applyAccent(stat) {
+    document.documentElement.style.setProperty('--accent', stat.color);
+    document.documentElement.style.setProperty('--accent-soft', stat.soft);
+    el.ballPatch.setAttribute('fill', stat.color);
+    el.ballArc.setAttribute('stroke', stat.color);
+    el.targetOuter.setAttribute('stroke', stat.color);
+    el.targetCore.setAttribute('fill', stat.color);
+    el.targetCross.setAttribute('stroke', stat.color);
+    el.aimFoot.setAttribute('fill', stat.color);
+    el.aimDot.setAttribute('fill', stat.color);
+    [el.currentBadge, el.summaryBadge].forEach(b => {
+      b.style.background = stat.color;
+      b.style.color = stat.dark ? '#5b4300' : '#fff';
+    });
+  }
+
+  function buildStatCards() {
+    el.statGrid.innerHTML = '';
+    STATS.forEach(s => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'stat-card';
+      b.dataset.stat = s.id;
+      b.style.setProperty('--sc', s.color);
+      b.style.setProperty('--sc-soft', s.soft);
+      b.innerHTML =
+        '<div class="stat-top"><span class="stat-chip"><span>' + s.short + '</span></span>' +
+        '<div style="min-width:0"><div class="stat-name">' + s.name + '</div>' +
+        '<div class="stat-en">' + s.en + '</div></div></div>' +
+        '<div class="stat-meta"><div class="stat-mini"><i></i></div>' +
+        '<span class="stat-val"><span class="v">0</span><small>/252</small></span></div>';
+      b.addEventListener('click', ev => { ev.currentTarget.blur(); chooseStat(s.id); });
+      el.statGrid.appendChild(b);
+    });
+  }
+
+  function renderSide() {
+    const stat = getStat(state.selected);
+    const total = totalEV();
+    const curEv = state.ev[state.selected];
+    const cap = capacity(state.selected);
+    const selecting = state.phase === 'select';
+
+    applyAccent(stat);
+    el.totalEvNum.textContent = total;
+    el.totalEvBar.style.width = (total / TOTAL_MAX * 100) + '%';
+    el.totalCard.classList.toggle('is-full', total >= TOTAL_MAX);
+
+    el.currentBadge.textContent = stat.short;
+    el.currentName.textContent = stat.name;
+    el.currentEn.textContent = stat.en;
+    el.currentEvNum.textContent = curEv;
+    el.currentEvBar.style.width = (curEv / STAT_MAX * 100) + '%';
+
+    el.statGrid.querySelectorAll('.stat-card').forEach(b => {
+      const s = STAT_MAP[b.dataset.stat];
+      const v = state.ev[s.id];
+      b.classList.toggle('active', s.id === state.selected);
+      b.classList.toggle('full', v >= STAT_MAX);
+      b.disabled = !selecting;
+      b.querySelector('.v').textContent = v;
+      b.querySelector('.stat-mini > i').style.width = (v / STAT_MAX * 100) + '%';
+      b.setAttribute('aria-pressed', String(s.id === state.selected));
+    });
+
+    let msg = '';
+    if (selecting) {
+      if (total >= TOTAL_MAX) msg = '總努力值已達上限 510，無法再獲得努力值。';
+      else if (curEv >= STAT_MAX) msg = '此項努力值已達上限 252，請更換其他項目。';
+    }
+    el.capMsg.textContent = msg;
+    el.capMsg.classList.toggle('show', !!msg);
+
+    const active = ['power', 'aim', 'flight', 'result'].includes(state.phase);
+    el.sideBadge.textContent = selecting ? '5 SHOTS / ROUND' : state.phase === 'summary'
+      ? 'ROUND COMPLETE' : 'SHOT ' + Math.min(state.shot + 1, SHOTS) + ' / ' + SHOTS;
+    if (active && cap <= 0) el.sideBadge.textContent = 'EV MAX';
+  }
+
+  function renderHud() {
+    const active = ['power', 'aim', 'flight', 'result'].includes(state.phase);
+    el.shotNow.textContent = active ? String(state.shot + 1) : (state.phase === 'summary' ? String(SHOTS) : '–');
+    el.comboNum.textContent = state.combo;
+    el.comboPill.classList.toggle('hot', state.combo >= 2 && active);
+
+    let chip = { select: 'READY', power: 'POWER · 鎖定力度', aim: 'AIM · 鎖定落點', flight: 'SHOOT!', result: 'RESULT', summary: 'SUMMARY' }[state.phase];
+    if (state.phase === 'result' && state.lastShotOutcome) chip = state.lastShotOutcome.goal ? 'GOAL!' : 'MISS';
+    el.phaseChip.textContent = chip;
+
+    el.shotDots.innerHTML = '';
+    for (let i = 0; i < SHOTS; i++) {
+      const d = document.createElement('span');
+      d.className = 'shot-dot';
+      const r = state.results[i];
+      if (r) d.classList.add(r.goal ? 'goal' : 'miss');
+      if (active && i === state.shot) d.classList.add('now');
+      el.shotDots.appendChild(d);
+    }
+  }
+
+  function renderActionBar() {
+    const stat = getStat(state.selected);
+    const cap = capacity(state.selected);
+    let title = '', sub = '', label = '', disabled = false, pink = false;
+
+    switch (state.phase) {
+      case 'select':
+        if (totalEV() >= TOTAL_MAX) {
+          title = '總努力值已達上限 510';
+          sub = '所有努力值已額滿，無法再進行訓練。';
+          label = '已達上限'; disabled = true;
+        } else if (cap <= 0) {
+          title = stat.name + ' 努力值已達上限 252';
+          sub = '請更換其他項目，或按 <kbd>1</kbd>–<kbd>6</kbd> 選擇其他努力值。';
+          label = '已達上限'; disabled = true;
+        } else {
+          title = '準備訓練 ' + stat.name + ' 努力值';
+          sub = '點擊卡片或按 <kbd>1</kbd>–<kbd>6</kbd> 選擇，按 <kbd>Space</kbd> 開始。';
+          label = '開始訓練';
+        }
+        break;
+      case 'power':
+        title = '鎖定力度！';
+        sub = '看準時機，在 <b>SWEET 68–92</b> 區間鎖定，可獲得 +4 EV 加成。';
+        label = '鎖定力度';
+        break;
+      case 'aim':
+        title = '鎖定落點！';
+        sub = state.powerGood
+          ? '力度完美！把游標停在目標區中心，爭取 <b>PERFECT +12 EV</b>。'
+          : '力度未達甜蜜區，仍可進球，但會少拿 +4 EV。';
+        label = '鎖定落點';
+        break;
+      case 'flight':
+        title = '射門！';
+        sub = '球飛向球門…';
+        label = '射門中…'; disabled = true;
+        break;
+      case 'result': {
+        const r = state.lastShotOutcome;
+        const over = isRoundOver();
+        label = over ? '查看結算' : '下一球';
+        pink = over;
+        if (r) {
+          title = r.goal ? r.title + ' 獲得 +' + r.gained + ' EV' : r.title + ' 未獲得努力值';
+          sub = r.goal
+            ? r.sub + (r.overflow > 0 ? ' · 部分 EV 因上限未計入' : '')
+            : r.sub + '。再試一次，抓準目標區！';
+        }
+        break;
+      }
+      case 'summary':
+        title = '本回合已結束';
+        sub = '選擇「再玩一次」挑戰相同項目，或「更換項目」。';
+        label = '回合結束'; disabled = true;
+        break;
+    }
+    el.hintTitle.textContent = title;
+    el.hintSub.innerHTML = sub;
+    el.btnPrimaryText.textContent = label;
+    el.btnPrimary.disabled = disabled;
+    el.btnPrimary.classList.toggle('pink', pink);
+  }
+
+  function setTick(tick, ratio, on, color) {
+    tick.style.left = (clamp(ratio, 0, 1) * 100) + '%';
+    tick.classList.toggle('on', on);
+    if (color) tick.style.background = color;
+  }
+
+  function updatePowerLive(v) {
+    const c = clamp(v, 0, 100);
+    const sweet = c >= POWER_MIN && c <= POWER_MAX;
+    setTick(el.powerTick, c / 100, true, sweet ? '#00b894' : '#ff6b81');
+    el.powerVal.textContent = Math.round(c) + ' / 100' + (sweet ? ' · SWEET' : '');
+  }
+
+  function renderMeters() {
+    const ph = state.phase;
+    el.powerMeter.classList.toggle('active', ph === 'power');
+    el.aimMeter.classList.toggle('active', ph === 'aim');
+    el.powerMeter.classList.toggle('locked', ['aim', 'flight', 'result'].includes(ph) && state.powerLocked != null);
+    el.aimMeter.classList.toggle('locked', ['flight', 'result'].includes(ph) && state.lockedAim != null);
+
+    if (ph === 'select') {
+      setTick(el.powerTick, 0, false); setTick(el.aimTick, 0, false);
+      el.powerVal.textContent = '—'; el.aimVal.textContent = '—';
+      el.aimZone.style.display = 'none';
+      return;
+    }
+    if (ph === 'summary') return;
+
+    if (ph === 'power') {
+      updatePowerLive(state.powerVal);
+    } else if (state.powerLocked != null) {
+      const sweet = state.powerGood;
+      setTick(el.powerTick, state.powerLocked / 100, true, sweet ? '#00b894' : '#ff6b81');
+      el.powerVal.textContent = Math.round(state.powerLocked) + ' / 100' + (sweet ? ' · SWEET' : '');
+    }
+
+    if (ph === 'aim') {
+      el.aimZone.style.display = 'block';
+      el.aimZone.style.left = ((state.target - TARGET_R) * 100) + '%';
+      el.aimZone.style.width = (TARGET_R * 200) + '%';
+      setTick(el.aimTick, state.aimVal, true, '#243238');
+      el.aimVal.textContent = Math.round(state.aimVal * 100) + ' / 100';
+    } else if (state.lockedAim != null) {
+      el.aimZone.style.display = 'block';
+      el.aimZone.style.left = ((state.target - TARGET_R) * 100) + '%';
+      el.aimZone.style.width = (TARGET_R * 200) + '%';
+      setTick(el.aimTick, state.lockedAim, true, '#243238');
+      const r = state.lastShotOutcome;
+      el.aimVal.textContent = (ph === 'result' && r) ? r.tierLabel : Math.round(state.lockedAim * 100) + ' / 100';
+    } else {
+      el.aimZone.style.display = 'none';
+      setTick(el.aimTick, 0, false);
+      el.aimVal.textContent = '—';
+    }
+  }
+
+  function renderAll() {
+    el.layout.classList.toggle('playing', state.phase !== 'select');
+    renderSide();
+    renderHud();
+    renderMeters();
+    renderActionBar();
+  }
+
+  /* ================= Scene helpers ================= */
+  function setAimMarker(n, visible) {
+    el.aimMarker.setAttribute('opacity', visible ? '1' : '0');
+    el.aimMarker.setAttribute('transform', 'translate(' + (normX(n) - 320).toFixed(1) + ' 0)');
+  }
+
+  function showTarget() {
+    el.targetGroup.setAttribute('transform', 'translate(' + (normX(state.target) - 320).toFixed(1) + ' 0)');
+    el.targetGroup.setAttribute('opacity', '1');
+  }
+
+  function resetBall() {
+    el.ballGroup.setAttribute('transform', 'translate(320 318)');
+    el.ballGroup.setAttribute('opacity', '1');
+    el.ballSpin.setAttribute('transform', 'rotate(0)');
+  }
+
+  function resetGoalie() {
+    el.goalieRig.style.transition = 'none';
+    el.goalieRig.style.transform = 'translateX(0px)';
+  }
+
+  function resetScene() {
+    if (rafId) cancelAnimationFrame(rafId);
+    if (burstRaf) cancelAnimationFrame(burstRaf);
+    rafId = 0; burstRaf = 0;
+    el.targetGroup.setAttribute('opacity', '0');
+    setAimMarker(0.5, false);
+    el.aimZone.style.display = 'none';
+    el.toast.className = 'toast';
+    el.burst.setAttribute('opacity', '0');
+    el.burst.innerHTML = '';
+    resetBall();
+    resetGoalie();
+    state.powerLocked = null; state.lockedAim = null;
+    state.powerVal = 0; state.aimVal = 0; state.lastShotOutcome = null;
+    state.target = 0.5;
+    setTick(el.powerTick, 0, false); setTick(el.aimTick, 0, false);
+    el.powerVal.textContent = '—'; el.aimVal.textContent = '—';
+  }
+
+  function hideToast() { el.toast.className = 'toast'; }
+
+  function showToast(o) {
+    el.toastTitle.textContent = o.title;
+    el.toastSub.textContent = o.sub;
+    el.toastGain.textContent = o.gain;
+    el.toastGain.style.display = o.gain ? 'inline-block' : 'none';
+    el.toast.className = 'toast show ' + (o.tone || '');
+  }
+
+  function burstAt(x, y) {
+    const ns = 'http://www.w3.org/2000/svg';
+    if (burstRaf) cancelAnimationFrame(burstRaf);
+    const g = el.burst;
+    g.innerHTML = '';
+    const colors = [getStat(state.selected).color, '#ffffff', '#00cec9', '#ff6b81', '#fdcb6e'];
+    for (let i = 0; i < 16; i++) {
+      const c = document.createElementNS(ns, 'circle');
+      const a = (Math.PI * 2 * i) / 16 + Math.random() * 0.35;
+      c.setAttribute('cx', x); c.setAttribute('cy', y);
+      c.setAttribute('r', (2.5 + Math.random() * 4).toFixed(1));
+      c.setAttribute('fill', colors[i % colors.length]);
+      c.dataset.dx = Math.cos(a) * (36 + Math.random() * 48);
+      c.dataset.dy = Math.sin(a) * (26 + Math.random() * 34) - 12;
+      g.appendChild(c);
+    }
+    g.setAttribute('opacity', '1');
+    const start = performance.now(), dur = 560;
+    const step = now => {
+      const t = Math.min(1, (now - start) / dur);
+      const e = 1 - Math.pow(1 - t, 2);
+      Array.from(g.children).forEach(c => {
+        c.setAttribute('cx', (x + Number(c.dataset.dx) * e).toFixed(1));
+        c.setAttribute('cy', (y + Number(c.dataset.dy) * e + 42 * e * e).toFixed(1));
+      });
+      g.setAttribute('opacity', String(1 - t));
+      if (t < 1) burstRaf = requestAnimationFrame(step);
+      else { burstRaf = 0; g.setAttribute('opacity', '0'); g.innerHTML = ''; }
+    };
+    burstRaf = requestAnimationFrame(step);
+  }
+
+  /* ================= Selection ================= */
+  function chooseStat(id) {
+    if (state.phase !== 'select' || !STAT_MAP[id]) return;
+    state.selected = id;
+    renderAll();
+  }
+
+  function cycleStat(dir) {
+    if (state.phase !== 'select') return;
+    const i = STATS.findIndex(s => s.id === state.selected);
+    state.selected = STATS[(i + dir + STATS.length) % STATS.length].id;
+    renderAll();
+  }
+
+  function backToSelect() {
+    if (state.phase !== 'summary' && state.phase !== 'select') return;
+    cancelAnimations();
+    state.phase = 'select';
+    state.shot = 0; state.combo = 0; state.results = [];
+    state.roundGained = 0; state.roundScore = 0; state.overflowed = false;
+    el.summary.classList.remove('show');
+    resetScene();
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    renderAll();
+  }
+
+  function cancelAnimations() {
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = 0;
+  }
+
+  /* ================= Round flow ================= */
+  function startRound() {
+    if (state.phase !== 'select' && state.phase !== 'summary') return;
+    if (capacity(state.selected) <= 0) { renderAll(); return; }
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    if (window.innerWidth <= 800 && window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'smooth' });
+    cancelAnimations();
+    el.summary.classList.remove('show');
+    state.shot = 0; state.combo = 0; state.results = [];
+    state.roundGained = 0; state.roundScore = 0; state.overflowed = false;
+    startShot();
+  }
+
+  function startShot() {
+    cancelAnimations();
+    hideToast();
+    resetBall();
+    resetGoalie();
+    state.phase = 'power';
+    state.powerVal = 0;
+    state.powerLocked = null;
+    state.powerGood = false;
+    state.aimVal = 0;
+    state.lockedAim = null;
+    state.lastShotOutcome = null;
+    state.target = 0.24 + Math.random() * 0.52;
+    state.shotStart = performance.now();
+    state.powerStart = state.shotStart;
+    el.targetGroup.setAttribute('opacity', '0');
+    setAimMarker(0.5, false);
+    el.aimZone.style.display = 'none';
+    renderAll();
+    tickPower();
+  }
+
+  function tickPower() {
+    cancelAnimations();
+    const step = now => {
+      if (state.phase !== 'power') return;
+      state.powerVal = tri(now - state.powerStart, POWER_PERIOD) * 100;
+      updatePowerLive(state.powerVal);
+      el.goalieRig.style.transform = 'translateX(' + (Math.sin((now - state.shotStart) / 420) * 56).toFixed(1) + 'px)';
+      rafId = requestAnimationFrame(step);
+    };
+    rafId = requestAnimationFrame(step);
+  }
+
+  function lockPower() {
+    if (state.phase !== 'power') return;
+    cancelAnimations();
+    const v = clamp(tri(performance.now() - state.powerStart, POWER_PERIOD) * 100, 0, 100);
+    state.powerVal = v;
+    state.powerLocked = v;
+    state.powerGood = v >= POWER_MIN && v <= POWER_MAX;
+    state.phase = 'aim';
+    state.aimStart = performance.now();
+    state.aimVal = 0;
+    showTarget();
+    setAimMarker(0, true);
+    renderAll();
+    tickAim();
+  }
+
+  function tickAim() {
+    cancelAnimations();
+    const step = now => {
+      if (state.phase !== 'aim') return;
+      const n = tri(now - state.aimStart, AIM_PERIOD);
+      state.aimVal = n;
+      setAimMarker(n, true);
+      el.aimTick.style.left = (n * 100) + '%';
+      el.aimVal.textContent = Math.round(n * 100) + ' / 100';
+      el.goalieRig.style.transform = 'translateX(' + (Math.sin((now - state.shotStart) / 420) * 56).toFixed(1) + 'px)';
+      rafId = requestAnimationFrame(step);
+    };
+    rafId = requestAnimationFrame(step);
+  }
+
+  function lockAim() {
+    if (state.phase !== 'aim') return;
+    cancelAnimations();
+    const a = clamp(tri(performance.now() - state.aimStart, AIM_PERIOD), 0, 1);
+    state.aimVal = a;
+    state.lockedAim = a;
+    setAimMarker(a, true);
+    const outcome = evaluateShot(a, state.powerLocked, state.combo);
+    launchShot(outcome);
+  }
+
+  /* Pure scoring rules for a single shot. Combo is the streak BEFORE this shot. */
+  function evaluateShot(aim, power, prevCombo) {
+    const cap = capacity(state.selected);
+    const dist = Math.abs(aim - state.target);
+    const powerOK = power >= POWER_MIN && power <= POWER_MAX;
+    const tooWeak = power < WEAK_POWER;
+    const goal = !tooWeak && dist <= TARGET_R;
+    const aimX = normX(aim);
+
+    let tier, tierLabel, title, sub;
+    if (goal) {
+      if (dist <= PERFECT_D) {
+        tier = 'perfect'; tierLabel = powerOK ? 'PERFECT' : 'GREAT';
+        if (powerOK) { title = 'PERFECT!'; sub = '完美力度 × 完美落點'; }
+        else { title = 'GREAT SHOT!'; sub = '落點完美，但力度未達甜蜜區'; }
+      } else if (dist <= GREAT_D) {
+        tier = 'great'; tierLabel = 'GREAT';
+        if (powerOK) { title = 'GREAT SHOT!'; sub = '甜蜜力度 × 精準落點'; }
+        else { title = 'GREAT SHOT!'; sub = '命中目標區中心附近'; }
+      } else {
+        tier = 'good'; tierLabel = 'GOOD';
+        title = 'GOAL!'; sub = powerOK ? '甜蜜力度加持，穩穩進球' : '擦邊進球，再靠近中心一點';
+      }
+    } else {
+      tier = 'miss'; tierLabel = 'MISS';
+      title = 'MISS';
+      sub = tooWeak ? '力度不足，被守門員沒收' : '被守門員撲出，未射入目標區';
+    }
+
+    const baseEV = goal ? ({ good: 4, great: 6, perfect: 8 }[tier] + (powerOK ? 4 : 0)) : 0;
+    const newCombo = goal ? prevCombo + 1 : 0;
+    const comboBonus = goal ? Math.min(Math.max(newCombo - 1, 0), 3) : 0;
+    const rawGain = baseEV + comboBonus;
+    const gained = Math.min(rawGain, cap);
+    const overflow = rawGain - gained;
+    const baseScore = goal ? ({ good: 120, great: 200, perfect: 300 }[tier] + (powerOK ? 60 : 0)) : 0;
+    const score = baseScore + comboBonus * 40;
+
+    let goalieDx, endX, endY;
+    if (goal) {
+      goalieDx = aimX < 320 ? 96 : -96;
+      endX = aimX; endY = GOAL_Y;
+    } else {
+      const side = aimX >= 320 ? 1 : -1;
+      goalieDx = clamp((aimX - 320) * (tooWeak ? 0.4 : 0.85), -108, 108);
+      endX = clamp(320 + goalieDx + side * 24, 150, 490);
+      endY = 164;
+    }
+
+    return {
+      goal, tier, tierLabel, title, sub, powerOK, tooWeak, newCombo, comboBonus,
+      baseEV, rawGain, gained, overflow, score, goalieDx, endX, endY, aimX, dist
+    };
+  }
+
+  function launchShot(outcome) {
+    state.phase = 'flight';
+    renderAll();
+    setAimMarker(state.lockedAim, false);
+    el.goalieRig.style.transition = 'transform .34s cubic-bezier(.2,.9,.3,1)';
+    el.goalieRig.style.transform = 'translateX(' + outcome.goalieDx.toFixed(1) + 'px)';
+
+    const startX = 320, startY = 318;
+    const arc = outcome.goal ? 74 : 34;
+    const dur = 640;
+    const t0 = performance.now();
+    const step = now => {
+      if (state.phase !== 'flight') return;
+      const t = clamp((now - t0) / dur, 0, 1);
+      const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      const x = startX + (outcome.endX - startX) * e;
+      const y = startY + (outcome.endY - startY) * e - Math.sin(Math.PI * e) * arc;
+      const sc = 1 - 0.38 * e;
+      el.ballGroup.setAttribute('transform', 'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') scale(' + sc.toFixed(3) + ')');
+      el.ballSpin.setAttribute('transform', 'rotate(' + (e * 560 * (outcome.goal ? 1 : -0.7)).toFixed(1) + ')');
+      if (t < 1) rafId = requestAnimationFrame(step);
+      else { rafId = 0; finishShot(outcome); }
+    };
+    rafId = requestAnimationFrame(step);
+  }
+
+  function finishShot(outcome) {
+    state.phase = 'result';
+    state.lastShotOutcome = outcome;
+    state.results.push({
+      goal: outcome.goal, tier: outcome.tier, tierLabel: outcome.tierLabel,
+      rawGain: outcome.rawGain, gained: outcome.gained, overflow: outcome.overflow, score: outcome.score
+    });
+
+    if (outcome.goal) {
+      state.combo = outcome.newCombo;
+      state.ev[state.selected] += outcome.gained;
+      state.roundGained += outcome.gained;
+      state.roundScore += outcome.score;
+      if (outcome.overflow > 0) state.overflowed = true;
+
+      burstAt(outcome.endX, outcome.endY);
+      el.arena.classList.remove('arena-shake');
+      void el.arena.offsetWidth;
+      el.arena.classList.add('arena-shake');
+      showToast({
+        title: outcome.title,
+        sub: outcome.sub + (outcome.comboBonus ? ' · 連擊 +' + outcome.comboBonus + ' EV' : ''),
+        gain: 'EV +' + (outcome.baseEV + outcome.comboBonus) + ' → 實得 +' + outcome.gained + (outcome.overflow > 0 ? '（上限）' : ''),
+        tone: outcome.title === 'PERFECT!' ? 'perfect' : 'goal'
+      });
+    } else {
+      state.combo = 0;
+      showToast({
+        title: outcome.title,
+        sub: outcome.sub,
+        gain: outcome.powerOK ? '力度 SWEET · 落點偏離目標區' : 'EV +0',
+        tone: outcome.tooWeak ? 'saved' : 'miss'
+      });
+    }
+
+    setAimMarker(state.lockedAim, false);
+    renderAll();
+  }
+
+  function advanceAfterResult() {
+    if (state.phase !== 'result') return;
+    if (isRoundOver()) { endRound(); return; }
+    state.shot += 1;
+    startShot();
+  }
+
+  function endRound() {
+    if (state.phase === 'summary') return;
+    if (state.phase === 'flight') return;
+    cancelAnimations();
+    hideToast();
+    el.arena.classList.remove('arena-shake');
+    state.phase = 'summary';
+    state.lastShotOutcome = null;
+
+    const stat = getStat(state.selected);
+    const curEv = state.ev[state.selected];
+    const cap = capacity(state.selected);
+    const played = state.results.length;
+    const goals = state.results.filter(r => r.goal).length;
+    const misses = played - goals;
+
+    el.summaryBadge.textContent = stat.short;
+    el.summaryBadge.style.background = stat.color;
+    el.summaryBadge.style.color = stat.dark ? '#5b4300' : '#fff';
+    el.summaryStatName.textContent = stat.name + ' 努力值';
+    el.summaryStatEn.textContent = stat.en;
+    el.summaryGoals.textContent = goals + ' / ' + played;
+    el.summaryMisses.textContent = '共射 ' + played + ' 球 · 未進 ' + misses;
+    el.summaryGain.textContent = '+' + state.roundGained;
+    el.summaryScore.textContent = state.roundScore;
+    el.summaryEvLabel.textContent = stat.name + ' 努力值';
+    el.summaryEvNum.textContent = curEv + ' / ' + STAT_MAX;
+    el.summaryEvBar.style.width = (curEv / STAT_MAX * 100) + '%';
+
+    el.summaryShots.innerHTML = '';
+    for (let i = 0; i < SHOTS; i++) {
+      const d = document.createElement('i');
+      const r = state.results[i];
+      if (r) d.className = r.goal ? 'goal' : 'miss';
+      el.summaryShots.appendChild(d);
+    }
+
+    let note = '';
+    const notes = [];
+    if (goals === SHOTS) notes.push('五球全進！完美表現！');
+    if (totalEV() >= TOTAL_MAX) notes.push('總努力值已達上限 510，無法再獲得努力值，請更換其他項目。');
+    else if (cap <= 0) notes.push(stat.name + ' 努力值已達上限 252，請更換其他項目。');
+    if (state.overflowed) notes.push('部分獎勵 EV 因努力值上限而未計入。');
+    if (played < SHOTS && cap <= 0) notes.push('已達上限，本回合提前結束（共射 ' + played + ' 球）。');
+    if (!notes.length) notes.push('努力值已寫入本頁預覽狀態（不會寫入存檔）。');
+    note = notes.join(' ');
+    el.summaryNote.textContent = note;
+    el.summaryNote.classList.toggle('warn', cap <= 0 || state.overflowed);
+
+    const canReplay = cap > 0;
+    el.btnAgain.disabled = !canReplay;
+    el.btnAgain.innerHTML = canReplay ? '<span>再玩一次 <small>PLAY AGAIN</small></span>' : '<span>已達上限</span>';
+    el.btnChange.disabled = false;
+
+    renderAll();
+    el.summary.classList.add('show');
+
+    window.SuperTrainingPreview.submitResult({
+      stat: state.selected,
+      gained: state.roundGained,
+      score: state.roundScore
+    });
+
+    window.setTimeout(() => {
+      if (state.phase !== 'summary') return;
+      const target = canReplay && !el.btnAgain.disabled ? el.btnAgain : el.btnChange;
+      if (target && target.focus) { try { target.focus({ preventScroll: true }); } catch (_) { target.focus(); } }
+    }, 60);
+  }
+
+  function replay() {
+    if (capacity(state.selected) <= 0) { backToSelect(); return; }
+    startRound();
+  }
+
+  /* ================= Input ================= */
+  function handlePrimary() {
+    switch (state.phase) {
+      case 'select': startRound(); break;
+      case 'power': lockPower(); break;
+      case 'aim': lockAim(); break;
+      case 'result': advanceAfterResult(); break;
+      case 'summary': replay(); break;
+      default: break;
+    }
+  }
+
+  el.btnPrimary.addEventListener('click', () => {
+    el.btnPrimary.blur();
+    handlePrimary();
+  });
+
+  el.arena.addEventListener('click', () => {
+    if (['power', 'aim', 'result'].includes(state.phase)) handlePrimary();
+  });
+
+  el.summary.addEventListener('click', ev => ev.stopPropagation());
+  el.btnAgain.addEventListener('click', ev => { ev.stopPropagation(); el.btnAgain.blur(); replay(); });
+  el.btnChange.addEventListener('click', ev => { ev.stopPropagation(); el.btnChange.blur(); backToSelect(); });
+
+  document.addEventListener('keydown', e => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const key = e.key;
+    const ae = document.activeElement;
+    const isTyping = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable);
+    if (isTyping) return;
+
+    if (key === ' ' || key === 'Spacebar' || key === 'Enter') {
+      // Let focused stat cards / summary buttons keep native keyboard activation.
+      if (ae && ae.tagName === 'BUTTON' && ae !== el.btnPrimary) return;
+      e.preventDefault();
+      handlePrimary();
+      return;
+    }
+    if (state.phase === 'select') {
+      if (/^[1-6]$/.test(key)) {
+        e.preventDefault();
+        chooseStat(STATS[Number(key) - 1].id);
+      } else if (key === 'ArrowRight' || key === 'ArrowLeft') {
+        e.preventDefault();
+        cycleStat(key === 'ArrowRight' ? 1 : -1);
+      }
+    } else if (state.phase === 'summary' && (key === 'r' || key === 'R')) {
+      e.preventDefault();
+      replay();
+    }
+  });
+
+  /* ================= Init ================= */
+  buildStatCards();
+  resetScene();
+  renderAll();
+})();
+</script>
+</body>
+</html>

@@ -217,6 +217,60 @@
             '/pkm/party/transfer_buffer',
             '/pkm/box/boxes/0/slots'
           ])));
+        case 'draft.settle':
+          return patchState((state) => {
+            const paths = [];
+            const hasCredits = payload?.credits !== undefined && payload?.credits !== null;
+            const hasBp = payload?.bp !== undefined && payload?.bp !== null;
+            const payloadBag = isObject(payload?.bagItems) ? payload.bagItems : (isObject(payload?.bag?.items) ? payload.bag.items : null);
+            const hasBag = Boolean(payloadBag);
+            const hasParty = Array.isArray(payload?.partySlots);
+            const hasBox = Array.isArray(payload?.boxSlots);
+
+            state.player = isObject(state.player) ? state.player : {};
+            if (hasCredits) {
+              state.player.credits = clampNumber(payload.credits, 0, 99999999, 0);
+              paths.push('/pkm/player/credits');
+            }
+            if (hasBp) {
+              state.player.bp = clampNumber(payload.bp, 0, 99999999, 0);
+              paths.push('/pkm/player/bp');
+            }
+            if (hasBag) {
+              const CORE = ROOT.PKMPackCore;
+              state.bag = typeof CORE?.normalizeBagItems === 'function'
+                ? CORE.normalizeBagItems(payloadBag)
+                : { items: isObject(payloadBag) ? payloadBag : {} };
+              paths.push('/pkm/bag/items');
+            }
+            if (hasParty) {
+              const normalized = Array.from({ length: MAX_PARTY_SIZE }, (_, index) => {
+                const slotNumber = index + 1;
+                return normalizePokemon(payload.partySlots[index], slotNumber);
+              });
+              state.party.slots = normalizePartySlots(normalized);
+              paths.push('/pkm/party/slots');
+            }
+            if (hasBox) {
+              state.box = isObject(state.box) ? state.box : {};
+              if (!Array.isArray(state.box.boxes) || !state.box.boxes.length) {
+                state.box.boxes = [{ id: 'box_01', name: 'Box 1', slots: [] }];
+              }
+              const box = isObject(state.box.boxes[0])
+                ? state.box.boxes[0]
+                : { id: 'box_01', name: 'Box 1', slots: [] };
+              box.slots = payload.boxSlots.map((pokemon) => normalizeTransferBuffer(pokemon)).filter(Boolean);
+              state.box.boxes[0] = box;
+              paths.push('/pkm/box/boxes/0/slots');
+            }
+            return state;
+          }, actionWriteOptions(action, writeOptions, [
+            '/pkm/player/credits',
+            '/pkm/player/bp',
+            '/pkm/bag/items',
+            '/pkm/party/slots',
+            '/pkm/box/boxes/0/slots'
+          ], 'draft'));
         case 'box.applyTransferMutation':
           return patchState((state) => {
             const box = state.box.boxes?.[0] || { id: 'box_01', name: 'Box 1', slots: [] };

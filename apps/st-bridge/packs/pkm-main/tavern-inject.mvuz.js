@@ -64,8 +64,12 @@
         ...(dashboard.player || {}),
         party,
         box: dashboard.box || {},
+        bag: helpers.clone(state?.bag, { items: {} }),
+        credits: Number(state?.player?.credits) || 0,
+        bp: Number(state?.player?.bp) || 0,
         settings: dashboard.settings || helpers.clone(state?.settings, {})
       },
+      bag: helpers.clone(state?.bag, { items: {} }),
       party,
       box: dashboard.box || {},
       settings: dashboard.settings || helpers.clone(state?.settings, {}),

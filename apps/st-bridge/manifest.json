@@ -13,6 +13,11 @@
           "url": "./packs/pkm-common/pokemon-data.js"
         },
         {
+          "id": "pkm-common-bag-catalog",
+          "type": "script",
+          "url": "./packs/pkm-common/bag-catalog.js"
+        },
+        {
           "id": "pkm-core",
           "type": "script",
           "url": "./packs/pkm-core.js"
@@ -85,6 +90,11 @@
           "id": "pkm-common-pokemon-data",
           "type": "script",
           "url": "./packs/pkm-common/pokemon-data.js"
+        },
+        {
+          "id": "pkm-common-bag-catalog",
+          "type": "script",
+          "url": "./packs/pkm-common/bag-catalog.js"
         },
         {
           "id": "pkm-core",
