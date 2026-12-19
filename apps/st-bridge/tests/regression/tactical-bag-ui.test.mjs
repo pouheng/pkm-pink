@@ -575,6 +575,90 @@ test('click-based Pokémon movement swaps and moves across party and box without
   assert.deepEqual(payload.boxSlots.map((pokemon) => pokemon.name), ['Rattata', 'Bulbasaur']);
 });
 
+test('swapping party slots narrates a concise swap instead of every field difference', async () => {
+  const h = createBagHarness({
+    db: makeTestDb({
+      party: {
+        1: makeTestPokemon('Bulbasaur', 1, {
+          item: 'Choice Scarf',
+          lv: 7,
+          nature: 'Serious',
+          ability: 'Overgrow',
+          gender: 'M',
+          stats_meta: {
+            evs: { hp: 12, atk: 12, def: 12, spa: 12, spd: 12, spe: 56 },
+            ivs: { hp: 1, atk: 13, def: 26, spa: 24, spd: 25, spe: 31 }
+          }
+        }),
+        3: makeTestPokemon('Pidgey', 3, {
+          item: 'Poison Barb',
+          lv: 13,
+          nature: 'Docile',
+          ability: 'Serene Grace',
+          gender: 'N',
+          isLead: false,
+          stats_meta: {
+            evs: { hp: 32, atk: 32, def: 32, spa: 32, spd: 32, spe: 32 },
+            ivs: { hp: 8, atk: 4, def: 0, spa: 27, spd: 27, spe: 24 }
+          }
+        })
+      }
+    })
+  });
+  h.open();
+  h.click(h.monCardTarget('party', 'slot1'));
+  h.click(h.monCardTarget('party', 'slot3'));
+  await h.settleAndWait();
+
+  assert.equal(h.actions.length, 1);
+  const slots = h.actions[0].payload.partySlots;
+  assert.equal(slots[0].name, 'Pidgey');
+  assert.equal(slots[2].name, 'Bulbasaur');
+  const narrative = h.tavernInputs[0].text;
+  assert.ok(narrative.includes('隊伍 1 ↔ 隊伍 3：Bulbasaur ↔ Pidgey（交換位置）'));
+  assert.ok(!narrative.includes('持有物'));
+  assert.ok(!narrative.includes('性格'));
+  assert.ok(!narrative.includes('特性'));
+  assert.ok(!narrative.includes('IV'));
+  assert.ok(!narrative.includes('EV'));
+  assert.equal(narrative.split('\n- ').length - 1, 1, 'only one swap line is narrated');
+});
+
+test('swapping party slots still reports real EV edits on the moved Pokémon once', async () => {
+  const h = createBagHarness({
+    db: makeTestDb({
+      party: {
+        1: makeTestPokemon('Bulbasaur', 1),
+        3: makeTestPokemon('Pidgey', 3, { isLead: false })
+      },
+      items: { hpup: 1 }
+    })
+  });
+  h.open();
+  h.click(h.buttonTarget('data-tab', 'training'));
+  h.click(h.buttonTarget('data-train-mon', 'party|slot3'));
+  h.click(h.buttonTarget('data-use-ev', 'hpup|hp'));
+  assert.equal(h.lastNotice().type, 'success');
+
+  h.click(h.buttonTarget('data-tab', 'inventory'));
+  h.click(h.monCardTarget('party', 'slot1'));
+  h.click(h.monCardTarget('party', 'slot3'));
+  await h.settleAndWait();
+
+  assert.equal(h.actions.length, 1);
+  const slots = h.actions[0].payload.partySlots;
+  assert.equal(slots[0].name, 'Pidgey');
+  assert.equal(slots[0].stats_meta.evs.hp, 10);
+  assert.equal(slots[2].name, 'Bulbasaur');
+  const narrative = h.tavernInputs[0].text;
+  assert.ok(narrative.includes('隊伍 1 ↔ 隊伍 3：Bulbasaur ↔ Pidgey（交換位置）'));
+  assert.ok(narrative.includes('隊伍 1 Pidgey：EV HP 0→10'));
+  assert.equal((narrative.match(/EV HP/g) || []).length, 1, 'EV edit is narrated once');
+  assert.ok(!narrative.includes('性格'));
+  assert.ok(!narrative.includes('特性'));
+  assert.ok(!narrative.includes('IV'));
+});
+
 test('mobile tab flow keeps selection and cancel clears held selection without changes', async () => {
   const h = createBagHarness({
     db: makeTestDb({

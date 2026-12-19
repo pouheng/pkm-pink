@@ -75,6 +75,23 @@
             return stableStringify(a) === stableStringify(b);
         }
 
+        function stripPosition(mon) {
+            if (!mon) return mon;
+            var copy = clone(mon);
+            delete copy.slot;
+            delete copy.isLead;
+            return copy;
+        }
+
+        function monIdentityKey(mon) {
+            if (!mon || !mon.name) return '';
+            var species = String(mon.species || mon.name || '').trim().toLowerCase();
+            var name = String(mon.name || '').trim().toLowerCase();
+            var nickname = String(mon.nickname || '').trim().toLowerCase();
+            var gender = String(mon.gender || '').trim().toLowerCase();
+            return [species, name, nickname, gender].join('|');
+        }
+
         function notify(message, type) {
             if (typeof root.showMovePoolNotification === 'function') {
                 root.showMovePoolNotification(message, type || 'info');
@@ -487,6 +504,7 @@
 
             var partyChanged = false;
             var partyArray = [];
+            var changedPartySlots = [];
             for (var i = 1; i <= 6; i += 1) {
                 var key = 'slot' + i;
                 var before = base.party[key];
@@ -494,11 +512,93 @@
                 partyArray.push(clone(after));
                 if (!sameValue(before, after)) {
                     partyChanged = true;
-                    var line = diffPokemonLine('隊伍 ' + i, before, after);
-                    if (line) lines.push(line);
+                    changedPartySlots.push(i);
                 }
             }
-            if (partyChanged) payload.partySlots = partyArray;
+            if (partyChanged) {
+                var handledSlots = {};
+                var swapPairs = [];
+                function recordSwap(a, b) {
+                    if (handledSlots[a] || handledSlots[b]) return;
+                    handledSlots[a] = true;
+                    handledSlots[b] = true;
+                    swapPairs.push([a, b]);
+                }
+                // Exact position swaps first: the two Pokémon only traded slots (and lead metadata).
+                changedPartySlots.forEach(function (a, ai) {
+                    if (handledSlots[a]) return;
+                    for (var bi = ai + 1; bi < changedPartySlots.length; bi += 1) {
+                        var b = changedPartySlots[bi];
+                        if (handledSlots[b]) continue;
+                        var beforeA = base.party['slot' + a];
+                        var beforeB = base.party['slot' + b];
+                        var afterA = work.party['slot' + a];
+                        var afterB = work.party['slot' + b];
+                        if (!beforeA || !beforeA.name || !beforeB || !beforeB.name) continue;
+                        if (!afterA || !afterA.name || !afterB || !afterB.name) continue;
+                        if (sameValue(stripPosition(beforeA), stripPosition(afterB)) &&
+                            sameValue(stripPosition(beforeB), stripPosition(afterA))) {
+                            recordSwap(a, b);
+                            break;
+                        }
+                    }
+                });
+                // Swaps combined with real edits on one of the Pokémon.
+                changedPartySlots.forEach(function (a, ai) {
+                    if (handledSlots[a]) return;
+                    var beforeA = base.party['slot' + a];
+                    var afterA = work.party['slot' + a];
+                    var idBeforeA = monIdentityKey(beforeA);
+                    if (!idBeforeA) return;
+                    for (var bi = ai + 1; bi < changedPartySlots.length; bi += 1) {
+                        var b = changedPartySlots[bi];
+                        if (handledSlots[b]) continue;
+                        var beforeB = base.party['slot' + b];
+                        var afterB = work.party['slot' + b];
+                        var idBeforeB = monIdentityKey(beforeB);
+                        if (!idBeforeB || idBeforeA === idBeforeB) continue;
+                        if (idBeforeA !== monIdentityKey(afterB) || idBeforeB !== monIdentityKey(afterA)) continue;
+                        var uniqueBeforeA = changedPartySlots.filter(function (k) {
+                            return monIdentityKey(base.party['slot' + k]) === idBeforeA;
+                        }).length === 1;
+                        var uniqueBeforeB = changedPartySlots.filter(function (k) {
+                            return monIdentityKey(base.party['slot' + k]) === idBeforeB;
+                        }).length === 1;
+                        var uniqueAfterA = changedPartySlots.filter(function (k) {
+                            return monIdentityKey(work.party['slot' + k]) === idBeforeA;
+                        }).length === 1;
+                        var uniqueAfterB = changedPartySlots.filter(function (k) {
+                            return monIdentityKey(work.party['slot' + k]) === idBeforeB;
+                        }).length === 1;
+                        if (uniqueBeforeA && uniqueBeforeB && uniqueAfterA && uniqueAfterB) {
+                            recordSwap(a, b);
+                            break;
+                        }
+                    }
+                });
+                swapPairs.forEach(function (pair) {
+                    var a = pair[0];
+                    var b = pair[1];
+                    var beforeA = base.party['slot' + a];
+                    var beforeB = base.party['slot' + b];
+                    var afterA = work.party['slot' + a];
+                    var afterB = work.party['slot' + b];
+                    lines.push('隊伍 ' + a + ' ↔ 隊伍 ' + b + '：' + displayPkmName(beforeA) + ' ↔ ' +
+                        displayPkmName(beforeB) + '（交換位置）');
+                    var extraA = diffPokemonLine('隊伍 ' + b, stripPosition(beforeA), stripPosition(afterB));
+                    var extraB = diffPokemonLine('隊伍 ' + a, stripPosition(beforeB), stripPosition(afterA));
+                    if (extraA) lines.push(extraA);
+                    if (extraB) lines.push(extraB);
+                });
+                changedPartySlots.forEach(function (slotIndex) {
+                    if (handledSlots[slotIndex]) return;
+                    var before = base.party['slot' + slotIndex];
+                    var after = work.party['slot' + slotIndex];
+                    var line = diffPokemonLine('隊伍 ' + slotIndex, stripPosition(before), stripPosition(after));
+                    if (line) lines.push(line);
+                });
+                payload.partySlots = partyArray;
+            }
 
             var boxKeys = {};
             Object.keys(base.box).forEach(function (k) { boxKeys[k] = true; });
