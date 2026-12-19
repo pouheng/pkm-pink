@@ -4895,59 +4895,13 @@ window.EvolutionSystem = {
 
         // ============================================
         // 路径 A: 生命进化 (Biological Evolution)
-        // 适用：未完全进化的宝可梦，危机时突破
+        // 等级已達標：危機時直接進化（不檢查 AVs 門檻）
+        // 等級不足：仍可憑 AVs 門檻 + 危機突破
         // ============================================
         if (data.evos && data.evos.length > 0) {
-            // 已 Mega 或已变身的不能再进化
-            if (pokemon.isMega || pokemon.isTransformed) return null;
-            
-            const nextFormName = data.evos[0];
-            const nextId = nextFormName.toLowerCase().replace(/[^a-z0-9]/g, '');
-            const nextData = typeof POKEDEX !== 'undefined' ? POKEDEX[nextId] : null;
-            if (!nextData) return null;
-
-            // 【特殊进化检查】只有等级进化或亲密度进化才能触发战斗EVO
-            // 道具进化(useItem)、交换进化(trade)、特殊条件进化等不触发
-            // 例如：伊布需要道具进化，不应触发战斗EVO
-            const allowedEvoTypes = [undefined, 'levelFriendship'];
-            if (!allowedEvoTypes.includes(nextData.evoType)) return null;
-
-            // 1. 等级锁 (允许越级3级)
-            const reqLevel = Math.max(1, (nextData.evoLevel || 1) - 3);
-            if (pokemon.level < reqLevel) return null;
-
-            // 2. AVs 阈值：
-            // 一阶(无prevo): 80
-            // 二阶(有prevo): 160
-            // 只有一次进化(有prevo但进化型无evos): 140
-            const isFirstStage = !data.prevo;
-            const nextHasEvos = nextData.evos && nextData.evos.length > 0;
-            
-            let reqAVs;
-            if (isFirstStage) {
-                reqAVs = 80;  // 一阶段
-            } else if (!nextHasEvos) {
-                reqAVs = 140; // 只有一次升级（二阶进化到最终形态）
-            } else {
-                reqAVs = 160; // 二阶段（还能继续进化）
-            }
-            if (totalAVs < reqAVs) return null;
-
-            // 3. 危机锁 (HP 35% 以下) 或 Ace 宝可梦 60% 以下
-            const isCrisis = hpRatio <= 0.45;
-            const isAceMoment = pokemon.isAce && hpRatio <= 0.6;
-            
-            if (isCrisis || isAceMoment) {
-                return {
-                    type: 'bio',
-                    currentName: pokemon.cnName,
-                    targetName: nextFormName,
-                    targetId: nextId,
-                    nextData: nextData,
-                    totalAVs: totalAVs,
-                    reqAVs: reqAVs
-                };
-            }
+            return typeof window.getBioEvolutionEligibility === 'function'
+                ? window.getBioEvolutionEligibility(pokemon)
+                : null;
         }
         // ============================================
         // 路径 B: 灵魂共鸣 (Bond Resonance)

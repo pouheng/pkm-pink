@@ -14,7 +14,7 @@
 // ============================================
 // 1. 首先加载全局变量（必须第一个）
 // ============================================
-import './globals.js?v=20261219-piqing-3';
+import './globals.js?v=20261219-evolution-lv';
 
 // ============================================
 // 1.5 創造模式（需在 POKEDEX / MOVES 掛載後載入）
@@ -66,8 +66,8 @@ import '../battle/battle-damage.js';
 import '../battle/battle-switch.js';
 import '../battle/battle-turns.js';
 import '../battle/battle-weather.js';
-import '../battle/doubles-engine.js?v=20261219-piqing-3';
-import '../battle/doubles-card.js?v=20261219-piqing-3';
+import '../battle/doubles-engine.js?v=20261219-evolution-lv';
+import '../battle/doubles-card.js?v=20261219-evolution-lv';
 
 // ============================================
 // 6. AI 引擎
@@ -87,11 +87,11 @@ import '../cmd/mechanics.js';
 // ============================================
 // 9. 主入口
 // ============================================
-import '../index.js?v=20261219-piqing-2';
+import '../index.js?v=20261219-evolution-lv';
 
 // ============================================
 // 9. 日志清洗与复制系统
 // ============================================
-import '../systems/log-filter.js?v=20261219-piqing-2';
+import '../systems/log-filter.js?v=20261219-evolution-lv';
 
 console.log('[Vite] 所有模块加载完成');

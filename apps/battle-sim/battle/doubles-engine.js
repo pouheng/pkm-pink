@@ -20,7 +20,7 @@
  * - 敵方 AI 不會主動換人，只在倒下後自動補位。
  */
 
-import { BattleState, getTypeEffectiveness } from '../engine/battle-engine.js?v=20261219-piqing-3';
+import { BattleState, getTypeEffectiveness } from '../engine/battle-engine.js?v=20261219-evolution-lv';
 import { executePlayerTurn, executeEnemyTurn, getEndTurnStatusLogs } from './battle-turns.js';
 import { applyDamage } from './battle-damage.js';
 import { getAiAction } from '../engine/ai-engine.js';

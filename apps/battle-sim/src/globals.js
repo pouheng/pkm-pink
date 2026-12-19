@@ -43,6 +43,8 @@ import {
     NATURE_MODIFIERS,
     getTypeEffectiveness,
     getPokemonData,
+    resolveEvolutionTarget,
+    getBioEvolutionEligibility,
     getMoveData,
     calcStats,
     Pokemon,
@@ -53,7 +55,7 @@ import {
     resolveSpriteId,
     getFallbackSpriteId,
     normalizePokemonName
-} from '../engine/battle-engine.js?v=20261219-piqing-3';
+} from '../engine/battle-engine.js?v=20261219-evolution-lv';
 
 import {
     AbilityHandlers,
@@ -151,6 +153,8 @@ window.getTypeEffectiveness = getTypeEffectiveness;
 
 // 数据查询
 window.getPokemonData = getPokemonData;
+window.resolveEvolutionTarget = resolveEvolutionTarget;
+window.getBioEvolutionEligibility = getBioEvolutionEligibility;
 window.getMoveData = getMoveData;
 window.calcStats = calcStats;
 window.Pokemon = Pokemon;

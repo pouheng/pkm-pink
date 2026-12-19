@@ -11,7 +11,7 @@
     "build": "vite build && cp -r data dist/",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "battle:test": "node scripts/battle-test.js && node scripts/localized-name-test.js",
+    "battle:test": "node scripts/battle-test.js && node scripts/localized-name-test.js && node scripts/battle-evolution-test.js",
     "flow:test": "node scripts/battle-flow-test.js",
     "move:coverage": "node scripts/move-coverage-test.js",
     "creative:test": "node scripts/creative-mode-test.js && node scripts/garchomp-mega-test.js",

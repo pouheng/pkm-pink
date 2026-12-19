@@ -312,6 +312,86 @@ export function getPokemonData(name) {
 }
 
 /**
+ * 解析寶可夢下一階進化資料。
+ * @param {string} pokemonName
+ * @param {{ pokedex?: object }} [options]
+ */
+export function resolveEvolutionTarget(pokemonName, options = {}) {
+    const pokedex = options.pokedex || (typeof POKEDEX !== 'undefined' ? POKEDEX : null);
+    if (!pokedex) return null;
+    const normalizedName = normalizePokemonName(pokemonName || '');
+    let baseId = normalizedName.toLowerCase().replace(/[^a-z0-9]/g, '');
+    let data = pokedex[baseId] || null;
+    if (!data) {
+        const localizedId = resolveLocalizedPokemonId(pokemonName || '');
+        if (localizedId) data = pokedex[localizedId] || null;
+    }
+    if (!data || !Array.isArray(data.evos) || data.evos.length === 0) return null;
+    const nextFormName = data.evos[0];
+    const nextId = String(nextFormName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const nextData = pokedex[nextId] || null;
+    if (!nextData) return null;
+    return { data, nextFormName, nextId, nextData };
+}
+
+/**
+ * 戰鬥中「生命進化」資格檢查。
+ * - 等級已達進化需求：危機時可直接進化，不再檢查 AVs 門檻。
+ * - 等級不足：仍可憑 AVs 門檻 + 危機突破（不再硬鎖等級）。
+ * - 道具／交換等非等級進化仍不觸發。
+ */
+export function getBioEvolutionEligibility(pokemon, options = {}) {
+    if (!pokemon) return null;
+    if (pokemon.isMega || pokemon.isTransformed) return null;
+    const resolved = resolveEvolutionTarget(pokemon.name || pokemon.species, options);
+    if (!resolved) return null;
+    const { data, nextFormName, nextId, nextData } = resolved;
+    const allowedEvoTypes = [undefined, 'levelFriendship'];
+    if (!allowedEvoTypes.includes(nextData.evoType)) return null;
+
+    const targetLevel = Number(nextData.evoLevel) || 0;
+    const level = Number(pokemon.level) || 0;
+    const levelEligible = targetLevel > 0 && level >= targetLevel;
+
+    const avs = pokemon.avs || {};
+    const getAV = (key) => {
+        if (typeof pokemon.getEffectiveAVs === 'function') {
+            const value = Number(pokemon.getEffectiveAVs(key));
+            if (Number.isFinite(value)) return value;
+        }
+        return Number(avs[key]) || 0;
+    };
+    const totalAVs = getAV('trust') + getAV('passion') + getAV('insight') + getAV('devotion');
+
+    const isFirstStage = !data.prevo;
+    const nextHasEvos = Array.isArray(nextData.evos) && nextData.evos.length > 0;
+    let reqAVs;
+    if (isFirstStage) reqAVs = 80;
+    else if (!nextHasEvos) reqAVs = 140;
+    else reqAVs = 160;
+
+    if (!levelEligible && totalAVs < reqAVs) return null;
+
+    const hpRatio = pokemon.maxHp > 0 ? (Number(pokemon.currHp) || 0) / pokemon.maxHp : 0;
+    const isCrisis = hpRatio <= 0.45;
+    const isAceMoment = pokemon.isAce === true && hpRatio <= 0.6;
+    if (!isCrisis && !isAceMoment) return null;
+
+    return {
+        type: 'bio',
+        currentName: pokemon.cnName || pokemon.name,
+        targetName: nextFormName,
+        targetId: nextId,
+        nextData,
+        totalAVs,
+        reqAVs,
+        targetLevel,
+        levelEligible,
+        bypassAVs: levelEligible
+    };
+}
+
+/**
  * 从 Pokemon Showdown MOVES 获取技能数据
  * @param {string} name - 英文名 (如 'Thunderbolt')
  * @returns {MoveData}
@@ -1121,59 +1201,9 @@ export class Pokemon {
         }
         
         if (!this.avs) return false;
-        
-        // 计算 AVs 总和
-        const totalAVs = (this.getEffectiveAVs('trust') || 0) + 
-                         (this.getEffectiveAVs('passion') || 0) + 
-                         (this.getEffectiveAVs('insight') || 0) + 
-                         (this.getEffectiveAVs('devotion') || 0);
-        
-        // 获取宝可梦数据
-        const baseId = this.name.toLowerCase().replace(/[^a-z0-9]/g, '');
-        const data = typeof POKEDEX !== 'undefined' ? POKEDEX[baseId] : null;
-        if (!data) return false;
-        
-        // 必须有进化型
-        if (!data.evos || data.evos.length === 0) return false;
-        
-        // 已 Mega 或已变身的不能触发
-        if (this.isMega || this.isTransformed) return false;
-        
-        // 获取进化型数据
-        const nextFormName = data.evos[0];
-        const nextId = nextFormName.toLowerCase().replace(/[^a-z0-9]/g, '');
-        const nextData = typeof POKEDEX !== 'undefined' ? POKEDEX[nextId] : null;
-        if (!nextData) return false;
-        
-        // 【特殊进化检查】只有等级进化或亲密度进化才能触发战斗EVO
-        // 道具进化(useItem)、交换进化(trade)、特殊条件进化等不触发
-        // 例如：伊布需要道具进化，不应触发战斗EVO
-        const allowedEvoTypes = [undefined, 'levelFriendship'];
-        if (!allowedEvoTypes.includes(nextData.evoType)) return false;
-        
-        // 等级检查（允许越级3级）
-        const reqLevel = Math.max(1, (nextData.evoLevel || 1) - 3);
-        if (this.level < reqLevel) return false;
-        
-        // AVs 阈值检查
-        // 一阶(无prevo): 80
-        // 二阶(有prevo): 160
-        // 只有一次进化(有prevo但进化型无evos): 140
-        const isFirstStage = !data.prevo;
-        const nextHasEvos = nextData.evos && nextData.evos.length > 0;
-        
-        let reqAVs;
-        if (isFirstStage) {
-            reqAVs = 80;  // 一阶段
-        } else if (!nextHasEvos) {
-            reqAVs = 140; // 只有一次升级（二阶进化到最终形态）
-        } else {
-            reqAVs = 160; // 二阶段（还能继续进化）
-        }
-        
-        if (totalAVs < reqAVs) return false;
-        
-        console.log(`[Bond Endure Check] ${this.cnName}: AVs=${totalAVs}/${reqAVs}, Level=${this.level}/${reqLevel}, Target=${nextFormName}`);
+        const bioInfo = getBioEvolutionEligibility(this);
+        if (!bioInfo) return false;
+        console.log(`[Bond Endure Check] ${this.cnName}: AVs=${bioInfo.totalAVs}/${bioInfo.reqAVs}${bioInfo.bypassAVs ? ' (level ready, AV bypass)' : ''}, Level=${this.level}/${bioInfo.targetLevel || '-'}, Target=${bioInfo.targetName}`);
         return true;
     }
     
