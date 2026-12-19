@@ -53,12 +53,28 @@ test('Piqing hidden event data defines the double battle team and narrative-only
   const battle = data.battle;
   assert.equal(battle.battle_type, 'double');
   assert.equal(battle.difficulty, 'expert');
+  assert.equal(battle.tier, 3, 'default Piqing battle is Tier 3');
   const entrant = battle.p2.entrants[0];
   assert.equal(entrant.name, '皮慶');
   assert.equal(entrant.id, 'piqing');
+  assert.equal(entrant.tier, 3);
   assert.equal(entrant.bgm, 'PIQING_ELEGANT_ILLUSION');
   assert.equal(entrant.party.length, 6);
   assert.equal(entrant.party.map((p) => p.name).join(','), 'Excadrill,Tyranitar,Zoroark,Gyarados,Gardevoir,Corviknight');
+
+  const tier3Party = data.tiers[3].party;
+  const tier4Party = data.tiers[4].party;
+  assert.equal(tier3Party.length, 6);
+  assert.equal(tier4Party.length, 6);
+  assert.equal(data.tiers[3].level, 75);
+  assert.equal(data.tiers[4].level, 95);
+  assert.ok(tier3Party.every((p) => p.lv === 75), 'Tier 3 team is Lv.75');
+  assert.ok(tier4Party.every((p) => p.lv === 95), 'Tier 4 team is near max Lv.95');
+  assert.equal(tier3Party.map((p) => p.name).join(','), tier4Party.map((p) => p.name).join(','));
+  assert.equal(data.battles[3].tier, 3);
+  assert.equal(data.battles[4].tier, 4);
+  assert.equal(data.battles[4].p2.tier, 4);
+  assert.equal(data.battles[4].p2.entrants[0].tier, 4);
 
   const zoroark = entrant.party.find((p) => p.name === 'Zoroark');
   assert.equal(zoroark.shiny, true);
@@ -67,8 +83,7 @@ test('Piqing hidden event data defines the double battle team and narrative-only
   assert.equal(gardevoir.mechanic, 'mega');
   assert.equal(gardevoir.item, 'Gardevoirite');
   assert.equal(entrant.party.filter((p) => p.mechanic === 'mega').length, 1);
-  for (const pokemon of entrant.party) {
-    assert.ok(pokemon.lv >= 70 && pokemon.lv <= 80);
+  for (const pokemon of [...entrant.party, ...tier4Party]) {
     assert.equal(pokemon.moves.length, 4);
   }
 
@@ -106,7 +121,8 @@ test('Piqing battle JSON keeps double format, illusion shiny, Mega Gardevoir and
   assert.equal(battleJson.enemy.name, '皮慶');
   assert.equal(battleJson.enemy.id, 'piqing');
   assert.equal(battleJson.enemy.bgm, 'PIQING_ELEGANT_ILLUSION');
-  assert.equal(battleJson.enemy.tier, 4);
+  assert.equal(battleJson.enemy.tier, 3);
+  assert.ok(battleJson.party.every((p) => p.lv === 75));
   assert.equal(battleJson.party.length, 6);
   assert.equal(battleJson.party[2].name, 'Zoroark');
   assert.equal(battleJson.party[2].shiny, true);
@@ -114,6 +130,15 @@ test('Piqing battle JSON keeps double format, illusion shiny, Mega Gardevoir and
   assert.equal(battleJson.party[4].mechanic, 'mega');
   assert.equal(battleJson.enemy.unlocks.enable_mega, true);
   assert.equal(battleJson.player.name, 'Tester');
+
+  const tier4Json = await battleFrontend.buildBattleJson(clone(data.battles[4], {}));
+  assert.equal(tier4Json.enemy.id, 'piqing');
+  assert.equal(tier4Json.enemy.bgm, 'PIQING_ELEGANT_ILLUSION');
+  assert.equal(tier4Json.enemy.tier, 4);
+  assert.ok(tier4Json.party.every((p) => p.lv === 95), 'Tier 4 team keeps near max level');
+  assert.equal(tier4Json.party.length, 6);
+  assert.equal(tier4Json.party[4].mechanic, 'mega');
+  assert.equal(tier4Json.enemy.unlocks.enable_mega, true);
 });
 
 test('Piqing is gated behind the exact northwest map tile and hidden NPC record', async () => {
@@ -170,7 +195,7 @@ test('Piqing is gated behind the exact northwest map tile and hidden NPC record'
     path.resolve(ST_BRIDGE_ROOT, '../../ST/worldbook/piqing-hidden-encounter.json'),
     'utf8'
   ));
-  assert.deepEqual(worldbook.keys, ['崖邊似乎有人在這裡等待已久'], 'keyword-only worldbook trigger');
+  assert.deepEqual(worldbook.keys, ['崖邊似乎有人在這裡等待已久', '皮慶'], 'keyword trigger remains reusable after encounter');
   assert.equal(worldbook.constant, false);
   assert.equal(worldbook.extensions.exclude_recursion, true);
   assert.equal(worldbook.extensions.prevent_recursion, true);
@@ -180,7 +205,9 @@ test('Piqing is gated behind the exact northwest map tile and hidden NPC record'
   assert.ok(!worldbook.content.includes('PIQING_ELEGANT_ILLUSION'));
   assert.ok(!worldbook.content.includes('此遭遇只在這個點位出現'));
   assert.match(worldbook.content, /battle_type 必須是 "double"/);
-  assert.match(worldbook.content, /p2 訓練家：name「皮慶」、id「piqing」、type「trainer」、tier 4、difficulty「expert」/);
+  assert.match(worldbook.content, /p2 訓練家：name「皮慶」、id「piqing」、type「trainer」、difficulty「expert」、tier 3 或 4/);
+  assert.match(worldbook.content, /Tier 3 全隊 Lv\.75/);
+  assert.match(worldbook.content, /Tier 4（最高 Tier）全隊 Lv\.95/);
   assert.match(worldbook.content, /Zoroark 索羅亞克/);
   assert.match(worldbook.content, /shiny:true/);
   assert.match(worldbook.content, /mechanic "mega"/);
