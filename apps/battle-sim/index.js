@@ -685,15 +685,17 @@ function updateAllVisuals(forceSpriteAnim = false) {
     // 极巨化状态下不重新加载精灵图（保持 G-Max 图片）
     if (!p.isDynamaxed) {
         // 【Illusion/Imposter】支持显示伪装精灵图
+        const playerSpriteFolder = p.displayShiny ? 'ani-back-shiny' : 'ani-back';
         const playerSpriteUrl = p.displaySpriteId 
-            ? `https://play.pokemonshowdown.com/sprites/ani-back/${p.displaySpriteId}.gif`
+            ? `https://play.pokemonshowdown.com/sprites/${playerSpriteFolder}/${p.displaySpriteId}.gif`
             : p.getSprite(true);
         smartLoadSprite('player-sprite', playerSpriteUrl, playerAnim);
     }
     if (!e.isDynamaxed) {
-        // 【Illusion/Imposter】支持显示伪装精灵图
+        // 【Illusion/Imposter】支持显示伪装精灵图（使用目标外观，不继承 Zoroark 的闪光）
+        const enemySpriteFolder = e.displayShiny ? 'ani-shiny' : 'ani';
         const enemySpriteUrl = e.displaySpriteId 
-            ? `https://play.pokemonshowdown.com/sprites/ani/${e.displaySpriteId}.gif`
+            ? `https://play.pokemonshowdown.com/sprites/${enemySpriteFolder}/${e.displaySpriteId}.gif`
             : e.getSprite(false);
         smartLoadSprite('enemy-sprite', enemySpriteUrl, enemyAnim);
     }

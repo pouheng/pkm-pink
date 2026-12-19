@@ -35,7 +35,6 @@
       ability: 'Illusion',
       item: 'Life Orb',
       shiny: true,
-      isAce: true,
       moves: ['Night Daze', 'Flamethrower', 'Sludge Bomb', 'Nasty Plot']
     },
     {
@@ -55,6 +54,7 @@
       ability: 'Trace',
       item: 'Gardevoirite',
       mechanic: 'mega',
+      isAce: true,
       moves: ['Hyper Voice', 'Psychic', 'Moonblast', 'Protect']
     },
     {
@@ -85,7 +85,7 @@
   function buildPiqingLines() {
     return {
       start: '……你終於走到這裡了。不必在意我，我只是剛好路過——不過，既然你站在這裡，應該不是偶然。來吧，讓我看看你的覺悟。',
-      ace: '……去吧，索羅亞克。讓對手沉醉在優雅的幻覺裡。',
+      ace: '……去吧，沙奈朵。展現優雅的幻覺——Mega 進化吧。',
       win: '……看樣子，你還有很多成長的空間。不必再往前走了，這裡已經沒有你想找的東西。下次，再來吧，我會假裝沒看見你。',
       lose: '……原來如此。你還挺有意思的。看來，這不只是一次偶然的相遇。',
       escape: '……也罷。能走到這裡，已經很不容易了。就當作我們之間沒有發生過吧。'

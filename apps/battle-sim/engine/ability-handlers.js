@@ -1470,6 +1470,9 @@ export const AbilityHandlers = {
                 cnName: disguiseTarget.cnName,
                 types: disguiseTarget.types ? [...disguiseTarget.types] : null,
                 ability: disguiseTarget.ability || null,
+                item: disguiseTarget.item || null,
+                gender: disguiseTarget.gender || null,
+                shiny: !!disguiseTarget.shiny,
                 moves: disguiseTarget.moves ? disguiseTarget.moves.map(m => ({ ...m })) : null,
                 atk: disguiseTarget.atk,
                 def: disguiseTarget.def,
@@ -1483,12 +1486,13 @@ export const AbilityHandlers = {
             self.displayName = disguiseTarget.name;
             self.displayCnName = disguiseTarget.cnName;
             
-            // 复制精灵图 URL（用于 UI 显示）
-            const targetId = disguiseTarget.name.toLowerCase().replace(/[^a-z0-9-]/g, '');
+            // 复制精灵图 URL（用于 UI 显示）；使用目标本身的普通/闪光外观，而非 Zoroark 的 shiny 外观
+            const targetId = (typeof window !== 'undefined' && typeof window.resolveSpriteId === 'function')
+                ? window.resolveSpriteId(disguiseTarget.name)
+                : disguiseTarget.name.toLowerCase().replace(/[^a-z0-9-]/g, '');
             self.displaySpriteId = targetId;
-            if (disguiseTarget.spriteUrl) {
-                self.displaySpriteUrl = disguiseTarget.spriteUrl;
-            }
+            self.displayShiny = !!disguiseTarget.shiny;
+            self.displaySpriteUrl = disguiseTarget.getSprite ? disguiseTarget.getSprite(false) : null;
             
             console.log(`[ILLUSION] ${self.name} 伪装成了 ${disguiseTarget.name}`);
         },
@@ -1502,6 +1506,7 @@ export const AbilityHandlers = {
                 pokemon.displayCnName = null;
                 pokemon.displaySpriteUrl = null;
                 pokemon.displaySpriteId = null;
+                pokemon.displayShiny = null;
                 pokemon.illusionTarget = null;
                 
                 logs.push(`<b style="color:#8b5cf6">👻 幻觉破解！${fakeName} 的真身是 ${realName}！</b>`);
@@ -1520,6 +1525,7 @@ export const AbilityHandlers = {
             pokemon.displayCnName = null;
             pokemon.displaySpriteUrl = null;
             pokemon.displaySpriteId = null;
+            pokemon.displayShiny = null;
             pokemon.illusionTarget = null;
             console.log(`[ILLUSION] ${pokemon.name} 换下，幻觉状态重置`);
         }

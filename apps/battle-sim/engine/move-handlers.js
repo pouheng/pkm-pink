@@ -2406,6 +2406,7 @@ export const MoveHandlers = {
                 defender.displayCnName = null;
                 defender.displaySpriteUrl = null;
                 defender.displaySpriteId = null;
+                defender.displayShiny = null;
                 defender.illusionTarget = null;
                 logs.push(`<b style="color:#8b5cf6">👻 幻觉破解！${fakeName} 的真身是 ${defender.cnName}！</b>`);
                 if (typeof window !== 'undefined' && typeof window.updateBattleSprites === 'function') {

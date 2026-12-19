@@ -20,9 +20,9 @@
  * - 敵方 AI 不會主動換人，只在倒下後自動補位。
  */
 
-import { BattleState, getTypeEffectiveness } from '../engine/battle-engine.js?v=20261219-trainer-lines';
+import { BattleState, getTypeEffectiveness } from '../engine/battle-engine.js?v=20261219-illusion-ace';
 import { executePlayerTurn, executeEnemyTurn, getEndTurnStatusLogs } from './battle-turns.js';
-import { maybePlayEnemyAceLine } from './battle-switch.js?v=20261219-trainer-lines';
+import { maybePlayEnemyAceLine } from './battle-switch.js?v=20261219-illusion-ace';
 import { applyDamage } from './battle-damage.js';
 import { getAiAction } from '../engine/ai-engine.js';
 import {
@@ -126,10 +126,15 @@ function resetProtectFlags(pokemon) {
 
 function pokemonSnapshot(pokemon) {
     if (!pokemon) return null;
+    const illusion = pokemon.illusionActive && pokemon.illusionTarget ? pokemon.illusionTarget : null;
     return {
         name: pokemon.displayName || pokemon.name,
         cn: pokemon.displayCnName || pokemon.cnName || pokemon.name,
-        species: pokemon.name,
+        species: illusion ? illusion.name : pokemon.name,
+        displayName: illusion ? pokemon.displayName : null,
+        displaySpriteId: illusion ? (pokemon.displaySpriteId || null) : null,
+        displayShiny: illusion ? !!pokemon.displayShiny : null,
+        illusion: !!illusion,
         trainer: pokemon.trainerName || null,
         ally: !!pokemon.isAllyTeammate,
         level: pokemon.level,
@@ -138,8 +143,8 @@ function pokemonSnapshot(pokemon) {
         hpPct: pokemon.maxHp > 0 ? Math.round((pokemon.currHp / pokemon.maxHp) * 1000) / 10 : 0,
         status: pokemon.status || null,
         statusTurns: pokemon.statusTurns || 0,
-        ability: pokemon.ability || null,
-        item: pokemon.item || null,
+        ability: illusion?.ability || pokemon.ability || null,
+        item: illusion?.item || pokemon.item || null,
         types: Array.isArray(pokemon.types) ? [...pokemon.types] : [],
         boosts: { ...(pokemon.boosts || {}) },
         volatile: Object.keys(pokemon.volatile || {}),

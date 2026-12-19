@@ -16,7 +16,7 @@
  * 這裡只做「畫面 + 指令」，回合規則全部交給 doubles-engine.js。
  */
 
-import { DoublesBattle, isDoublesData } from './doubles-engine.js?v=20261219-trainer-lines';
+import { DoublesBattle, isDoublesData } from './doubles-engine.js?v=20261219-illusion-ace';
 
 const WEATHER_NAMES = {
     rain: '下雨',
@@ -376,6 +376,12 @@ function spriteUrlFor(side, index, isBack) {
             return back
                 ? rawPokemon.gmaxSpriteUrl.replace('/ani/', '/ani-back/')
                 : rawPokemon.gmaxSpriteUrl;
+        }
+        if (rawPokemon.illusionActive && rawPokemon.displaySpriteId) {
+            const folder = back
+                ? (rawPokemon.displayShiny ? 'ani-back-shiny' : 'ani-back')
+                : (rawPokemon.displayShiny ? 'ani-shiny' : 'ani');
+            return `https://play.pokemonshowdown.com/sprites/${folder}/${rawPokemon.displaySpriteId}.gif`;
         }
         const url = rawPokemon.getSprite(back) || '';
         // Showdown 的喷火龙／超梦双 Mega 文件名是 charizard-megax.gif，
