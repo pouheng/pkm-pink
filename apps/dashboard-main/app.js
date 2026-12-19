@@ -1759,8 +1759,9 @@ async function handleMapJourneyConfirm(data) {
     const noticeTitle = data?.noticeTitle || 'JOURNEY READY';
     const noticeMessage = data?.noticeMessage || '旅途提示已写入酒馆输入栏';
     try {
+        let environmentResult = null;
         if (typeof location.x === 'number' && typeof location.y === 'number') {
-            await requestMapEnvironmentUpdate({
+            environmentResult = await requestMapEnvironmentUpdate({
                 x: location.x,
                 y: location.y,
                 region: location.region || getRegionByCoords(location.x, location.y)
@@ -1774,7 +1775,10 @@ async function handleMapJourneyConfirm(data) {
             showDashboardNotice('HIDDEN ENCOUNTER', '西北角的遭遇提示已寫入酒館輸入欄', true);
             return;
         }
-        await postTavernInput(inputText, { source });
+        const promptText = environmentResult && environmentResult.state && window.PKMMapRelocationPokemon
+            ? window.PKMMapRelocationPokemon.mergeDestinationPokemonSection(inputText, environmentResult.state, location)
+            : inputText;
+        await postTavernInput(promptText, { source });
         showDashboardNotice(noticeTitle, noticeMessage, true);
     } catch (error) {
         console.error('[PKM] 旅途写入失败:', error);
