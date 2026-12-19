@@ -632,4 +632,10 @@ test('super training preview HTML keeps its inline script valid and integration 
   assert.match(html, /window\.SuperTrainingPreview\s*=/);
   assert.match(html, /window\.dispatchEvent\(new CustomEvent\('super-training-result'/);
   assert.match(html, /window\.parent\.postMessage\(\{\s*type:\s*'super-training-result'/);
+  assert.match(html, /IS_EMBEDDED/);
+  assert.match(html, /訓練結果已連動戰術背包，結算後寫入存檔/);
+  assert.doesNotMatch(html, /SUPER TRAINING PREVIEW/);
+  const bagSource = await readFile(path.resolve(ST_BRIDGE_ROOT, '../shared/dashboard/bag-manager.js'), 'utf8');
+  assert.match(bagSource, /data-super-train="' \+\s*stat \+ '">訓練<\/button>/);
+  assert.doesNotMatch(bagSource, /XY 超級訓練/);
 });

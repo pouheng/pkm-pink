@@ -995,6 +995,8 @@ test('super training iframe applies results, enforces caps and ignores stray mes
   });
   h.open();
   h.click(h.buttonTarget('data-tab', 'training'));
+  assert.ok(h.html.includes('data-super-train="atk">訓練</button>'));
+  assert.ok(!h.html.includes('XY 超級訓練'));
 
   h.postWindowMessage({ type: 'super-training-result', detail: { stat: 'atk', gained: 50, score: 1 } });
   assert.ok(!h.html.includes('待結算變更'), 'message without open frame is ignored');

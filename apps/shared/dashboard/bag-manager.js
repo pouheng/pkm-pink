@@ -1249,7 +1249,7 @@
             wrap.innerHTML = '<div class="pkm-bag-minigame-box">' +
                 '<button type="button" class="pkm-bag-minigame-close" data-close-minigame="1">關閉</button>' +
                 '<iframe id="pkm-super-training-frame" src="../shared/minigames/super-training.html?stat=' +
-                encodeURIComponent(stat) + '" title="XY 超級訓練"></iframe></div>';
+                encodeURIComponent(stat) + '&v=20261219-training-1" title="訓練"></iframe></div>';
             wrap.addEventListener('click', function (event) {
                 if (event.target === wrap) closeMiniGame();
                 if (event.target && event.target.closest && event.target.closest('[data-close-minigame]')) {
@@ -1280,10 +1280,10 @@
             var applied = applyEvDelta(ref.pkm, stat, gained);
             closeMiniGame();
             if (applied > 0) {
-                notify('超級訓練完成：' + displayPkmName(ref.pkm) + ' ' + STAT_LABELS[stat] + ' EV +' + applied +
+                notify('訓練完成：' + displayPkmName(ref.pkm) + ' ' + STAT_LABELS[stat] + ' EV +' + applied +
                     '（總分 ' + (Number(detail.score) || 0) + '）。', 'success');
             } else {
-                notify('超級訓練完成，但 ' + STAT_LABELS[stat] + ' EV 已達上限，未增加。', 'warning');
+                notify('訓練完成，但 ' + STAT_LABELS[stat] + ' EV 已達上限，未增加。', 'warning');
             }
             render();
         }
@@ -1698,7 +1698,7 @@
                     '<span class="pkm-bag-ev-val">' + val + '/252</span>' +
                     '</div>' +
                     '<div class="pkm-bag-ev-tools"><button type="button" class="pkm-bag-mini-btn primary" data-super-train="' +
-                    stat + '">XY 超級訓練</button>' + toolHtml.join('') + '</div>';
+                    stat + '">訓練</button>' + toolHtml.join('') + '</div>';
             }).join('');
             var total = totalEvs(ref.pkm);
             var ivHtml = STAT_KEYS.map(function (stat) {
@@ -1737,7 +1737,7 @@
                 '<div class="pkm-bag-train-panel">' +
                 '<div class="pkm-bag-card">' +
                 '<h4>' + escapeHtml(displayPkmName(ref.pkm)) + ' · 努力值 EVs <small style="font-weight:600;color:#6e8b98">' + total + ' / 510</small></h4>' +
-                '<p>單項上限 252、六項總和上限 510。可使用背包中的努力值藥劑／羽毛／降努力值樹果，或遊玩 XY 超級訓練踢球小遊戲直接增加努力值。</p>' +
+                '<p>單項上限 252、六項總和上限 510。可使用背包中的努力值藥劑／羽毛／降努力值樹果，或遊玩訓練踢球小遊戲直接增加努力值。</p>' +
                 evRows +
                 '</div>' +
                 '<div class="pkm-bag-card">' +

@@ -635,7 +635,7 @@ h1 em{font-style:italic; color:var(--teal-d)}
       </div>
     </aside>
   </main>
-  <div class="foot-note"><b>PKM PINK</b> · SUPER TRAINING PREVIEW · 本頁僅為本機預覽，不會寫入存檔</div>
+  <div class="foot-note" id="footNote"><b>PKM PINK</b> · SUPER TRAINING · 從戰術背包的訓練按鈕開啟時，結果會在結算後寫入存檔</div>
 </div>
 
 <script>
@@ -643,6 +643,10 @@ h1 em{font-style:italic; color:var(--teal-d)}
   'use strict';
 
   /* ================= Constants & state ================= */
+  const IS_EMBEDDED = (() => {
+    try { return Boolean(window.parent && window.parent !== window); }
+    catch (_) { return false; }
+  })();
   const SHOTS = 5;
   const STAT_MAX = 252;
   const TOTAL_MAX = 510;
@@ -697,7 +701,7 @@ h1 em{font-style:italic; color:var(--teal-d)}
   let burstRaf = 0;
 
   const el = {};
-  ['arena','layout','totalCard','totalEvNum','totalEvBar','targetGroup','targetAura','targetOuter','targetMid',
+  ['footNote','arena','layout','totalCard','totalEvNum','totalEvBar','targetGroup','targetAura','targetOuter','targetMid',
    'targetCore','targetCross','goalieRig','aimMarker','aimHead','aimFoot','aimDot','burst','ballGroup',
    'ballSpin','ballPatch','ballArc','shotNow','comboPill','comboNum','phaseChip','shotDots','toast',
    'toastTitle','toastSub','toastGain','summary','summaryBadge','summaryStatName','summaryStatEn',
@@ -718,7 +722,7 @@ h1 em{font-style:italic; color:var(--teal-d)}
   const getStat = id => STAT_MAP[id] || STATS[0];
   const isRoundOver = () => state.shot + 1 >= SHOTS || capacity(state.selected) <= 0;
 
-  /* ================= Public preview hook =================
+  /* ================= Result hook (iframe -> tactical bag) =================
      gained = EV actually applied this round (after 252 / 510 caps)
      score  = performance score (PERFECT 300, GREAT 200, GOOD 120, sweet +60, combo +40 each) */
   window.SuperTrainingPreview = {
@@ -1364,7 +1368,9 @@ h1 em{font-style:italic; color:var(--teal-d)}
     else if (cap <= 0) notes.push(stat.name + ' 努力值已達上限 252，請更換其他項目。');
     if (state.overflowed) notes.push('部分獎勵 EV 因努力值上限而未計入。');
     if (played < SHOTS && cap <= 0) notes.push('已達上限，本回合提前結束（共射 ' + played + ' 球）。');
-    if (!notes.length) notes.push('努力值已寫入本頁預覽狀態（不會寫入存檔）。');
+    if (!notes.length) notes.push(IS_EMBEDDED
+      ? '努力值已回傳戰術背包，記得結算以寫入存檔。'
+      : '目前是獨立預覽，請從戰術背包的訓練按鈕開啟才能寫入存檔。');
     note = notes.join(' ');
     el.summaryNote.textContent = note;
     el.summaryNote.classList.toggle('warn', cap <= 0 || state.overflowed);
@@ -1454,6 +1460,11 @@ h1 em{font-style:italic; color:var(--teal-d)}
   });
 
   /* ================= Init ================= */
+  if (el.footNote) {
+    el.footNote.textContent = IS_EMBEDDED
+      ? 'PKM PINK · SUPER TRAINING · 訓練結果已連動戰術背包，結算後寫入存檔'
+      : 'PKM PINK · SUPER TRAINING · 請從戰術背包的訓練按鈕開啟，結果才能寫入存檔';
+  }
   buildStatCards();
   resetScene();
   renderAll();
