@@ -21,7 +21,23 @@ DashboardBoxManager.install({
     product: 'dashboard-universal',
     getDb: () => db,
     boxInputSource: 'dashboard-universal:box',
-    getZoneName: (state) => ZoneDB[(state.world?.location || 'Z')]?.label || '未知区域'
+    getZoneName: (state) => ZoneDB[(state.world?.location || 'Z')]?.label || '未知区域',
+    beforeRender: async ({ db: state }) => {
+        const signal = window.PKMCloudBoxSignal;
+        if (!signal) return { isLocked: false, signalStatus: null, overlayHtml: '' };
+        await signal.ensureLoaded();
+        const locData = state?.world_state?.location || state?.world?.location;
+        const playerX = locData?.x ?? 0;
+        const playerY = locData?.y ?? 0;
+        const signalStatus = signal.getStatus(playerX, playerY);
+        const isLocked = !signalStatus.covered;
+        if (!isLocked) return { isLocked, signalStatus, overlayHtml: '' };
+        return {
+            isLocked,
+            signalStatus,
+            overlayHtml: signal.buildOfflineOverlay(signalStatus, playerX, playerY)
+        };
+    }
 });
 DashboardPartyRenderer.install({
     product: 'dashboard-universal',

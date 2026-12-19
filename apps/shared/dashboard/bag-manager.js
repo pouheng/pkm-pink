@@ -690,6 +690,7 @@
 
         /* ---------------- Inventory actions ---------------- */
         function equipItem(itemKey, loc, key) {
+            if (cloudBoxLocBlocked(loc)) return;
             var pkm = getMonAt(loc, key);
             if (!pkm || !pkm.name) { notify('請選擇一隻寶可夢。', 'warning'); return; }
             var id = itemId(itemKey);
@@ -721,6 +722,7 @@
         }
 
         function unequipItem(loc, key) {
+            if (cloudBoxLocBlocked(loc)) return;
             var pkm = getMonAt(loc, key);
             if (!pkm || !pkm.name || !pkm.item) { notify('這隻寶可夢沒有持有物。', 'info'); return; }
             var id = itemId(pkm.item);
@@ -737,6 +739,11 @@
         }
 
         function swapHeld(fromLoc, fromKey, toLoc, toKey) {
+            if (fromLoc !== toLoc || fromKey !== toKey) {
+                if (fromLoc === 'box' || toLoc === 'box') {
+                    if (cloudBoxUnavailable()) return;
+                }
+            }
             if (fromLoc === toLoc && fromKey === toKey) { ui.selection = null; render(); return; }
             var from = getMonAt(fromLoc, fromKey);
             var to = getMonAt(toLoc, toKey);
@@ -753,6 +760,11 @@
         }
 
         function swapPokemon(fromLoc, fromKey, toLoc, toKey) {
+            if (fromLoc !== toLoc || fromKey !== toKey) {
+                if (fromLoc === 'box' || toLoc === 'box') {
+                    if (cloudBoxUnavailable()) return;
+                }
+            }
             if (fromLoc === toLoc && fromKey === toKey) { ui.selection = null; render(); return; }
             var from = getMonAt(fromLoc, fromKey);
             var to = getMonAt(toLoc, toKey);
@@ -808,6 +820,7 @@
         }
 
         function selectHeld(loc, key) {
+            if (cloudBoxLocBlocked(loc)) return;
             var pkm = getMonAt(loc, key);
             if (!pkm || !pkm.item) return;
             if (ui.selection && ui.selection.kind === 'bag') {
@@ -830,6 +843,7 @@
         }
 
         function clickMonCard(loc, key) {
+            if (cloudBoxLocBlocked(loc)) return;
             var pkm = getMonAt(loc, key);
             if (ui.selection && ui.selection.kind === 'bag') {
                 equipItem(ui.selection.itemId, loc, key);
@@ -902,6 +916,53 @@
             return { x: x, y: y };
         }
 
+        var cloudSignalWaitStarted = false;
+
+        function cloudSignalApi() {
+            return root.PKMCloudBoxSignal || null;
+        }
+
+        function ensureCloudSignalLoaded() {
+            var api = cloudSignalApi();
+            if (!api || typeof api.ensureLoaded !== 'function' || api.isLoaded()) return;
+            if (cloudSignalWaitStarted) return;
+            cloudSignalWaitStarted = true;
+            Promise.resolve(api.ensureLoaded()).then(function () {
+                cloudSignalWaitStarted = false;
+                if (ui.open && ui.tab === 'inventory') render();
+            }).catch(function () {
+                cloudSignalWaitStarted = false;
+            });
+        }
+
+        function getCloudBoxSignal() {
+            var api = cloudSignalApi();
+            if (!api || typeof api.getStatusForDb !== 'function') {
+                return { covered: true, reason: 'NO_PROVIDER' };
+            }
+            ensureCloudSignalLoaded();
+            return api.getStatusForDb(getDb());
+        }
+
+        function isCloudBoxLocked() {
+            var status = getCloudBoxSignal();
+            return Boolean(status && status.covered === false);
+        }
+
+        function cloudBoxUnavailable() {
+            if (!isCloudBoxLocked()) return false;
+            var status = getCloudBoxSignal();
+            notify(status && status.reason === 'LOADING'
+                ? '正在連線 Box-Link 訊號，請稍候再操作雲端盒子。'
+                : '目前不在 Box-Link 訊號範圍內，無法存取雲端盒子。', 'warning');
+            return true;
+        }
+
+        function cloudBoxLocBlocked(loc) {
+            if (loc !== 'box') return false;
+            return cloudBoxUnavailable();
+        }
+
         /* ---------------- Trades ---------------- */
         function utf8ToB64(str) {
             return btoa(unescape(encodeURIComponent(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
@@ -928,6 +989,7 @@
             var value = select ? select.value : ui.tradeOfferKey;
             if (!value) { notify('請先選擇要交換出去的寶可夢。', 'warning'); return; }
             var parts = value.split('|');
+            if (cloudBoxLocBlocked(parts[0])) return;
             var pkm = getMonAt(parts[0], parts[1]);
             if (!pkm || !pkm.name) { notify('選擇的位置是空的。', 'warning'); return; }
             var db = getDb();
@@ -983,6 +1045,7 @@
             var parts = offerValue.split('|');
             var loc = parts[0];
             var key = parts[1];
+            if (cloudBoxLocBlocked(loc)) return;
             var mine = getMonAt(loc, key);
             if (!mine || !mine.name) { notify('要交換出去的位置是空的。', 'warning'); return; }
             var incoming = clone(payload.offer);
@@ -1006,10 +1069,12 @@
             var parts = value.split('|');
             var loc = parts[0];
             var key = parts[1];
+            if (cloudBoxLocBlocked(loc)) return;
             var mine = getMonAt(loc, key);
             if (!mine || !mine.name) { notify('選擇的位置是空的。', 'warning'); return; }
             ensurePokedexLoaded().then(function () {
                 if (!draft) return;
+                if (loc === 'box' && isCloudBoxLocked()) return;
                 var current = getMonAt(loc, key);
                 if (!current || !current.name || current !== mine) return;
                 var dexEntry = pickRandomSpecies(current.species || current.name);
@@ -1028,6 +1093,7 @@
         /* ---------------- Training ---------------- */
         function selectedMonRef() {
             if (!draft || !ui.selectedMon) return null;
+            if (ui.selectedMon.loc === 'box' && isCloudBoxLocked()) return null;
             var pkm = getMonAt(ui.selectedMon.loc, ui.selectedMon.key);
             if (pkm && pkm.name) return { loc: ui.selectedMon.loc, key: ui.selectedMon.key, pkm: pkm };
             return null;
@@ -1275,6 +1341,7 @@
                     '</span><button type="button" class="pkm-bag-mini-btn" data-clear-selection="1">取消選取</button></div>';
             }
             if (sel.kind === 'held') {
+                if (sel.loc === 'box' && isCloudBoxLocked()) return '';
                 var heldMon = getMonAt(sel.loc, sel.key);
                 if (!heldMon || !heldMon.item) return '';
                 var heldText = '<b>已選取持有物：' + escapeHtml(itemDisplayName(heldMon.item)) + '（' +
@@ -1283,6 +1350,7 @@
                     '</span><button type="button" class="pkm-bag-mini-btn" data-clear-selection="1">取消選取</button></div>';
             }
             if (sel.kind === 'mon') {
+                if (sel.loc === 'box' && isCloudBoxLocked()) return '';
                 var moveMon = getMonAt(sel.loc, sel.key);
                 if (!moveMon || !moveMon.name) return '';
                 var monText = '<b>已選取寶可夢：' + escapeHtml(displayPkmName(moveMon)) +
@@ -1296,6 +1364,13 @@
         function renderInventory() {
             var work = draft.work;
             var invPanel = ui.invPanel === 'box' || ui.invPanel === 'bag' ? ui.invPanel : 'party';
+            var signalStatus = getCloudBoxSignal();
+            var boxLocked = Boolean(signalStatus && signalStatus.covered === false);
+            var boxLoading = boxLocked && signalStatus.reason === 'LOADING';
+            var currentDb = getDb();
+            var signalCoords = cloudSignalApi() && typeof cloudSignalApi().getDbLocation === 'function'
+                ? cloudSignalApi().getDbLocation(currentDb)
+                : (getLocationCoords(currentDb) || { x: 0, y: 0 });
             var partyHtml = '';
             var partyCount = 0;
             for (var i = 1; i <= 6; i += 1) {
@@ -1306,23 +1381,30 @@
             var boxKeys = Object.keys(work.box).filter(function (k) {
                 return work.box[k] && work.box[k].name;
             }).sort();
-            // Show a few trailing empty slots to make drop targets obvious.
             var boxHtml = '';
-            boxKeys.forEach(function (k, idx) {
-                boxHtml += renderMonCard('box', k, work.box[k], 'BOX ' + (idx + 1));
-            });
-            if (!boxKeys.length) {
-                boxHtml = '<div class="pkm-bag-empty-text">雲端盒子目前沒有寶可夢<br>可把隊伍寶可夢拖曳到下方空位，或透過交換放入</div>';
-            }
-            var maxBoxIndex = 0;
-            boxKeys.forEach(function (k) {
-                var m = k.match(/^storage_(\d+)$/i);
-                if (m) maxBoxIndex = Math.max(maxBoxIndex, Number(m[1]));
-            });
-            var emptyBoxCount = Math.min(6, Math.max(0, 30 - boxKeys.length));
-            for (var e = 1; e <= emptyBoxCount; e += 1) {
-                var emptyKey = 'storage_' + String(maxBoxIndex + e).padStart(2, '0');
-                boxHtml += renderMonCard('box', emptyKey, null, 'BOX ' + (boxKeys.length + e));
+            if (boxLocked) {
+                var api = cloudSignalApi();
+                boxHtml = api && typeof api.buildBagOfflineNotice === 'function'
+                    ? api.buildBagOfflineNotice(signalStatus, signalCoords.x, signalCoords.y)
+                    : '<div class="pkm-bag-box-offline" data-box-offline="1"><strong>Box-Link 訊號中斷</strong><span>目前無法存取雲端盒子。</span></div>';
+            } else {
+                // Show a few trailing empty slots to make drop targets obvious.
+                boxKeys.forEach(function (k, idx) {
+                    boxHtml += renderMonCard('box', k, work.box[k], 'BOX ' + (idx + 1));
+                });
+                if (!boxKeys.length) {
+                    boxHtml = '<div class="pkm-bag-empty-text">雲端盒子目前沒有寶可夢<br>可把隊伍寶可夢拖曳到下方空位，或透過交換放入</div>';
+                }
+                var maxBoxIndex = 0;
+                boxKeys.forEach(function (k) {
+                    var m = k.match(/^storage_(\d+)$/i);
+                    if (m) maxBoxIndex = Math.max(maxBoxIndex, Number(m[1]));
+                });
+                var emptyBoxCount = Math.min(6, Math.max(0, 30 - boxKeys.length));
+                for (var e = 1; e <= emptyBoxCount; e += 1) {
+                    var emptyKey = 'storage_' + String(maxBoxIndex + e).padStart(2, '0');
+                    boxHtml += renderMonCard('box', emptyKey, null, 'BOX ' + (boxKeys.length + e));
+                }
             }
             var bagIds = Object.keys(work.bag).filter(function (id) { return work.bag[id] > 0; }).sort(function (a, b) {
                 var catOrder = { held: 0, berry: 1, ball: 2, ev: 3, crown: 4, ability: 5, mint: 6, pp: 7, medicine: 8 };
@@ -1347,7 +1429,7 @@
 
             var invTabs = [
                 ['party', '隊伍', partyCount],
-                ['box', '盒子', boxKeys.length],
+                ['box', '盒子', boxLocked ? '離線' : boxKeys.length],
                 ['bag', '背包', bagIds.length]
             ].map(function (t) {
                 return '<button type="button" class="pkm-bag-inv-tab' + (invPanel === t[0] ? ' active' : '') +
@@ -1368,8 +1450,10 @@
                 '</section>' +
                 '<section class="pkm-bag-inv-panel pkm-bag-inv-box' + (invPanel === 'box' ? ' mobile-active' : '') +
                 '" data-inv-panel="box">' +
-                '<div class="pkm-bag-section-head"><h4>雲端盒子 / BOX</h4><small>' + boxKeys.length +
-                ' 隻 · 同樣可整理持有物與培育</small></div>' +
+                '<div class="pkm-bag-section-head"><h4>雲端盒子 / BOX</h4><small>' +
+                (boxLocked
+                    ? (boxLoading ? '正在連線 Box-Link…' : 'Box-Link 訊號中斷 · 無法存取雲端盒子')
+                    : (boxKeys.length + ' 隻 · 同樣可整理持有物與培育')) + '</small></div>' +
                 '<div class="pkm-bag-inv-scroll"><div class="pkm-bag-box-grid">' + boxHtml + '</div></div>' +
                 '</section>' +
                 '<section class="pkm-bag-inv-panel pkm-bag-inv-bag' + (invPanel === 'bag' ? ' mobile-active' : '') +
@@ -1463,14 +1547,16 @@
                         ' · ' + escapeHtml(displayPkmName(pkm)) + ' Lv.' + (pkm.lv || '?') + '</option>');
                 }
             }
-            Object.keys(work.box).sort().forEach(function (k, idx) {
-                var pkm = work.box[k];
-                if (pkm && pkm.name) {
-                    var val = 'box|' + k;
-                    options.push('<option value="' + val + '"' + (selected === val ? ' selected' : '') + '>BOX ' + (idx + 1) +
-                        ' · ' + escapeHtml(displayPkmName(pkm)) + ' Lv.' + (pkm.lv || '?') + '</option>');
-                }
-            });
+            if (!isCloudBoxLocked()) {
+                Object.keys(work.box).sort().forEach(function (k, idx) {
+                    var pkm = work.box[k];
+                    if (pkm && pkm.name) {
+                        var val = 'box|' + k;
+                        options.push('<option value="' + val + '"' + (selected === val ? ' selected' : '') + '>BOX ' + (idx + 1) +
+                            ' · ' + escapeHtml(displayPkmName(pkm)) + ' Lv.' + (pkm.lv || '?') + '</option>');
+                    }
+                });
+            }
             if (options.length === (includeEmpty ? 1 : 0)) {
                 options.push('<option value="">沒有可選擇的寶可夢</option>');
             }
@@ -1488,7 +1574,11 @@
             var pasteText = ui.tradePaste || '';
             var codeReadonly = codeText ? '' : ' readonly';
             var copyBtn = '<button type="button" class="pkm-bag-btn alt" data-copy-code="1"' + (codeText ? '' : ' disabled') + '>複製</button>';
+            var boxOfflineHint = isCloudBoxLocked()
+                ? '<p class="pkm-bag-hint">目前不在 Box-Link 訊號範圍內，雲端盒子暫時無法用於交換；隊伍寶可夢仍可交換。</p>'
+                : '';
             return renderPendingBanner(computeDiff()) +
+                boxOfflineHint +
                 '<p class="pkm-bag-hint">奇蹟交換可隨時進行，會用一隻隨機寶可夢替換你選定的寶可夢；朋友交換採交換代碼（非同步）：上方產生並複製你的代碼傳給朋友，朋友把代碼貼到下方即可完成交換。</p>' +
                 '<div class="pkm-bag-trade-grid">' +
                 '<div class="pkm-bag-card">' +
@@ -1515,13 +1605,15 @@
 
         function renderTraining() {
             var work = draft.work;
+            var boxLocked = isCloudBoxLocked();
+            if (ui.selectedMon && ui.selectedMon.loc === 'box' && boxLocked) ui.selectedMon = null;
             if (!ui.selectedMon) {
                 for (var i = 1; i <= 6 && !ui.selectedMon; i += 1) {
                     if (work.party['slot' + i] && work.party['slot' + i].name) {
                         ui.selectedMon = { loc: 'party', key: 'slot' + i };
                     }
                 }
-                if (!ui.selectedMon) {
+                if (!ui.selectedMon && !boxLocked) {
                     var firstBox = Object.keys(work.box).sort()[0];
                     if (firstBox) ui.selectedMon = { loc: 'box', key: firstBox };
                 }
@@ -1537,17 +1629,23 @@
                         escapeHtml(displayPkmName(p)) + '</button>';
                 }
             }
-            Object.keys(work.box).sort().forEach(function (k) {
-                var p = work.box[k];
-                if (!p || !p.name) return;
-                var active = ui.selectedMon && ui.selectedMon.loc === 'box' && ui.selectedMon.key === k;
-                selectorHtml += '<button type="button" class="pkm-bag-train-chip' + (active ? ' active' : '') +
-                    '" data-train-mon="box|' + k + '"><img src="' + escapeHtml(spriteUrl(p)) + '" alt="" />' +
-                    escapeHtml(displayPkmName(p)) + '</button>';
-            });
+            if (!boxLocked) {
+                Object.keys(work.box).sort().forEach(function (k) {
+                    var p = work.box[k];
+                    if (!p || !p.name) return;
+                    var active = ui.selectedMon && ui.selectedMon.loc === 'box' && ui.selectedMon.key === k;
+                    selectorHtml += '<button type="button" class="pkm-bag-train-chip' + (active ? ' active' : '') +
+                        '" data-train-mon="box|' + k + '"><img src="' + escapeHtml(spriteUrl(p)) + '" alt="" />' +
+                        escapeHtml(displayPkmName(p)) + '</button>';
+                });
+            }
             if (!selectorHtml) selectorHtml = '<div class="pkm-bag-empty-text">沒有可培育的寶可夢。</div>';
+            var trainingBoxHint = boxLocked
+                ? '<p class="pkm-bag-hint">目前不在 Box-Link 訊號範圍內，雲端盒子暫時無法用於培育；隊伍寶可夢仍可培育。</p>'
+                : '';
             if (!ref) {
                 return renderPendingBanner(computeDiff()) +
+                    trainingBoxHint +
                     '<div class="pkm-bag-train-selector">' + selectorHtml + '</div>' +
                     '<div class="pkm-bag-empty-text">請選擇要培育的寶可夢。</div>';
             }
@@ -1609,6 +1707,7 @@
                 abilityHtml += '<button type="button" class="pkm-bag-btn alt" data-use-ability="patch">特性膏藥 ×' + bagCount('abilitypatch') + '</button>';
             }
             return renderPendingBanner(computeDiff()) +
+                trainingBoxHint +
                 '<div class="pkm-bag-train-selector">' + selectorHtml + '</div>' +
                 '<div class="pkm-bag-train-panel">' +
                 '<div class="pkm-bag-card">' +
@@ -1733,8 +1832,11 @@
             if (train) {
                 event.stopPropagation();
                 var parts = String(train.getAttribute('data-train-mon') || '').split('|');
-                if (parts.length === 2 && getMonAt(parts[0], parts[1])?.name) {
-                    ui.selectedMon = { loc: parts[0], key: parts[1] };
+                if (parts.length === 2) {
+                    if (cloudBoxLocBlocked(parts[0])) return;
+                    if (getMonAt(parts[0], parts[1])?.name) {
+                        ui.selectedMon = { loc: parts[0], key: parts[1] };
+                    }
                 }
                 ui.tab = 'training';
                 render();

@@ -609,6 +609,120 @@ test('mobile tab flow keeps selection and cancel clears held selection without c
   assert.equal(payload.partySlots[0].item, 'Leftovers');
 });
 
+test('tactical bag locks cloud box interactions when outside Box-Link signal coverage', async () => {
+  const h = createBagHarness({
+    db: makeTestDb({
+      location: { x: 20, y: 20 },
+      party: { 1: makeTestPokemon('Bulbasaur', 1) },
+      box: { storage_01: makeTestPokemon('Pidgey', 0, { slot: undefined, isLead: false }) },
+      items: { leftovers: 1 }
+    })
+  });
+  h.setSignalTerminals([]);
+  h.open();
+
+  assert.ok(h.html.includes('pkm-bag-box-offline'));
+  assert.ok(h.html.includes('SIGNAL LOST'));
+  assert.ok(h.html.includes('雲端盒子暫時無法存取'));
+  assert.ok(!h.html.includes('data-mon-loc="box"'), 'cloud box slots are hidden while offline');
+  assert.ok(h.html.includes('data-mon-loc="party"'), 'party remains usable');
+  assert.ok(h.html.includes('data-inv-switch="box">盒子 <b>離線</b>'));
+
+  h.click(h.monCardTarget('box', 'storage_01'));
+  assert.equal(h.lastNotice().type, 'warning');
+  assert.ok(h.lastNotice().message.includes('不在 Box-Link 訊號範圍內'));
+
+  h.click(h.bagItemTarget('leftovers'));
+  h.click(h.monCardTarget('box', 'storage_01'));
+  assert.equal(h.lastNotice().type, 'warning');
+  assert.ok(!h.html.includes('待結算變更'), 'cannot equip an item into a boxed pokemon while offline');
+
+  h.click(h.buttonTarget('data-clear-selection', '1'));
+  h.clearNotices();
+  const transfer = h.dragStart(h.bagItemTarget('leftovers'));
+  h.drop(h.monCardTarget('box', 'storage_01'), transfer);
+  assert.equal(h.lastNotice().type, 'warning');
+  assert.ok(!h.html.includes('待結算變更'), 'drag/drop to box is rejected while offline');
+
+  h.click(h.buttonTarget('data-tab', 'training'));
+  assert.ok(h.html.includes('雲端盒子暫時無法用於培育'));
+  assert.ok(!h.html.includes('data-train-mon="box|storage_01"'));
+  assert.ok(h.html.includes('data-train-mon="party|slot1"'));
+
+  h.click(h.buttonTarget('data-tab', 'trade'));
+  assert.ok(h.html.includes('雲端盒子暫時無法用於交換'));
+  assert.ok(!h.html.includes('value="box|storage_01"'));
+  assert.ok(h.html.includes('value="party|slot1"'));
+
+  await h.settleAndWait();
+  assert.equal(h.actions.length, 0);
+  assert.equal(h.tavernInputs.length, 0);
+});
+
+test('cloud box coverage follows PC terminals, Z zone and refreshes after moving', async () => {
+  const terminal = { gx: 0, gy: 0, x: 10, y: -10, region: 'N' };
+  const h = createBagHarness({
+    db: makeTestDb({
+      location: { x: 14, y: -10 },
+      party: { 1: makeTestPokemon('Bulbasaur', 1) },
+      box: { storage_01: makeTestPokemon('Pidgey', 0, { slot: undefined, isLead: false }) }
+    })
+  });
+  h.setSignalTerminals([terminal]);
+  h.open();
+  assert.ok(h.html.includes('pkm-bag-box-offline'));
+  assert.ok(h.html.includes('最近訊號塔：[10, -10]（1.6 km）'));
+  assert.ok(h.html.includes('訊號覆蓋半徑：1.2 km'));
+
+  h.db.world.location = { x: 10, y: -10 };
+  h.context.refreshTacticalBag();
+  assert.ok(!h.html.includes('pkm-bag-box-offline'));
+  assert.ok(h.html.includes('data-mon-loc="box"'));
+  assert.ok(h.html.includes('Pidgey'));
+
+  h.db.world.location = { x: 30, y: 30 };
+  h.context.refreshTacticalBag();
+  assert.ok(h.html.includes('pkm-bag-box-offline'));
+  assert.ok(!h.html.includes('data-mon-loc="box"'));
+
+  const z = createBagHarness({
+    db: makeTestDb({
+      location: { x: 0, y: 0 },
+      box: { storage_01: makeTestPokemon('Pidgey', 0, { slot: undefined, isLead: false }) }
+    })
+  });
+  z.setSignalTerminals([]);
+  z.open();
+  assert.ok(!z.html.includes('pkm-bag-box-offline'), 'Z zone has full Box-Link coverage');
+  assert.ok(z.html.includes('data-mon-loc="box"'));
+});
+
+test('cloud box shows a loading state until terminal map data resolves', async () => {
+  const mapData = {
+    levels: [{
+      layerInstances: [{
+        __type: 'Entities',
+        entityInstances: [{ __identifier: 'PC_Terminal', __worldX: 720, __worldY: 96 }]
+      }]
+    }]
+  };
+  const h = createBagHarness({
+    db: makeTestDb({
+      location: { x: 20, y: 20 },
+      party: { 1: makeTestPokemon('Bulbasaur', 1) },
+      box: { storage_01: makeTestPokemon('Pidgey', 0, { slot: undefined, isLead: false }) }
+    }),
+    fetch: async () => ({ ok: true, json: async () => mapData })
+  });
+  h.open();
+  assert.ok(h.html.includes('正在連線 Box-Link'));
+  assert.ok(!h.html.includes('data-mon-loc="box"'));
+  await h.flushMicrotasks(40);
+  assert.ok(!h.html.includes('pkm-bag-box-offline'));
+  assert.ok(h.html.includes('data-mon-loc="box"'));
+  assert.ok(h.html.includes('Pidgey'));
+});
+
 test('EV vitamins, feathers and berries obey per-stat and total caps', async () => {
   const h = createBagHarness({
     db: makeTestDb({

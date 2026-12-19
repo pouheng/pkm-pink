@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = path.resolve(HERE, '../../..');
 const BAG_CATALOG_SOURCE = readFileSync(path.join(APP_ROOT, 'st-bridge/packs/pkm-common/bag-catalog.js'), 'utf8');
+const CLOUD_BOX_SIGNAL_SOURCE = readFileSync(path.join(APP_ROOT, 'shared/dashboard/cloud-box-signal.js'), 'utf8');
 const BAG_MANAGER_SOURCE = readFileSync(path.join(APP_ROOT, 'shared/dashboard/bag-manager.js'), 'utf8');
 
 export function clone(value) {
@@ -343,6 +344,7 @@ export function createBagHarness(options = {}) {
       return { ok: true };
     }
   };
+  if (typeof options.fetch === 'function') sandbox.fetch = options.fetch;
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
   sandbox.self = sandbox;
@@ -355,6 +357,7 @@ export function createBagHarness(options = {}) {
   const context = vm.createContext(sandbox);
   vm.runInContext('Math.random = function () { return globalThis.__testRandom(); };', context);
   new vm.Script(BAG_CATALOG_SOURCE, { filename: 'bag-catalog.js' }).runInContext(context);
+  new vm.Script(CLOUD_BOX_SIGNAL_SOURCE, { filename: 'cloud-box-signal.js' }).runInContext(context);
   new vm.Script(BAG_MANAGER_SOURCE, { filename: 'bag-manager.js' }).runInContext(context);
   context.DashboardBagManager.install({
     product: 'test',
@@ -553,6 +556,9 @@ export function createBagHarness(options = {}) {
       if (!wrap) return;
       const close = makeTarget({ 'data-close-minigame': '1' });
       wrap.dispatch('click', { target: close });
+    },
+    setSignalTerminals(terminals) {
+      context.PKMCloudBoxSignal.setTerminals(terminals);
     }
   };
 }

@@ -531,6 +531,87 @@ test('inventory stylesheet keeps desktop three columns and mobile panel switchin
   assert.match(css, /@media\s*\(max-width:\s*980px\)\s*\{[\s\S]*?\.pkm-bag-inv-panel\s*\{[^}]*display:\s*none/);
   assert.match(css, /\.pkm-bag-inv-panel\.mobile-active\s*\{[^}]*display:\s*flex/);
   assert.match(css, /\.pkm-bag-hint-mobile\s*\{[^}]*display:\s*none/);
+  assert.match(css, /\.pkm-bag-box-offline\s*\{[^}]*grid-column:\s*1\s*\/\s*-1/);
+});
+
+test('shared cloud box signal enforces PC BOX coverage rules for both dashboards', async () => {
+  const source = await readFile(path.resolve(ST_BRIDGE_ROOT, '../shared/dashboard/cloud-box-signal.js'), 'utf8');
+  const sandbox = { console, URL };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  sandbox.self = sandbox;
+  const context = vm.createContext(sandbox);
+  new vm.Script(source, { filename: 'cloud-box-signal.js' }).runInContext(context);
+  const signal = context.PKMCloudBoxSignal;
+  assert.ok(signal);
+
+  assert.equal(signal.getStatus(0, 0).covered, true);
+  assert.equal(signal.getStatus(0, 0).reason, 'ZENITH_FULL_COVERAGE');
+  const loading = signal.getStatus(20, 20);
+  assert.equal(loading.covered, false);
+  assert.equal(loading.reason, 'LOADING');
+
+  signal.setTerminals([{ gx: 0, gy: 0, x: 10, y: -10, region: 'N' }]);
+  const covered = signal.getStatus(10, -10);
+  assert.equal(covered.covered, true);
+  assert.equal(covered.reason, 'PC_TERMINAL_RANGE');
+  const out = signal.getStatus(14, -10);
+  assert.equal(out.covered, false);
+  assert.equal(out.nearestDistance, 4);
+  assert.equal(out.nearestTerminal.x, 10);
+
+  const overlay = signal.buildOfflineOverlay(out, 14, -10);
+  assert.match(overlay, /SIGNAL LOST/);
+  assert.match(overlay, /\[10, -10\]/);
+  assert.match(overlay, /1\.6 km/);
+  assert.match(overlay, /1\.2 km/);
+  const bagNotice = signal.buildBagOfflineNotice(out, 14, -10);
+  assert.match(bagNotice, /pkm-bag-box-offline/);
+  assert.match(bagNotice, /Box-Link/);
+  assert.match(bagNotice, /1\.2 km/);
+
+  assert.equal(signal.getStatusForDb({ world: { location: { x: 10, y: -10 } } }).covered, true);
+  assert.equal(signal.getStatusForDb({ world_state: { location: { x: 10, y: -10 } } }).covered, true);
+  assert.equal(signal.getStatusForDb({ world_state: { location: { x: 14, y: -10 } } }).covered, false);
+
+  const mapData = JSON.parse(await readFile(path.resolve(ST_BRIDGE_ROOT, '../dashboard-main/map/data/mapdata.json'), 'utf8'));
+  const terminals = signal.extractTerminals(mapData);
+  assert.ok(terminals.length >= 20, 'extracts PC_Terminal entities from mapdata');
+  assert.ok(terminals.every((t) => Number.isFinite(t.x) && Number.isFinite(t.y)));
+
+  const failSandbox = { console, URL, fetch: async () => ({ ok: false }) };
+  failSandbox.window = failSandbox;
+  failSandbox.globalThis = failSandbox;
+  failSandbox.self = failSandbox;
+  const failContext = vm.createContext(failSandbox);
+  new vm.Script(source, { filename: 'cloud-box-signal.js' }).runInContext(failContext);
+  const loaded = await failContext.PKMCloudBoxSignal.ensureLoaded();
+  assert.equal(loaded, false);
+  assert.equal(failContext.PKMCloudBoxSignal.getStatus(20, 20).covered, false);
+  assert.equal(failContext.PKMCloudBoxSignal.getStatus(20, 20).reason, 'OUT_OF_RANGE');
+});
+
+test('dashboards load the shared cloud box signal before box and bag managers', async () => {
+  for (const dashboard of ['dashboard-main', 'dashboard-universal']) {
+    const html = await readFile(path.resolve(ST_BRIDGE_ROOT, `../${dashboard}/index.html`), 'utf8');
+    const signalIndex = html.indexOf('cloud-box-signal.js');
+    const boxManagerIndex = html.indexOf('box-manager.js');
+    const bagManagerIndex = html.indexOf('bag-manager.js');
+    assert.ok(signalIndex >= 0, `${dashboard} loads cloud-box-signal.js`);
+    assert.ok(signalIndex < boxManagerIndex, `${dashboard} loads cloud-box-signal before box-manager`);
+    assert.ok(signalIndex < bagManagerIndex, `${dashboard} loads cloud-box-signal before bag-manager`);
+  }
+  const mainApp = await readFile(path.resolve(ST_BRIDGE_ROOT, '../dashboard-main/app.js'), 'utf8');
+  assert.match(mainApp, /PKMCloudBoxSignal\.setTerminals/);
+  assert.match(mainApp, /PKMCloudBoxSignal\.buildOfflineOverlay/);
+  assert.match(mainApp, /isInSignalCoverage/);
+  const universalApp = await readFile(path.resolve(ST_BRIDGE_ROOT, '../dashboard-universal/app.js'), 'utf8');
+  assert.match(universalApp, /PKMCloudBoxSignal/);
+  assert.match(universalApp, /await signal\.ensureLoaded\(\)/);
+  assert.match(universalApp, /signal\.buildOfflineOverlay/);
+  const bagSource = await readFile(path.resolve(ST_BRIDGE_ROOT, '../shared/dashboard/bag-manager.js'), 'utf8');
+  assert.match(bagSource, /PKMCloudBoxSignal/);
+  assert.match(bagSource, /buildBagOfflineNotice/);
 });
 
 test('super training preview HTML keeps its inline script valid and integration hook intact', async () => {

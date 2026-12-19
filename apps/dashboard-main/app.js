@@ -109,28 +109,16 @@ DashboardBoxManager.install({
     }),
     beforeRender: async ({ db: state, boxState }) => {
         if (!transitData.loaded) await loadTransitData();
-        const locData = state?.world_state?.location;
+        const locData = state?.world_state?.location || state?.world?.location;
         const playerX = locData?.x ?? 0;
         const playerY = locData?.y ?? 0;
         const signalStatus = isInSignalCoverage(playerX, playerY);
         const isLocked = !signalStatus.covered;
         if (!isLocked) return { isLocked, signalStatus, overlayHtml: '' };
-        const nearestDist = signalStatus.nearestDistance !== Infinity ? (signalStatus.nearestDistance * 0.4).toFixed(1) : '???';
-        const nearestCoords = signalStatus.nearestTerminal ? `[${signalStatus.nearestTerminal.x}, ${signalStatus.nearestTerminal.y}]` : '[N/A]';
-        return {
-            isLocked,
-            signalStatus,
-            overlayHtml: `
-            <div class="box-offline-overlay">
-                <div class="boo-bg-deco">SIGNAL LOST</div>
-                <div class="boo-content">
-                    <div class="boo-icon-wrap"><svg class="boo-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10" stroke-opacity="0.2"></circle><path d="M1 1l22 22" class="slash-line"></path><path d="M4.93 4.93L19.07 19.07" stroke-width="8" stroke="#fff"></path><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55" opacity="0.6"></path><path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"></path><path d="M10.71 5.05A16 16 0 0 1 22.58 9"></path><path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path></svg></div>
-                    <div class="boo-title">SIGNAL LOST</div><span class="boo-code">/// 0x0000_OUT_OF_RANGE ///</span>
-                    <div class="boo-alert-box"><div class="boo-main-reason">Box-Link 信号塔超出覆盖范围</div><div class="boo-hint">当前位置 [${playerX}, ${playerY}] 不在任何 PC_Terminal 信号范围内<br>最近信号塔: ${nearestCoords} (${nearestDist} km)<br>信号覆盖半径: ${PC_SIGNAL_RADIUS * 0.4} km</div></div>
-                </div>
-                <div class="boo-terminal"><span>> Scanning for Box-Link terminals... [${transitData.pcTerminals?.length || 0}] found.</span><span>> Nearest signal: ${nearestDist} km away. Required: ≤${PC_SIGNAL_RADIUS * 0.4} km.</span><span>> Connection failed: ERR_SIGNAL_WEAK</span></div>
-            </div>`
-        };
+        const overlayHtml = window.PKMCloudBoxSignal
+            ? window.PKMCloudBoxSignal.buildOfflineOverlay(signalStatus, playerX, playerY)
+            : '';
+        return { isLocked, signalStatus, overlayHtml };
     }
 });
 DashboardPartyRenderer.install({
@@ -289,6 +277,7 @@ async function loadTransitData() {
         return true;
     } catch (e) {
         console.error('[TRANSIT] 加载失败:', e);
+        if (window.PKMCloudBoxSignal) window.PKMCloudBoxSignal.setTerminals([]);
         return false;
     }
 }
@@ -346,6 +335,10 @@ function extractTransitEntities() {
         }
     }
     
+    if (window.PKMCloudBoxSignal) {
+        window.PKMCloudBoxSignal.setTerminals(transitData.pcTerminals);
+    }
+
     console.log('[TRANSIT] 提取完成:', {
         stations: transitData.stations.length,
         seaPorts: transitData.seaPorts.length,
@@ -359,47 +352,15 @@ const PC_SIGNAL_RADIUS = 3;
 
 // 检查玩家是否在信号覆盖范围内
 // 规则：Z区全覆盖 OR 在任意 PC_Terminal 的 3 格范围内
+// 统一由 shared/dashboard/cloud-box-signal.js 计算，确保 PC BOX 与战术背包一致。
 function isInSignalCoverage(playerX, playerY) {
-    // Z区（中枢区）默认全覆盖
-    const playerRegion = getRegionByCoords(playerX, playerY);
-    if (playerRegion === 'Z') {
-        return { covered: true, reason: 'ZENITH_FULL_COVERAGE' };
-    }
-    
-    // 检查是否在任意 PC_Terminal 的信号范围内
-    if (transitData.pcTerminals && transitData.pcTerminals.length > 0) {
-        for (const terminal of transitData.pcTerminals) {
-            const dist = calcDistance(playerX, playerY, terminal.x, terminal.y);
-            if (dist <= PC_SIGNAL_RADIUS) {
-                return { 
-                    covered: true, 
-                    reason: 'PC_TERMINAL_RANGE',
-                    terminal: terminal,
-                    distance: dist
-                };
-            }
+    if (window.PKMCloudBoxSignal) {
+        if (!window.PKMCloudBoxSignal.isLoaded() && transitData.pcTerminals) {
+            window.PKMCloudBoxSignal.setTerminals(transitData.pcTerminals);
         }
+        return window.PKMCloudBoxSignal.getStatus(playerX, playerY);
     }
-    
-    // 找到最近的 PC_Terminal
-    let nearestDist = Infinity;
-    let nearestTerminal = null;
-    if (transitData.pcTerminals) {
-        for (const terminal of transitData.pcTerminals) {
-            const dist = calcDistance(playerX, playerY, terminal.x, terminal.y);
-            if (dist < nearestDist) {
-                nearestDist = dist;
-                nearestTerminal = terminal;
-            }
-        }
-    }
-    
-    return { 
-        covered: false, 
-        reason: 'OUT_OF_RANGE',
-        nearestTerminal: nearestTerminal,
-        nearestDistance: nearestDist
-    };
+    return { covered: false, reason: 'OUT_OF_RANGE', nearestTerminal: null, nearestDistance: Infinity };
 }
 
 // 获取交通设施描述
