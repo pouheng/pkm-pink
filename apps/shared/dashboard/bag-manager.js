@@ -30,6 +30,13 @@
         Hisui: true,
         Paldea: true
     };
+    // 圖鑑 tags 未標記但屬於悖謬／不可奇蹟交換的物種（朱紫 DLC 新增）。
+    var WONDER_TRADE_BLOCKED_SPECIES = {
+        gougingfire: true,
+        ragingbolt: true,
+        ironboulder: true,
+        ironcrown: true
+    };
 
     function install(config) {
         config = config || {};
@@ -681,14 +688,21 @@
             return null;
         }
 
+        function wonderTradeSpeciesToken(name) {
+            return String(name == null ? '' : name).toLowerCase().replace(/[^a-z0-9]/g, '');
+        }
+
         function wonderTradeBannedBaseNames(dex) {
             var banned = {};
             Object.keys(dex).forEach(function (k) {
                 var entry = dex[k];
                 if (!entry || !entry.name || !Array.isArray(entry.tags)) return;
                 if (entry.tags.some(function (tag) { return WONDER_TRADE_BLOCKED_TAGS[tag] === true; })) {
-                    banned[String(entry.name).toLowerCase()] = true;
+                    banned[wonderTradeSpeciesToken(entry.name)] = true;
                 }
+            });
+            Object.keys(WONDER_TRADE_BLOCKED_SPECIES).forEach(function (name) {
+                banned[wonderTradeSpeciesToken(name)] = true;
             });
             return banned;
         }
@@ -699,8 +713,8 @@
             if (entry.requiredItem || entry.requiredTeraType) return false;
             if (Array.isArray(entry.tags) &&
                 entry.tags.some(function (tag) { return WONDER_TRADE_BLOCKED_TAGS[tag] === true; })) return false;
-            var baseName = String(entry.baseSpecies || entry.name).toLowerCase();
-            if (bannedBaseNames[baseName]) return false;
+            if (bannedBaseNames[wonderTradeSpeciesToken(entry.baseSpecies || entry.name)]) return false;
+            if (bannedBaseNames[wonderTradeSpeciesToken(entry.name)]) return false;
             // 只允許一般形態與地區形態；Gmax、Mega、原始回歸、戰鬥限定等特殊形態不進奇蹟交換池。
             if (entry.forme && WONDER_TRADE_ALLOWED_FORMES[entry.forme] !== true) return false;
             if (!entry.forme && entry.baseSpecies) return false;

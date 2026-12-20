@@ -1397,7 +1397,8 @@ test('wonder trade replaces party and box Pokémon with generated legal data', a
 test('wonder trade pool excludes legendary, Ultra Beast, Paradox and illegal forms', async () => {
   const dex = loadRealPokedexSubset([
     'arceus', 'arceusgrass', 'gengargmax', 'gengarmega', 'mewtwo',
-    'nihilego', 'greattusk', 'pikachu'
+    'nihilego', 'greattusk', 'gougingfire', 'ragingbolt', 'ironboulder', 'ironcrown',
+    'pikachu'
   ]);
   const h = createBagHarness({
     db: makeTestDb({ party: { 1: makeTestPokemon('Bulbasaur', 1) } }),
@@ -1413,6 +1414,9 @@ test('wonder trade pool excludes legendary, Ultra Beast, Paradox and illegal for
   assert.ok(h.lastNotice().message.includes('Pikachu'), 'only the legal base species is drawn');
   assert.ok(!h.lastNotice().message.includes('Arceus'), 'Arceus-Grass and other Arceus forms are excluded');
   assert.ok(!h.lastNotice().message.includes('Gengar'), 'Gmax/Mega Gengar forms are excluded');
+  for (const name of ['Gouging Fire', 'Raging Bolt', 'Iron Boulder', 'Iron Crown']) {
+    assert.ok(!h.lastNotice().message.includes(name), `${name} (Paradox without dex tags) is excluded`);
+  }
 });
 
 test('wonder trade rejects a pool with no legal species and keeps regional forms legal', async () => {
