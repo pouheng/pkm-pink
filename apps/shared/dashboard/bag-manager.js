@@ -15,12 +15,29 @@
         'Hasty', 'Impish', 'Jolly', 'Lax', 'Lonely', 'Mild', 'Modest', 'Naive', 'Naughty',
         'Quiet', 'Quirky', 'Rash', 'Relaxed', 'Sassy', 'Serious', 'Timid'
     ];
+    var WONDER_TRADE_COOLDOWN_MS = 5 * 60 * 1000;
+    var WONDER_TRADE_STORAGE_KEY = 'pkm.mvuz.wonderTradeCooldownUntil';
+    var WONDER_TRADE_BLOCKED_TAGS = {
+        'Sub-Legendary': true,
+        'Restricted Legendary': true,
+        'Mythical': true,
+        'Ultra Beast': true,
+        'Paradox': true
+    };
+    var WONDER_TRADE_ALLOWED_FORMES = {
+        Alola: true,
+        Galar: true,
+        Hisui: true,
+        Paldea: true
+    };
 
     function install(config) {
         config = config || {};
         var getDb = config.getDb || function () { return root.db; };
         var product = config.product || 'dashboard';
         var inputSource = config.bagInputSource || (product + ':bag');
+        var now = typeof config.now === 'function' ? config.now : function () { return Date.now(); };
+        var wonderTradeCooldownUntil = 0;
 
         var draft = null;
         var ui = {
@@ -664,19 +681,48 @@
             return null;
         }
 
+        function wonderTradeBannedBaseNames(dex) {
+            var banned = {};
+            Object.keys(dex).forEach(function (k) {
+                var entry = dex[k];
+                if (!entry || !entry.name || !Array.isArray(entry.tags)) return;
+                if (entry.tags.some(function (tag) { return WONDER_TRADE_BLOCKED_TAGS[tag] === true; })) {
+                    banned[String(entry.name).toLowerCase()] = true;
+                }
+            });
+            return banned;
+        }
+
+        function isWonderTradeSpecies(entry, bannedBaseNames) {
+            if (!entry || !entry.name || !entry.baseStats) return false;
+            if (typeof entry.num !== 'number' || entry.num < 1 || entry.num > 1025) return false;
+            if (entry.requiredItem || entry.requiredTeraType) return false;
+            if (Array.isArray(entry.tags) &&
+                entry.tags.some(function (tag) { return WONDER_TRADE_BLOCKED_TAGS[tag] === true; })) return false;
+            var baseName = String(entry.baseSpecies || entry.name).toLowerCase();
+            if (bannedBaseNames[baseName]) return false;
+            // 只允許一般形態與地區形態；Gmax、Mega、原始回歸、戰鬥限定等特殊形態不進奇蹟交換池。
+            if (entry.forme && WONDER_TRADE_ALLOWED_FORMES[entry.forme] !== true) return false;
+            if (!entry.forme && entry.baseSpecies) return false;
+            return true;
+        }
+
         function pickRandomSpecies(avoid) {
             var dex = root.POKEDEX;
             if (!dex) return null;
+            var bannedBaseNames = wonderTradeBannedBaseNames(dex);
             var keys = Object.keys(dex).filter(function (k) {
                 var e = dex[k];
-                return e && e.baseStats && typeof e.num === 'number' && e.num > 0 && /^[a-z]+$/.test(k) &&
-                    !/^(missingno|unown|mew|celebi|jirachi|deoxys|phione|manaphy|darkrai|shaymin|arceus|victini|keldeo|meloetta|genesect|diancie|hoopa|volcanion|magearna|marshadow|zeraora|meltan|melmetal|zarude|pecharunt)$/.test(k);
+                return e && /^[a-z]+$/.test(k) && isWonderTradeSpecies(e, bannedBaseNames);
             });
             if (!keys.length) return null;
+            var avoidNorm = String(avoid || '').toLowerCase().replace(/[^a-z0-9]/g, '');
             for (var tries = 0; tries < 8; tries += 1) {
                 var key = keys[Math.floor(Math.random() * keys.length)];
-                if (avoid && String(avoid).toLowerCase().replace(/[^a-z0-9]/g, '') === key && tries < 7) continue;
-                return dex[key];
+                var entry = dex[key];
+                var entryNorm = String(entry && entry.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+                if (avoidNorm && (avoidNorm === key || avoidNorm === entryNorm) && tries < 7) continue;
+                return entry;
             }
             return dex[keys[Math.floor(Math.random() * keys.length)]];
         }
@@ -689,17 +735,31 @@
 
         function buildGeneratedPokemon(dexEntry, level, genderHint) {
             var abilityList = dexEntry && dexEntry.abilities
-                ? Object.keys(dexEntry.abilities).map(function (k) { return dexEntry.abilities[k]; }).filter(Boolean)
+                ? Object.keys(dexEntry.abilities)
+                    .filter(function (k) { return k === '0' || k === '1' || k === 'H'; })
+                    .map(function (k) { return dexEntry.abilities[k]; })
+                    .filter(Boolean)
                 : [];
             var ability = abilityList.length ? abilityList[Math.floor(Math.random() * abilityList.length)] : null;
             var gender = 'N';
             if (genderHint) {
                 gender = genderHint;
-            } else if (dexEntry && dexEntry.genderRatio) {
-                var ratioM = Number(dexEntry.genderRatio.M);
-                var ratioF = Number(dexEntry.genderRatio.F);
-                if (ratioM || ratioF) {
-                    gender = Math.random() < (ratioM / (ratioM + ratioF)) ? 'M' : 'F';
+            } else if (dexEntry) {
+                var genderSource = dexEntry;
+                if (!genderSource.gender && !genderSource.genderRatio && genderSource.baseSpecies) {
+                    genderSource = findDexEntry(genderSource.baseSpecies) || genderSource;
+                }
+                if (genderSource.gender === 'M' || genderSource.gender === 'F' || genderSource.gender === 'N') {
+                    gender = genderSource.gender;
+                } else if (genderSource.genderRatio) {
+                    var ratioM = Number(genderSource.genderRatio.M);
+                    var ratioF = Number(genderSource.genderRatio.F);
+                    if (ratioM || ratioF) {
+                        gender = Math.random() < (ratioM / (ratioM + ratioF)) ? 'M' : 'F';
+                    }
+                } else {
+                    // Showdown 圖鑑未標 gender／genderRatio 時代表一般 50% M／50% F。
+                    gender = Math.random() < 0.5 ? 'M' : 'F';
                 }
             }
             var ivs = randomIvTable();
@@ -1187,8 +1247,53 @@
             render();
         }
 
+        function wonderTradeStorage() {
+            try {
+                return root.localStorage || null;
+            } catch (_) {
+                return null;
+            }
+        }
+
+        function getWonderTradeCooldownRemaining() {
+            var storage = wonderTradeStorage();
+            if (storage) {
+                try {
+                    var stored = Number(storage.getItem(WONDER_TRADE_STORAGE_KEY));
+                    if (Number.isFinite(stored) && stored > 0) {
+                        // 防止被寫入過遠的未來時間；最多只認 5 分鐘。
+                        stored = Math.min(stored, now() + WONDER_TRADE_COOLDOWN_MS);
+                        if (stored > wonderTradeCooldownUntil) wonderTradeCooldownUntil = stored;
+                    }
+                } catch (_) {}
+            }
+            return Math.max(0, wonderTradeCooldownUntil - now());
+        }
+
+        function startWonderTradeCooldown() {
+            wonderTradeCooldownUntil = now() + WONDER_TRADE_COOLDOWN_MS;
+            var storage = wonderTradeStorage();
+            if (!storage) return;
+            try {
+                storage.setItem(WONDER_TRADE_STORAGE_KEY, String(wonderTradeCooldownUntil));
+            } catch (_) {}
+        }
+
+        function formatWonderTradeCooldown(ms) {
+            var totalSeconds = Math.max(0, Math.ceil(Number(ms) / 1000));
+            var minutes = Math.floor(totalSeconds / 60);
+            var seconds = totalSeconds % 60;
+            return minutes + ':' + String(seconds).padStart(2, '0');
+        }
+
         function doWonderTrade() {
             if (!draft) return;
+            var cooldownRemaining = getWonderTradeCooldownRemaining();
+            if (cooldownRemaining > 0) {
+                notify('奇蹟交換冷卻中，請等待 ' + formatWonderTradeCooldown(cooldownRemaining) + '。', 'info');
+                render();
+                return;
+            }
             var select = document.getElementById('bag-wonder-select');
             var value = select ? select.value : ui.wonderKey;
             if (!value) { notify('請先選擇要送去奇蹟交換的寶可夢。', 'warning'); return; }
@@ -1211,7 +1316,8 @@
                 else delete incoming.slot;
                 var outgoingName = displayPkmName(current);
                 setMonAt(loc, key, incoming);
-                notify('奇蹟交換：' + outgoingName + ' → ' + displayPkmName(incoming) + '！', 'success');
+                startWonderTradeCooldown();
+                notify('奇蹟交換：' + outgoingName + ' → ' + displayPkmName(incoming) + '！冷卻 5 分鐘後可再交換。', 'success');
                 render();
             });
         }
@@ -1726,15 +1832,22 @@
             var boxOfflineHint = isCloudBoxLocked()
                 ? '<p class="pkm-bag-hint">目前不在 Box-Link 訊號範圍內，雲端盒子暫時無法用於交換；隊伍寶可夢仍可交換。</p>'
                 : '';
+            var wonderRemaining = getWonderTradeCooldownRemaining();
+            var wonderCooling = wonderRemaining > 0;
+            var wonderButtonLabel = wonderCooling
+                ? '冷卻中 ' + formatWonderTradeCooldown(wonderRemaining)
+                : '開始奇蹟交換';
             return renderPendingBanner(computeDiff()) +
                 boxOfflineHint +
-                '<p class="pkm-bag-hint">奇蹟交換可隨時進行，會用一隻隨機寶可夢替換你選定的寶可夢；朋友交換採交換代碼（非同步）：上方產生並複製你的代碼傳給朋友，朋友把代碼貼到下方即可完成交換。</p>' +
+                '<p class="pkm-bag-hint">奇蹟交換每次完成後需等待 5 分鐘冷卻，會用一隻合法的一般／地區形態寶可夢替換你選定的寶可夢；朋友交換採交換代碼（非同步）：上方產生並複製你的代碼傳給朋友，朋友把代碼貼到下方即可完成交換。</p>' +
                 '<div class="pkm-bag-trade-grid">' +
                 '<div class="pkm-bag-card">' +
                 '<h4>奇蹟交換 / WONDER TRADE</h4>' +
-                '<p>選一隻寶可夢送出，隨機換回一隻野生寶可夢（等級相近、隨機個體與性格）。這項操作沒有次數限制。</p>' +
+                '<p>選一隻寶可夢送出，隨機換回一隻野生寶可夢（等級相近、隨機個體與性格）。每次完成後需等待 5 分鐘才能再次交換；傳說、幻之、究極異獸、悖謬、超極巨化與 Mega 等特殊形態不會出現。</p>' +
                 '<select id="bag-wonder-select" class="pkm-bag-select">' + pokemonOptionsHtml(wonderValue, true) + '</select>' +
-                '<button type="button" class="pkm-bag-btn" data-wonder="1">開始奇蹟交換</button>' +
+                '<button type="button" class="pkm-bag-btn' + (wonderCooling ? ' cooling' : '') +
+                '" data-wonder="1" aria-disabled="' + (wonderCooling ? 'true' : 'false') + '">' +
+                wonderButtonLabel + '</button>' +
                 '</div>' +
                 '<div class="pkm-bag-card">' +
                 '<h4>交換代碼 / EXCHANGE CODE</h4>' +

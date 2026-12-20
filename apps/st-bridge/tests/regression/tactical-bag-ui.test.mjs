@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   createBagHarness,
+  createMemoryStorage,
+  loadRealPokedexSubset,
   makeTestDb,
   makeTestPokemon
 } from '../helpers/bag-ui-harness.mjs';
@@ -1318,6 +1320,7 @@ test('exchange code acceptance sanitizes oversized EV tables and out-of-range IV
 
 test('wonder trade replaces party and box Pokémon with generated legal data', async () => {
   let boxPhase = false;
+  let now = 1000000;
   const h = createBagHarness({
     db: makeTestDb({
       party: {
@@ -1328,7 +1331,8 @@ test('wonder trade replaces party and box Pokémon with generated legal data', a
         storage_01: makeTestPokemon('Pidgey', 0, { slot: undefined, isLead: false, lv: 150 })
       }
     }),
-    random: () => (boxPhase ? 0.6 : 0.3)
+    random: () => (boxPhase ? 0.6 : 0.3),
+    now: () => now
   });
   h.open();
   h.click(h.buttonTarget('data-tab', 'trade'));
@@ -1337,10 +1341,12 @@ test('wonder trade replaces party and box Pokémon with generated legal data', a
   await h.flushMicrotasks();
   assert.equal(h.lastNotice().type, 'success');
   assert.ok(h.lastNotice().message.includes('Pidgey'));
+  assert.ok(h.lastNotice().message.includes('冷卻 5 分鐘'));
   assert.ok(h.html.includes('Pidgey'));
   assert.ok(h.html.includes('待結算變更'));
 
   boxPhase = true;
+  now += 5 * 60 * 1000;
   h.changeField('bag-wonder-select', 'box|storage_01');
   h.click(h.buttonTarget('data-wonder', '1'));
   await h.flushMicrotasks();
@@ -1386,6 +1392,161 @@ test('wonder trade replaces party and box Pokémon with generated legal data', a
   assert.equal(noDexHarness.lastNotice().type, 'error');
   assert.ok(noDexHarness.lastNotice().message.includes('無法載入'));
   assert.ok(!noDexHarness.html.includes('待結算變更'));
+});
+
+test('wonder trade pool excludes legendary, Ultra Beast, Paradox and illegal forms', async () => {
+  const dex = loadRealPokedexSubset([
+    'arceus', 'arceusgrass', 'gengargmax', 'gengarmega', 'mewtwo',
+    'nihilego', 'greattusk', 'pikachu'
+  ]);
+  const h = createBagHarness({
+    db: makeTestDb({ party: { 1: makeTestPokemon('Bulbasaur', 1) } }),
+    pokedex: dex,
+    random: () => 0
+  });
+  h.open();
+  h.click(h.buttonTarget('data-tab', 'trade'));
+  h.changeField('bag-wonder-select', 'party|slot1');
+  h.click(h.buttonTarget('data-wonder', '1'));
+  await h.flushMicrotasks();
+  assert.equal(h.lastNotice().type, 'success');
+  assert.ok(h.lastNotice().message.includes('Pikachu'), 'only the legal base species is drawn');
+  assert.ok(!h.lastNotice().message.includes('Arceus'), 'Arceus-Grass and other Arceus forms are excluded');
+  assert.ok(!h.lastNotice().message.includes('Gengar'), 'Gmax/Mega Gengar forms are excluded');
+});
+
+test('wonder trade rejects a pool with no legal species and keeps regional forms legal', async () => {
+  const badOnly = createBagHarness({
+    db: makeTestDb({ party: { 1: makeTestPokemon('Bulbasaur', 1) } }),
+    pokedex: loadRealPokedexSubset(['arceusgrass', 'gengargmax']),
+    random: () => 0
+  });
+  badOnly.open();
+  badOnly.click(badOnly.buttonTarget('data-tab', 'trade'));
+  badOnly.changeField('bag-wonder-select', 'party|slot1');
+  badOnly.click(badOnly.buttonTarget('data-wonder', '1'));
+  await badOnly.flushMicrotasks();
+  assert.equal(badOnly.lastNotice().type, 'error');
+  assert.ok(!badOnly.html.includes('待結算變更'));
+  assert.ok(badOnly.html.includes('Bulbasaur'), 'party member is untouched when no legal species exists');
+
+  const regional = createBagHarness({
+    db: makeTestDb({ party: { 1: makeTestPokemon('Bulbasaur', 1) } }),
+    pokedex: loadRealPokedexSubset(['gengargmax', 'raichualola']),
+    random: () => 0
+  });
+  regional.open();
+  regional.click(regional.buttonTarget('data-tab', 'trade'));
+  regional.changeField('bag-wonder-select', 'party|slot1');
+  regional.click(regional.buttonTarget('data-wonder', '1'));
+  await regional.flushMicrotasks();
+  assert.equal(regional.lastNotice().type, 'success');
+  assert.ok(regional.lastNotice().message.includes('Raichu-Alola'), 'legal regional forms stay in the pool');
+
+  const baseGengar = createBagHarness({
+    db: makeTestDb({ party: { 1: makeTestPokemon('Bulbasaur', 1) } }),
+    pokedex: loadRealPokedexSubset(['gengargmax', 'gengar']),
+    random: () => 0
+  });
+  baseGengar.open();
+  baseGengar.click(baseGengar.buttonTarget('data-tab', 'trade'));
+  baseGengar.changeField('bag-wonder-select', 'party|slot1');
+  baseGengar.click(baseGengar.buttonTarget('data-wonder', '1'));
+  await baseGengar.flushMicrotasks();
+  assert.equal(baseGengar.lastNotice().type, 'success');
+  assert.ok(baseGengar.lastNotice().message.includes('→ Gengar'), 'normal Gengar is legal while Gmax form is excluded');
+});
+
+test('wonder trade generated Pokémon use legal gender and standard abilities', async () => {
+  const cases = [
+    { key: 'pikachu', gender: 'M', ability: 'Static' },
+    { key: 'chansey', gender: 'F', ability: 'Natural Cure' },
+    { key: 'magnemite', gender: 'N', ability: 'Magnet Pull' }
+  ];
+  for (const entry of cases) {
+    const h = createBagHarness({
+      db: makeTestDb({ party: { 1: makeTestPokemon('Bulbasaur', 1) } }),
+      pokedex: loadRealPokedexSubset([entry.key]),
+      random: () => 0
+    });
+    h.open();
+    h.click(h.buttonTarget('data-tab', 'trade'));
+    h.changeField('bag-wonder-select', 'party|slot1');
+    h.click(h.buttonTarget('data-wonder', '1'));
+    await h.flushMicrotasks();
+    assert.equal(h.lastNotice().type, 'success');
+    await h.settleAndWait();
+    const mon = h.actions[0].payload.partySlots[0];
+    assert.equal(mon.name.toLowerCase(), entry.key, `${entry.key} wonder trade result`);
+    assert.equal(mon.gender, entry.gender, `${entry.key} gender is legal`);
+    assert.equal(mon.ability, entry.ability, `${entry.key} ability comes from standard slots`);
+  }
+});
+
+test('wonder trade enforces a 5 minute cooldown across clicks, reopen and reload', async () => {
+  let now = 2000000;
+  const storage = createMemoryStorage();
+  const h = createBagHarness({
+    db: makeTestDb({ party: { 1: makeTestPokemon('Bulbasaur', 1) } }),
+    random: () => 0.3,
+    now: () => now,
+    localStorage: storage
+  });
+  h.open();
+  h.click(h.buttonTarget('data-tab', 'trade'));
+  h.changeField('bag-wonder-select', 'party|slot1');
+  h.click(h.buttonTarget('data-wonder', '1'));
+  await h.flushMicrotasks();
+  assert.equal(h.lastNotice().type, 'success');
+  assert.ok(h.html.includes('冷卻中 5:00'));
+  assert.ok(h.html.includes('aria-disabled="true"'));
+
+  h.clearNotices();
+  h.click(h.buttonTarget('data-wonder', '1'));
+  await h.flushMicrotasks();
+  assert.equal(h.lastNotice().type, 'info');
+  assert.ok(h.lastNotice().message.includes('冷卻'));
+  assert.ok(h.lastNotice().message.includes('5:00'));
+
+  // Reopen keeps the cooldown.
+  h.click(h.buttonTarget('data-bag-close', '1'));
+  assert.equal(h.overlay, null);
+  h.open();
+  h.click(h.buttonTarget('data-tab', 'trade'));
+  assert.ok(h.html.includes('冷卻中'));
+
+  // A fresh page load sharing localStorage also keeps the cooldown.
+  const reloaded = createBagHarness({
+    db: makeTestDb({ party: { 1: makeTestPokemon('Bulbasaur', 1) } }),
+    random: () => 0.3,
+    now: () => now,
+    localStorage: storage
+  });
+  reloaded.open();
+  reloaded.click(reloaded.buttonTarget('data-tab', 'trade'));
+  assert.ok(reloaded.html.includes('冷卻中'));
+  reloaded.changeField('bag-wonder-select', 'party|slot1');
+  reloaded.click(reloaded.buttonTarget('data-wonder', '1'));
+  await reloaded.flushMicrotasks();
+  assert.equal(reloaded.lastNotice().type, 'info');
+  assert.ok(reloaded.lastNotice().message.includes('冷卻'));
+
+  // 4:59 after the first trade is still blocked.
+  now += 4 * 60 * 1000 + 59 * 1000;
+  h.clearNotices();
+  h.changeField('bag-wonder-select', 'party|slot1');
+  h.click(h.buttonTarget('data-wonder', '1'));
+  await h.flushMicrotasks();
+  assert.equal(h.lastNotice().type, 'info');
+  assert.ok(h.lastNotice().message.includes('0:01'));
+
+  // Exactly 5:00 is allowed again.
+  now += 1000;
+  h.clearNotices();
+  h.changeField('bag-wonder-select', 'party|slot1');
+  h.click(h.buttonTarget('data-wonder', '1'));
+  await h.flushMicrotasks();
+  assert.equal(h.lastNotice().type, 'success');
 });
 
 test('settlement merges multi-tab changes and omits no-op bag deltas from narration', async () => {

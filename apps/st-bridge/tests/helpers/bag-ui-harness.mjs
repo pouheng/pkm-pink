@@ -8,6 +8,41 @@ const APP_ROOT = path.resolve(HERE, '../../..');
 const BAG_CATALOG_SOURCE = readFileSync(path.join(APP_ROOT, 'st-bridge/packs/pkm-common/bag-catalog.js'), 'utf8');
 const CLOUD_BOX_SIGNAL_SOURCE = readFileSync(path.join(APP_ROOT, 'shared/dashboard/cloud-box-signal.js'), 'utf8');
 const BAG_MANAGER_SOURCE = readFileSync(path.join(APP_ROOT, 'shared/dashboard/bag-manager.js'), 'utf8');
+const POKEDEX_SOURCE = readFileSync(path.join(APP_ROOT, 'shared/pokedex-data.js'), 'utf8');
+let cachedRealPokedex = null;
+
+export function loadRealPokedexSubset(keys) {
+  if (!cachedRealPokedex) {
+    const sandbox = {};
+    vm.createContext(sandbox);
+    vm.runInContext(POKEDEX_SOURCE, sandbox, { filename: 'pokedex-data.js' });
+    cachedRealPokedex = sandbox.POKEDEX || {};
+  }
+  const subset = {};
+  for (const key of keys) {
+    if (cachedRealPokedex[key]) subset[key] = clone(cachedRealPokedex[key]);
+  }
+  return subset;
+}
+
+export function createMemoryStorage() {
+  const data = new Map();
+  return {
+    getItem(key) {
+      const k = String(key);
+      return data.has(k) ? data.get(k) : null;
+    },
+    setItem(key, value) {
+      data.set(String(key), String(value));
+    },
+    removeItem(key) {
+      data.delete(String(key));
+    },
+    clear() {
+      data.clear();
+    }
+  };
+}
 
 export function clone(value) {
   if (value === undefined || value === null) return value;
@@ -376,6 +411,7 @@ export function createBagHarness(options = {}) {
   sandbox.unsafeWindow = sandbox;
   sandbox.__testRandom = typeof options.random === 'function' ? options.random : Math.random;
   sandbox.POKEDEX = options.pokedex || createStubPokedex();
+  sandbox.localStorage = options.localStorage || createMemoryStorage();
 
   const context = vm.createContext(sandbox);
   vm.runInContext('Math.random = function () { return globalThis.__testRandom(); };', context);
@@ -385,7 +421,8 @@ export function createBagHarness(options = {}) {
   context.DashboardBagManager.install({
     product: 'test',
     getDb: () => db,
-    bagInputSource: 'test:bag'
+    bagInputSource: 'test:bag',
+    now: typeof options.now === 'function' ? options.now : undefined
   });
 
   function makeTarget(attrs = {}, parent = null) {
@@ -565,6 +602,7 @@ export function createBagHarness(options = {}) {
     elementById(id) {
       return document.getElementById(id);
     },
+    storage: sandbox.localStorage,
     scrollable(selector, index = 0) {
       const list = scrollableElements[String(selector)];
       return list ? list[index] : null;

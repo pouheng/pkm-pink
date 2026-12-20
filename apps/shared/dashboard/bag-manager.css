@@ -790,7 +790,8 @@
     box-shadow: 0 2px 0 #083445;
 }
 
-.pkm-bag-btn:disabled {
+.pkm-bag-btn:disabled,
+.pkm-bag-btn.cooling {
     opacity: 0.45;
     cursor: not-allowed;
     box-shadow: none;
