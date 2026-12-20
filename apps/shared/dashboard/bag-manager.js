@@ -17,25 +17,12 @@
     ];
     var WONDER_TRADE_COOLDOWN_MS = 5 * 60 * 1000;
     var WONDER_TRADE_STORAGE_KEY = 'pkm.mvuz.wonderTradeCooldownUntil';
-    var WONDER_TRADE_BLOCKED_TAGS = {
-        'Sub-Legendary': true,
-        'Restricted Legendary': true,
-        'Mythical': true,
-        'Ultra Beast': true,
-        'Paradox': true
-    };
+    // 只允許一般形態與地區形態；超極巨化、Mega、原始回歸、換屬性道具形態等特殊形態不進奇蹟交換池。
     var WONDER_TRADE_ALLOWED_FORMES = {
         Alola: true,
         Galar: true,
         Hisui: true,
         Paldea: true
-    };
-    // 圖鑑 tags 未標記但屬於悖謬／不可奇蹟交換的物種（朱紫 DLC 新增）。
-    var WONDER_TRADE_BLOCKED_SPECIES = {
-        gougingfire: true,
-        ragingbolt: true,
-        ironboulder: true,
-        ironcrown: true
     };
 
     function install(config) {
@@ -688,34 +675,10 @@
             return null;
         }
 
-        function wonderTradeSpeciesToken(name) {
-            return String(name == null ? '' : name).toLowerCase().replace(/[^a-z0-9]/g, '');
-        }
-
-        function wonderTradeBannedBaseNames(dex) {
-            var banned = {};
-            Object.keys(dex).forEach(function (k) {
-                var entry = dex[k];
-                if (!entry || !entry.name || !Array.isArray(entry.tags)) return;
-                if (entry.tags.some(function (tag) { return WONDER_TRADE_BLOCKED_TAGS[tag] === true; })) {
-                    banned[wonderTradeSpeciesToken(entry.name)] = true;
-                }
-            });
-            Object.keys(WONDER_TRADE_BLOCKED_SPECIES).forEach(function (name) {
-                banned[wonderTradeSpeciesToken(name)] = true;
-            });
-            return banned;
-        }
-
-        function isWonderTradeSpecies(entry, bannedBaseNames) {
+        function isWonderTradeSpecies(entry) {
             if (!entry || !entry.name || !entry.baseStats) return false;
             if (typeof entry.num !== 'number' || entry.num < 1 || entry.num > 1025) return false;
             if (entry.requiredItem || entry.requiredTeraType) return false;
-            if (Array.isArray(entry.tags) &&
-                entry.tags.some(function (tag) { return WONDER_TRADE_BLOCKED_TAGS[tag] === true; })) return false;
-            if (bannedBaseNames[wonderTradeSpeciesToken(entry.baseSpecies || entry.name)]) return false;
-            if (bannedBaseNames[wonderTradeSpeciesToken(entry.name)]) return false;
-            // 只允許一般形態與地區形態；Gmax、Mega、原始回歸、戰鬥限定等特殊形態不進奇蹟交換池。
             if (entry.forme && WONDER_TRADE_ALLOWED_FORMES[entry.forme] !== true) return false;
             if (!entry.forme && entry.baseSpecies) return false;
             return true;
@@ -724,10 +687,9 @@
         function pickRandomSpecies(avoid) {
             var dex = root.POKEDEX;
             if (!dex) return null;
-            var bannedBaseNames = wonderTradeBannedBaseNames(dex);
             var keys = Object.keys(dex).filter(function (k) {
                 var e = dex[k];
-                return e && /^[a-z]+$/.test(k) && isWonderTradeSpecies(e, bannedBaseNames);
+                return e && /^[a-z]+$/.test(k) && isWonderTradeSpecies(e);
             });
             if (!keys.length) return null;
             var avoidNorm = String(avoid || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -1857,7 +1819,7 @@
                 '<div class="pkm-bag-trade-grid">' +
                 '<div class="pkm-bag-card">' +
                 '<h4>奇蹟交換 / WONDER TRADE</h4>' +
-                '<p>選一隻寶可夢送出，隨機換回一隻野生寶可夢（等級相近、隨機個體與性格）。每次完成後需等待 5 分鐘才能再次交換；傳說、幻之、究極異獸、悖謬、超極巨化與 Mega 等特殊形態不會出現。</p>' +
+                '<p>選一隻寶可夢送出，隨機換回一隻野生寶可夢（等級相近、隨機個體與性格）。每次完成後需等待 5 分鐘才能再次交換；傳說、幻之、究極異獸、悖謬的一般形態有機會出現，但超極巨化、Mega、原始回歸與換屬性道具形態（如草屬性阿爾宙斯）等異常形態不會出現。</p>' +
                 '<select id="bag-wonder-select" class="pkm-bag-select">' + pokemonOptionsHtml(wonderValue, true) + '</select>' +
                 '<button type="button" class="pkm-bag-btn' + (wonderCooling ? ' cooling' : '') +
                 '" data-wonder="1" aria-disabled="' + (wonderCooling ? 'true' : 'false') + '">' +
