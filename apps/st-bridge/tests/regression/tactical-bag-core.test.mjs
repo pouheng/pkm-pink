@@ -537,6 +537,7 @@ test('inventory stylesheet keeps desktop three columns and mobile panel switchin
   assert.match(css, /\.pkm-bag-hint-mobile\s*\{[^}]*display:\s*none/);
   assert.match(css, /\.pkm-bag-box-offline\s*\{[^}]*grid-column:\s*1\s*\/\s*-1/);
   assert.match(css, /\.pkm-bag-pending-list\s*\{[^}]*max-height:\s*min\(28vh,\s*180px\)[^}]*overflow:\s*auto/);
+  assert.match(css, /\.pkm-bag-settle:disabled\s*\{[^}]*opacity:\s*1[^}]*color:\s*#8395a7/);
 
   const bagSource = await readFile(path.resolve(ST_BRIDGE_ROOT, '../shared/dashboard/bag-manager.js'), 'utf8');
   assert.match(bagSource, /PKM_BAG_FULLSCREEN/);
