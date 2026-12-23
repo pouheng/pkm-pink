@@ -1727,7 +1727,7 @@
                 var currency = ui.shopCurrency === 'BP' ? 'BP' : 'C';
                 var items = c.listShopItems(shop.id, currency);
                 var toolbar = '<div class="pkm-bag-shop-toolbar">' +
-                    '<span class="pkm-bag-sub" style="font-size:10px;margin-right:auto">目前位置 [' + coords.x + ', ' + coords.y + '] · 距離 ' + nearby.distance + ' 格</span>' +
+                    '<span class="pkm-bag-sub">目前位置 [' + coords.x + ', ' + coords.y + '] · 距離 ' + nearby.distance + ' 格</span>' +
                     (shop.acceptsBP ? ('<button type="button" class="pkm-bag-currency-btn' + (currency === 'C' ? ' active' : '') + '" data-currency="C">C 點</button>' +
                         '<button type="button" class="pkm-bag-currency-btn' + (currency === 'BP' ? ' active' : '') + '" data-currency="BP">BP</button>') : '') +
                     '</div>';
@@ -1739,7 +1739,7 @@
                         itemImgHtml(item.id, '') +
                         '<div class="pkm-bag-shop-item-info">' +
                         '<div class="pkm-bag-shop-item-name">' + escapeHtml(item.cn || item.name) +
-                        ' <small style="font-weight:600;color:#8aa2ac">' + escapeHtml(item.name || '') + '</small></div>' +
+                        '<small class="pkm-bag-shop-item-en">' + escapeHtml(item.name || '') + '</small></div>' +
                         '<div class="pkm-bag-shop-item-desc">' + escapeHtml(item.desc || '') + '</div>' +
                         '</div>' +
                         '<button type="button" class="pkm-bag-buy-btn" data-buy="' + escapeHtml(shop.id) + '|' +
@@ -1829,8 +1829,8 @@
                 '<h4>交換代碼 / EXCHANGE CODE</h4>' +
                 '<p>先選定要交換出去的寶可夢，再產生代碼。對方貼上你的代碼後，你就會收到對方選定的寶可夢（對方也會收到你的）。</p>' +
                 '<select id="bag-trade-offer" class="pkm-bag-select">' + pokemonOptionsHtml(tradeOfferValue, true) + '</select>' +
-                '<div class="pkm-bag-code-row"><button type="button" class="pkm-bag-btn alt" data-gen-code="1" style="margin-top:8px">產生我的交換代碼</button>' + copyBtn + '</div>' +
-                '<textarea id="bag-trade-code" class="pkm-bag-textarea" style="margin-top:8px" readonly placeholder="產生的交換代碼會顯示在這裡">' + escapeHtml(codeText) + '</textarea>' +
+                '<div class="pkm-bag-code-row"><button type="button" class="pkm-bag-btn alt" data-gen-code="1">產生我的交換代碼</button>' + copyBtn + '</div>' +
+                '<textarea id="bag-trade-code" class="pkm-bag-textarea" readonly placeholder="產生的交換代碼會顯示在這裡">' + escapeHtml(codeText) + '</textarea>' +
                 '</div>' +
                 '<div class="pkm-bag-card pkm-bag-trade-full">' +
                 '<h4>貼上朋友的交換代碼</h4>' +
@@ -1934,12 +1934,12 @@
                         return '<option value="' + escapeHtml(id) + '"' + (ui.mintSelect === id ? ' selected' : '') + '>' +
                             escapeHtml(def.cn || def.name) + ' ×' + work.bag[id] + '</option>';
                     }).join('') + '</select>' +
-                    '<button type="button" class="pkm-bag-btn alt" style="margin-top:0" data-use-mint="1">使用薄荷</button>' +
+                    '<button type="button" class="pkm-bag-btn alt" data-use-mint="1">使用薄荷</button>' +
                     '</div>';
             }
             var abilityHtml = '';
             if (bagCount('abilitycapsule') > 0) {
-                abilityHtml += '<button type="button" class="pkm-bag-btn alt" style="margin-right:6px" data-use-ability="capsule">特性膠囊 ×' + bagCount('abilitycapsule') + '</button>';
+                abilityHtml += '<button type="button" class="pkm-bag-btn alt" data-use-ability="capsule">特性膠囊 ×' + bagCount('abilitycapsule') + '</button>';
             }
             if (bagCount('abilitypatch') > 0) {
                 abilityHtml += '<button type="button" class="pkm-bag-btn alt" data-use-ability="patch">特性膏藥 ×' + bagCount('abilitypatch') + '</button>';
@@ -1949,7 +1949,7 @@
                 '<div class="pkm-bag-train-selector">' + selectorHtml + '</div>' +
                 '<div class="pkm-bag-train-panel">' +
                 '<div class="pkm-bag-card">' +
-                '<h4>' + escapeHtml(displayPkmName(ref.pkm)) + ' · 努力值 EVs <small style="font-weight:600;color:#6e8b98">' + total + ' / 510</small></h4>' +
+                '<h4>' + escapeHtml(displayPkmName(ref.pkm)) + ' · 努力值 EVs <small>' + total + ' / 510</small></h4>' +
                 '<p>單項上限 252、六項總和上限 510。可使用背包中的努力值藥劑／羽毛／降努力值樹果，或遊玩訓練踢球小遊戲直接增加努力值。</p>' +
                 evRows +
                 '</div>' +
@@ -1959,10 +1959,10 @@
                 '<div class="pkm-bag-iv-grid">' + ivHtml + '</div>' +
                 '<button type="button" class="pkm-bag-btn" data-gold-cap="1"' + (bagCount('goldbottlecap') > 0 ? '' : ' disabled') + '>' +
                 '使用金色王冠（×' + bagCount('goldbottlecap') + '）全部 → 31</button>' +
-                '<h4 style="margin-top:14px">性格與特性</h4>' +
+                '<h4 class="pkm-bag-card-subhead">性格與特性</h4>' +
                 '<p>目前性格：<b>' + escapeHtml(ref.pkm.nature || '未知') + '</b>　目前特性：<b>' + escapeHtml(ref.pkm.ability || '未知') + '</b></p>' +
                 mintHtml +
-                (abilityHtml ? '<div style="margin-top:9px">' + abilityHtml + '</div>' : '') +
+                (abilityHtml ? '<div class="pkm-bag-ability-row">' + abilityHtml + '</div>' : '') +
                 '</div>' +
                 '</div>';
         }
