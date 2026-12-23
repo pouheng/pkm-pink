@@ -278,6 +278,14 @@
             return Boolean(db && db.player && db.player.unlocks && db.player.unlocks.enable_tactical_bag === true);
         }
 
+        function postBagHostFullscreen(enabled) {
+            try {
+                if (root.parent && root.parent !== root && typeof root.parent.postMessage === 'function') {
+                    root.parent.postMessage({ type: 'PKM_BAG_FULLSCREEN', fullscreen: enabled === true }, '*');
+                }
+            } catch (_) {}
+        }
+
         function openTacticalBag(el) {
             if (!isUnlocked()) {
                 if (typeof root.triggerBagAccessDenied === 'function') root.triggerBagAccessDenied(el);
@@ -287,6 +295,7 @@
             ui.open = true;
             ui.tab = ui.tab || 'inventory';
             ensurePokedexLoaded();
+            postBagHostFullscreen(true);
             render();
         }
 
@@ -305,6 +314,7 @@
             ui.selection = null;
             ui.selectedBagItem = null;
             closeMiniGame();
+            postBagHostFullscreen(false);
             var el = document.getElementById('pkm-bag-overlay');
             if (el) el.remove();
             overlayBound = false;

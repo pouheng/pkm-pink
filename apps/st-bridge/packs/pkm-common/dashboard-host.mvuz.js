@@ -55,6 +55,8 @@
       wrapper: null,
       overlay: null
     };
+    const activeFullscreenReasons = new Set();
+    let appliedFullscreenState = false;
     const messageTargets = [];
     const scheduler = COMMON.createScheduler(`${PRODUCT}:dashboard-host`);
     const messageSourceIds = new WeakMap();
@@ -782,7 +784,20 @@
       if (!iframe || !wrapper || !overlay) {
         return;
       }
-      if (enabled) {
+      const reason = options.reason ? String(options.reason) : 'manual';
+      if (options.clearAll === true) {
+        activeFullscreenReasons.clear();
+      } else if (enabled) {
+        activeFullscreenReasons.add(reason);
+      } else {
+        activeFullscreenReasons.delete(reason);
+      }
+      const nextFullscreen = activeFullscreenReasons.size > 0;
+      if (nextFullscreen === appliedFullscreenState && options.force !== true) {
+        return;
+      }
+      appliedFullscreenState = nextFullscreen;
+      if (nextFullscreen) {
         wrapper.style.width = '100vw';
         wrapper.style.maxWidth = '100vw';
         wrapper.style.height = '100vh';
@@ -854,6 +869,11 @@
         return;
       }
       if (data.type === 'pkm-creative-opened') {
+        return;
+      }
+      if (data.type === 'PKM_BAG_FULLSCREEN') {
+        const wideViewport = (Number(ROOT.innerWidth) || 0) > 980;
+        setFullscreen(data.fullscreen === true && wideViewport, { reason: 'bag' });
         return;
       }
 
@@ -1427,7 +1447,7 @@
       });
 
       const hideOverlay = () => {
-        setFullscreen(false, { resize: false });
+        setFullscreen(false, { resize: false, clearAll: true });
         postToIframe({ type: 'PKM_EXIT_MAP_FULLSCREEN', product: PRODUCT, resize: false });
         overlay.css('display', 'none');
       };

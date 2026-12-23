@@ -196,7 +196,7 @@
 
   function handleMessage(event, data, helpers) {
     if (data.type === 'PKM_MAP_FULLSCREEN') {
-      helpers.setFullscreen(data.fullscreen === true);
+      helpers.setFullscreen(data.fullscreen === true, { reason: 'map' });
       return true;
     }
     if (data.type === 'PKM_MAP_ENVIRONMENT_REQUEST') {

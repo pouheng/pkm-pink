@@ -406,7 +406,7 @@ export function createBagHarness(options = {}) {
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
   sandbox.self = sandbox;
-  sandbox.parent = sandbox;
+  sandbox.parent = options.parent || sandbox;
   sandbox.top = sandbox;
   sandbox.unsafeWindow = sandbox;
   sandbox.__testRandom = typeof options.random === 'function' ? options.random : Math.random;

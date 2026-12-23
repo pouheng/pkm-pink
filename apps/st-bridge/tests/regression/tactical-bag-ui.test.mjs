@@ -50,6 +50,18 @@ test('tactical bag stays locked until unlocked and opens without mutating state'
   assert.equal(unlocked.tavernInputs.length, 0);
 });
 
+test('opening the bag asks the host for a wide desktop overlay and closing restores it', () => {
+  const posted = [];
+  const h = createBagHarness({
+    db: makeTestDb({ party: { 1: makeTestPokemon('Bulbasaur', 1) } }),
+    parent: { postMessage(message) { posted.push(message); } }
+  });
+  h.open();
+  assert.deepEqual(plain(posted[0]), { type: 'PKM_BAG_FULLSCREEN', fullscreen: true });
+  h.click(h.buttonTarget('data-bag-close', '1'));
+  assert.deepEqual(plain(posted[posted.length - 1]), { type: 'PKM_BAG_FULLSCREEN', fullscreen: false });
+});
+
 test('closing with unsaved changes asks for confirmation and discards draft when accepted', () => {
   let answer = false;
   const h = createBagHarness({
