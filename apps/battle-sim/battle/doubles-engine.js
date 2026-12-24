@@ -20,9 +20,9 @@
  * - 敵方 AI 不會主動換人，只在倒下後自動補位。
  */
 
-import { BattleState, getTypeEffectiveness } from '../engine/battle-engine.js?v=20261224-ace-fade';
-import { executePlayerTurn, executeEnemyTurn, getEndTurnStatusLogs } from './battle-turns.js?v=20261224-ace-fade';
-import { maybePlayEnemyAceLine } from './battle-switch.js?v=20261224-ace-fade';
+import { BattleState, getTypeEffectiveness } from '../engine/battle-engine.js?v=20261225-illusion-log';
+import { executePlayerTurn, executeEnemyTurn, getEndTurnStatusLogs } from './battle-turns.js?v=20261225-illusion-log';
+import { maybePlayEnemyAceLine } from './battle-switch.js?v=20261225-illusion-log';
 import { applyDamage } from './battle-damage.js';
 import { getAiAction } from '../engine/ai-engine.js';
 import {
@@ -66,11 +66,50 @@ const WEATHER_LABELS = {
     deltastream: '亂流'
 };
 
-function logLine(message) {
+function escapeRegExp(text) {
+    return String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function getPublicName(pokemon) {
+    if (!pokemon) return '???';
+    return pokemon.displayCnName || pokemon.cnName || pokemon.name || '???';
+}
+
+/** 將公開日誌中仍帶真名的幻覺寶可夢代換成偽裝名稱。 */
+function maskIllusionNames(message, battle) {
+    let masked = String(message ?? '');
+    const state = battle || (typeof window !== 'undefined' ? window.battle : null);
+    if (!state) return masked;
+    for (const party of [state.playerParty, state.enemyParty]) {
+        if (!Array.isArray(party)) continue;
+        for (const pokemon of party) {
+            if (!pokemon?.illusionActive || !pokemon.displayCnName) continue;
+            const realNames = [pokemon.cnName, pokemon.name].filter(Boolean);
+            for (const realName of realNames) {
+                if (realName === pokemon.displayCnName || realName === pokemon.displayName) continue;
+                masked = masked.replace(new RegExp(escapeRegExp(realName), 'g'), pokemon.displayCnName);
+            }
+        }
+    }
+    return masked;
+}
+
+function primeIllusionDisplay(pokemon, opponent, battle) {
+    if (!pokemon || pokemon.ability !== 'Illusion' || pokemon.illusionActive) return;
+    const handlers = (typeof AbilityHandlers !== 'undefined' && AbilityHandlers)
+        || (typeof window !== 'undefined' ? window.AbilityHandlers : null);
+    const handler = handlers && handlers.Illusion;
+    if (handler && typeof handler.onStart === 'function') {
+        handler.onStart(pokemon, opponent, [], battle || (typeof window !== 'undefined' ? window.battle : null));
+    }
+}
+
+function logLine(message, battle) {
+    const masked = maskIllusionNames(message, battle);
     if (typeof window !== 'undefined' && typeof window.log === 'function') {
-        window.log(message);
+        window.log(masked);
     } else {
-        console.log(message);
+        console.log(masked);
     }
 }
 
@@ -245,6 +284,7 @@ export class DoublesBattle {
         battle.phase = 'battle';
         battle.locked = false;
         this.started = true;
+        this.primeOpeningIllusions();
 
         const playerNames = this.activeNames('player').join(' & ');
         const enemyNames = this.activeNames('enemy').join(' & ');
@@ -292,13 +332,33 @@ export class DoublesBattle {
         return this.snapshot();
     }
 
+    primeIllusionForSide(side, slot) {
+        const battle = this.battle;
+        const party = side === 'player' ? battle.playerParty : battle.enemyParty;
+        const actives = side === 'player' ? battle.playerActives : battle.enemyActives;
+        const pokemon = activePokemon(party, actives, slot);
+        if (!pokemon) return;
+        const foeParty = side === 'player' ? battle.enemyParty : battle.playerParty;
+        const foeActives = side === 'player' ? battle.enemyActives : battle.playerActives;
+        const opponent = activePokemon(foeParty, foeActives, 0)
+            || activePokemon(foeParty, foeActives, 1)
+            || null;
+        primeIllusionDisplay(pokemon, opponent, battle);
+    }
+
+    primeOpeningIllusions() {
+        for (const side of ['player', 'enemy']) {
+            for (const slot of [0, 1]) this.primeIllusionForSide(side, slot);
+        }
+    }
+
     activeNames(side) {
         const actives = side === 'player' ? this.battle.playerActives : this.battle.enemyActives;
         const party = side === 'player' ? this.battle.playerParty : this.battle.enemyParty;
         return [0, 1]
             .map((slot) => activePokemon(party, actives, slot))
             .filter((pokemon) => pokemon && pokemon.isAlive())
-            .map((pokemon) => pokemon.cnName || pokemon.name);
+            .map((pokemon) => getPublicName(pokemon));
     }
 
     snapshot() {
@@ -480,7 +540,7 @@ export class DoublesBattle {
             const partyIndex = Number(request.switch);
             const party = battle.playerParty || [];
             const incoming = party[partyIndex];
-            const label = incoming ? (incoming.cnName || incoming.name) : request.switch;
+            const label = incoming ? getPublicName(incoming) : request.switch;
             const check = validateSwitchTarget(party, battle.playerActives, request.switch);
             if (!check.ok) {
                 const reasons = {
@@ -764,7 +824,7 @@ export class DoublesBattle {
             if (!this.canUseGimmick(side, pokemon, 'mega')) return;
             if (isPlayer) battle.playerMegaUsed = true;
             else battle.enemyMegaUsed = true;
-            const oldName = pokemon.cnName || pokemon.name;
+            const oldName = getPublicName(pokemon);
             const result = typeof window !== 'undefined' && typeof window.performMegaEvolution === 'function'
                 ? window.performMegaEvolution(pokemon)
                 : null;
@@ -788,7 +848,7 @@ export class DoublesBattle {
             if (!this.canUseGimmick(side, pokemon, 'dynamax')) return;
             if (isPlayer) battle.playerMaxUsed = true;
             else battle.enemyMaxUsed = true;
-            const oldName = pokemon.cnName || pokemon.name;
+            const oldName = getPublicName(pokemon);
             const result = typeof window !== 'undefined' && typeof window.activateDynamax === 'function'
                 ? window.activateDynamax(pokemon)
                 : null;
@@ -808,7 +868,7 @@ export class DoublesBattle {
             if (!this.canUseGimmick(side, pokemon, 'tera')) return;
             if (isPlayer) battle.playerTeraUsed = true;
             else battle.enemyTeraUsed = true;
-            const oldName = pokemon.cnName || pokemon.name;
+            const oldName = getPublicName(pokemon);
             const oldTypes = Array.isArray(pokemon.types) ? [...pokemon.types] : [];
             const teraType = pokemon.teraType;
             pokemon.isTerastallized = true;
@@ -863,7 +923,7 @@ export class DoublesBattle {
                     if (neuro.message) logLine(neuro.message);
                 }
             }
-            logLine(`<b style="font-weight:900; color:#f59e0b;">✨ ${prefix}${pokemon.cnName || pokemon.name} 释放 Z 招式：${action.move.cn}！</b>`);
+            logLine(`<b style="font-weight:900; color:#f59e0b;">✨ ${prefix}${getPublicName(pokemon)} 释放 Z 招式：${action.move.cn}！</b>`);
             events.push({ type: 'gimmick', side, slot: action.slot, gimmick: 'zmove', name: action.move.name });
         }
     }
@@ -975,6 +1035,9 @@ export class DoublesBattle {
         if (side === 'player') battle.playerActive = actives[slot];
         else battle.enemyActive = actives[slot];
 
+        // 先套上幻覺，後續入場特性與日誌才不會提早洩漏真名。
+        this.primeIllusionForSide(side, slot);
+
         const targets = pokemon.ability === 'Intimidate' ? foes : [foes[0]];
         for (const foe of targets) {
             try {
@@ -999,6 +1062,7 @@ export class DoublesBattle {
 
         const oldIndex = actives[slot];
         const outgoing = oldIndex === null || oldIndex === undefined ? null : party[oldIndex];
+        const outgoingName = outgoing ? getPublicName(outgoing) : null;
 
         // 接力棒／破殼接力：退場前先保留能力變化與替身，換入後交給新上場的寶可夢
         const savedBoosts = options.passBoosts && outgoing && outgoing.boosts
@@ -1009,7 +1073,7 @@ export class DoublesBattle {
             : 0;
 
         if (outgoing && outgoing.isAlive()) {
-            logLine(side === 'player' ? `回來吧 ${outgoing.cnName}！` : `敵方收回了 ${outgoing.cnName}！`);
+            logLine(side === 'player' ? `回來吧 ${outgoingName}！` : `敵方收回了 ${outgoingName}！`);
             if (typeof outgoing.resetBoosts === 'function') outgoing.resetBoosts();
             outgoing.volatile = {};
             outgoing.turnsOnField = 0;
@@ -1032,9 +1096,12 @@ export class DoublesBattle {
             incoming.volatile = { ...(incoming.volatile || {}), substitute: savedSubstitute };
         }
 
+        // Illusion 必須在派出日誌之前先套用，公開日誌才會顯示偽裝對象。
+        this.primeIllusionForSide(side, slot);
+        const incomingName = getPublicName(incoming);
         logLine(side === 'player'
-            ? `去吧！${incoming.cnName}！`
-            : `敵方派出了 ${incoming.cnName}！`);
+            ? `去吧！${incomingName}！`
+            : `敵方派出了 ${incomingName}！`);
         if (side === 'enemy') maybePlayEnemyAceLine(incoming, battle);
 
         if (typeof window !== 'undefined' && window.MoveEffects && typeof window.MoveEffects.applyEntryHazards === 'function') {
@@ -1059,8 +1126,8 @@ export class DoublesBattle {
             type: 'switch',
             side,
             slot,
-            from: outgoing ? (outgoing.cnName || outgoing.name) : null,
-            to: incoming.cnName || incoming.name,
+            from: outgoing ? outgoingName : null,
+            to: incomingName,
             faintedIn: !!options.faintedIn,
             pivot: !!options.pivot
         });
@@ -1103,6 +1170,7 @@ export class DoublesBattle {
         if (action.gimmick) {
             await this.applyActionGimmick(action, events);
         }
+        const actorName = getPublicName(action.pokemon);
         const primarySlot = target.slot;
         const others = spreadTargets.filter((entry) => {
             if (entry.pokemon === target.pokemon) return false;
@@ -1114,7 +1182,7 @@ export class DoublesBattle {
         else this.focus(action, target);
         const move = this.deductPP(action.pokemon, action.move, target.pokemon);
         const hpBefore = target.pokemon.currHp;
-        const primaryLabel = target.pokemon.cnName || target.pokemon.name;
+        const primaryLabel = getPublicName(target.pokemon);
         const turnOptions = { damageMultiplier: multiplier };
         if (!action.selfTarget) turnOptions.targetLabel = primaryLabel;
 
@@ -1129,9 +1197,9 @@ export class DoublesBattle {
             type: 'action',
             side: action.side,
             slot: action.slot,
-            actor: action.pokemon.cnName || action.pokemon.name,
+            actor: actorName,
             move: move.cn || move.name,
-            target: target.pokemon.cnName || target.pokemon.name,
+            target: primaryLabel,
             targetSlot: target.slot,
             damage: Math.max(0, hpBefore - target.pokemon.currHp)
         });
@@ -1140,7 +1208,8 @@ export class DoublesBattle {
         for (const extra of others) {
             if (!extra.pokemon.isAlive()) continue;
             this.focusOn(extra.pokemon);
-            logLine(`<span style="color:#9aa7ba">▶ ${extra.pokemon.cnName || extra.pokemon.name}</span>`);
+            const extraName = getPublicName(extra.pokemon);
+            logLine(`<span style="color:#9aa7ba">▶ ${extraName}</span>`);
             const extraBefore = extra.pokemon.currHp;
             const sprite = (battle.playerParty || []).includes(extra.pokemon) ? 'player-sprite' : 'enemy-sprite';
             try {
@@ -1152,9 +1221,9 @@ export class DoublesBattle {
                 type: 'action',
                 side: action.side,
                 slot: action.slot,
-                actor: action.pokemon.cnName || action.pokemon.name,
+                actor: getPublicName(action.pokemon),
                 move: move.cn || move.name,
-                target: extra.pokemon.cnName || extra.pokemon.name,
+                target: extraName,
                 targetSlot: extra.slot,
                 damage: Math.max(0, extraBefore - extra.pokemon.currHp),
                 spread: true
@@ -1223,8 +1292,9 @@ export class DoublesBattle {
         if (!pokemon || pokemon.currHp > 0) return;
         if (this.faintedThisTurn.has(pokemon)) return;
         this.faintedThisTurn.add(pokemon);
-        logLine(`<b style="color:#e11d48">${pokemon.cnName || pokemon.name} 倒下了!</b>`);
-        events.push({ type: 'faint', name: pokemon.cnName || pokemon.name });
+        const displayName = getPublicName(pokemon);
+        logLine(`<b style="color:#e11d48">${displayName} 倒下了!</b>`);
+        events.push({ type: 'faint', name: displayName });
         if (typeof window !== 'undefined' && typeof window.updateAllVisuals === 'function') {
             try { window.updateAllVisuals(); } catch (error) { /* 畫面可選 */ }
         }
@@ -1275,7 +1345,7 @@ export class DoublesBattle {
                     console.warn('[DOUBLES] end turn status failed', error);
                 }
                 for (const message of logs) logLine(message);
-                if (logs.length) events.push({ type: 'status-tick', name: pokemon.cnName, count: logs.length });
+                if (logs.length) events.push({ type: 'status-tick', name: getPublicName(pokemon), count: logs.length });
                 if (pokemon.isDynamaxed && pokemon.dynamaxTurns > 0
                     && typeof window !== 'undefined'
                     && typeof window.processDynamaxEndTurn === 'function') {
@@ -1283,7 +1353,7 @@ export class DoublesBattle {
                         const dynaResult = await window.processDynamaxEndTurn(pokemon, lane.side === 'player', logLine);
                         for (const message of (dynaResult && dynaResult.logs) || []) logLine(message);
                         if (dynaResult && dynaResult.ended) {
-                            events.push({ type: 'dynamax-ended', side: lane.side, name: pokemon.cnName });
+                            events.push({ type: 'dynamax-ended', side: lane.side, name: getPublicName(pokemon) });
                         }
                     } catch (error) {
                         console.warn('[DOUBLES] dynamax end turn failed', error);
@@ -1422,7 +1492,7 @@ export class DoublesBattle {
                 });
                 if (!switched) {
                     const incoming = battle.playerParty[partyIndex];
-                    const label = incoming ? (incoming.cnName || incoming.name) : partyIndex;
+                    const label = incoming ? getPublicName(incoming) : partyIndex;
                     throw new Error(`無法派出 ${label}`);
                 }
             }
