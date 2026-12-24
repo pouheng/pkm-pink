@@ -11,14 +11,104 @@
         const actionPayload = config.actionPayload || ((slot, slotKey, moves) => ({ slot, moves }));
         const movePoolCache = {};
         let pendingMoveChanges = {};
+        let learnsetPromise = null;
+
+        function ensureLearnsetsLoaded() {
+            if (root.PKM_LEARNSETS && root.PKM_LEARNSETS.species) {
+                return Promise.resolve(root.PKM_LEARNSETS);
+            }
+            if (learnsetPromise) return learnsetPromise;
+            if (typeof document === 'undefined' || !document.head) {
+                return Promise.resolve(null);
+            }
+            learnsetPromise = new Promise((resolve) => {
+                let settled = false;
+                const finish = (value) => {
+                    if (settled) return;
+                    settled = true;
+                    resolve(value);
+                };
+                try {
+                    const script = document.createElement('script');
+                    script.src = '../st-bridge/packs/pkm-common/learnsets.js?v=20261225-move-pool';
+                    script.onload = () => {
+                        const loaded = root.PKM_LEARNSETS && root.PKM_LEARNSETS.species ? root.PKM_LEARNSETS : null;
+                        if (!loaded) learnsetPromise = null;
+                        finish(loaded);
+                    };
+                    script.onerror = () => {
+                        learnsetPromise = null;
+                        finish(null);
+                    };
+                    document.head.appendChild(script);
+                } catch (error) {
+                    learnsetPromise = null;
+                    finish(null);
+                }
+            });
+            return learnsetPromise;
+        }
+
+        function normalizeLearnsetSpeciesKey(value) {
+            return String(value == null ? '' : value).trim().toLowerCase().replace(/[\s_\-.'’]+/g, '');
+        }
+
+        function resolveLearnsetEntry(species) {
+            const data = root.PKM_LEARNSETS;
+            if (!data || !data.species) return null;
+            const localizedKey = normalizeLearnsetSpeciesKey(species);
+            const localizedId = data.zh && typeof data.zh[localizedKey] === 'string' ? data.zh[localizedKey] : '';
+            const rawKey = String(species == null ? '' : species).toLowerCase().replace(/[^a-z0-9]+/g, '');
+            if (!localizedId && !rawKey) return null;
+            let key = localizedId && data.species[localizedId] ? localizedId : rawKey;
+            if (!data.species[key] && data.aliases && typeof data.aliases[key] === 'string') {
+                key = data.aliases[key];
+            }
+            return data.species[key] || null;
+        }
+
+        function getLocalLevelUpMoves(species, currentLv) {
+            const data = root.PKM_LEARNSETS;
+            const entry = resolveLearnsetEntry(species);
+            if (!entry) return null;
+            const maxLevel = Math.max(1, Number(currentLv) || 1);
+            const moves = [];
+            const seen = new Set();
+            const levels = entry.levels && typeof entry.levels === 'object' ? entry.levels : {};
+            for (const moveId of Object.keys(levels)) {
+                const level = Number(levels[moveId]);
+                if (!Number.isFinite(level) || level > maxLevel) continue;
+                const moveName = (data.moves && data.moves[moveId]) || moveId;
+                const moveKey = String(moveName).toLowerCase().replace(/[^a-z0-9]+/g, '');
+                if (!moveName || seen.has(moveKey)) continue;
+                seen.add(moveKey);
+                const spacedName = String(moveName).replace(/-/g, ' ');
+                moves.push({
+                    name: moveName,
+                    level,
+                    displayName: typeof root.translateMoveName === 'function'
+                        ? root.translateMoveName(spacedName)
+                        : spacedName
+                });
+            }
+            moves.sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+            return moves;
+        }
 
         async function fetchMovePool(species, currentLv) {
-            if (!species) return [];
-            const normalizedSpecies = species.toLowerCase().replace(/\s+/g, '-');
+            const speciesName = String(species == null ? '' : species).trim();
+            if (!speciesName) return [];
+            const normalizedSpecies = speciesName.toLowerCase().replace(/\s+/g, '-');
             const cacheKey = `${normalizedSpecies}_${currentLv}`;
             if (movePoolCache[cacheKey]) return movePoolCache[cacheKey];
+            await ensureLearnsetsLoaded();
+            const localMoves = getLocalLevelUpMoves(speciesName, currentLv);
+            if (localMoves) {
+                movePoolCache[cacheKey] = localMoves;
+                return localMoves;
+            }
             try {
-                const response = await fetch(`https://pokeapi.co/api/v2/pokemon/${normalizedSpecies}`);
+                const response = await fetch(`https://pokeapi.co/api/v2/pokemon/${encodeURIComponent(normalizedSpecies)}`);
                 if (!response.ok) return [];
                 const data = await response.json();
                 const availableMoves = [];
