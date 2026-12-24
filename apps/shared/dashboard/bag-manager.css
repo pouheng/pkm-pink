@@ -203,6 +203,13 @@
     border-bottom: 1px solid #ebedf0;
     flex-shrink: 0;
     overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.pkm-bag-tabs::-webkit-scrollbar {
+    display: none;
 }
 
 .pkm-bag-tab {
@@ -252,8 +259,6 @@
         linear-gradient(rgba(9, 132, 227, 0.035) 1px, transparent 1px),
         linear-gradient(90deg, rgba(9, 132, 227, 0.035) 1px, transparent 1px);
     background-size: 20px 20px;
-    scrollbar-width: thin;
-    scrollbar-color: #cfd8dd transparent;
 }
 
 .pkm-bag-body::-webkit-scrollbar,
@@ -264,12 +269,39 @@
     height: 6px;
 }
 
+.pkm-bag-body::-webkit-scrollbar-track,
+.pkm-bag-inv-scroll::-webkit-scrollbar-track,
+.pkm-bag-shop-list::-webkit-scrollbar-track,
+.pkm-bag-pending-list::-webkit-scrollbar-track,
+.pkm-bag-body::-webkit-scrollbar-corner,
+.pkm-bag-inv-scroll::-webkit-scrollbar-corner,
+.pkm-bag-shop-list::-webkit-scrollbar-corner,
+.pkm-bag-pending-list::-webkit-scrollbar-corner {
+    background: transparent;
+}
+
 .pkm-bag-body::-webkit-scrollbar-thumb,
 .pkm-bag-inv-scroll::-webkit-scrollbar-thumb,
 .pkm-bag-shop-list::-webkit-scrollbar-thumb,
 .pkm-bag-pending-list::-webkit-scrollbar-thumb {
     background: #cfd8dd;
     border-radius: 6px;
+}
+
+.pkm-bag-body::-webkit-scrollbar-thumb:hover,
+.pkm-bag-inv-scroll::-webkit-scrollbar-thumb:hover,
+.pkm-bag-shop-list::-webkit-scrollbar-thumb:hover,
+.pkm-bag-pending-list::-webkit-scrollbar-thumb:hover {
+    background: #b2bec3;
+}
+
+.pkm-bag-body::-webkit-scrollbar-button,
+.pkm-bag-inv-scroll::-webkit-scrollbar-button,
+.pkm-bag-shop-list::-webkit-scrollbar-button,
+.pkm-bag-pending-list::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
 }
 
 .pkm-bag-body-inventory {
@@ -538,8 +570,6 @@
     min-height: 0;
     overflow: auto;
     padding: 1px 4px 4px 1px;
-    scrollbar-width: thin;
-    scrollbar-color: #cfd8dd transparent;
 }
 
 /* Monster card */
@@ -882,8 +912,6 @@
     display: flex;
     flex-direction: column;
     gap: 7px;
-    scrollbar-width: thin;
-    scrollbar-color: #cfd8dd transparent;
 }
 
 .pkm-bag-shop-card {

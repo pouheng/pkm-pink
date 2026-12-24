@@ -543,8 +543,13 @@ test('inventory stylesheet keeps desktop three columns and mobile panel switchin
   assert.match(bagSource, /PKM_BAG_FULLSCREEN/);
   const hostSource = await readFile(path.resolve(ST_BRIDGE_ROOT, 'packs/pkm-common/dashboard-host.mvuz.js'), 'utf8');
   assert.match(hostSource, /data\.type === 'PKM_BAG_FULLSCREEN'/);
-  assert.match(hostSource, /Number\(ROOT\.innerWidth\)[^\n]*>\s*980/);
+  assert.match(hostSource, /function getViewportWidth\(\)/);
+  assert.match(hostSource, /const wideViewport = getViewportWidth\(\) > 980;/);
+  assert.match(hostSource, /ROOT\.parent/);
   assert.match(hostSource, /activeFullscreenReasons/);
+  assert.doesNotMatch(css, /scrollbar-width:\s*thin/);
+  assert.match(css, /::-webkit-scrollbar-button\s*\{[^}]*display:\s*none/);
+  assert.match(css, /\.pkm-bag-tabs\s*\{[^}]*overflow-y:\s*hidden/);
 });
 
 test('shared cloud box signal enforces PC BOX coverage rules for both dashboards', async () => {

@@ -287,6 +287,24 @@
       return dashboardChrome.iframe || ROOT.document?.getElementById(IFRAME_ID);
     }
 
+    function getViewportWidth() {
+      const views = [];
+      try {
+        const ownerView = dashboardChrome.wrapper?.ownerDocument?.defaultView;
+        if (ownerView) views.push(ownerView);
+      } catch (_) {}
+      try { if (ROOT.parent) views.push(ROOT.parent); } catch (_) {}
+      try { if (ROOT.top) views.push(ROOT.top); } catch (_) {}
+      views.push(ROOT);
+      for (const view of views) {
+        try {
+          const width = Number(view?.innerWidth) || 0;
+          if (width > 0) return width;
+        } catch (_) {}
+      }
+      return 0;
+    }
+
     function postToIframe(message) {
       const iframe = getDashboardIframe();
       const targetWindow = iframe?.contentWindow || dashboardWindow;
@@ -872,7 +890,9 @@
         return;
       }
       if (data.type === 'PKM_BAG_FULLSCREEN') {
-        const wideViewport = (Number(ROOT.innerWidth) || 0) > 980;
+        // Host scripts run inside JS-Slash-Runner's hidden iframe, so ROOT.innerWidth
+        // is 0; read the real viewport from the parent/top window instead.
+        const wideViewport = getViewportWidth() > 980;
         setFullscreen(data.fullscreen === true && wideViewport, { reason: 'bag' });
         return;
       }
