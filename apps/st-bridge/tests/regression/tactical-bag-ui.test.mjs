@@ -1101,6 +1101,47 @@ test('mints and ability items change nature/ability, cycle abilities and handle 
   assert.equal(h.actions.length, 1);
 });
 
+test('rare candy levels up the selected Pokemon by one and stops at Lv.100', async () => {
+  const h = createBagHarness({
+    db: makeTestDb({
+      party: {
+        1: makeTestPokemon('Bulbasaur', 1, { lv: 20 }),
+        2: makeTestPokemon('Rattata', 2, { lv: 100 })
+      },
+      items: { rarecandy: 3 }
+    })
+  });
+  h.open();
+  h.click(h.buttonTarget('data-tab', 'training'));
+  assert.ok(h.html.includes('神奇糖果'));
+  assert.ok(h.html.includes('不列入商店販售'));
+
+  h.click(h.buttonTarget('data-use-rarecandy', '1'));
+  assert.equal(h.lastNotice().type, 'success');
+  assert.ok(h.lastNotice().message.includes('Lv.20 → Lv.21'));
+  h.click(h.buttonTarget('data-use-rarecandy', '1'));
+  assert.equal(h.lastNotice().type, 'success');
+  assert.ok(h.lastNotice().message.includes('Lv.21 → Lv.22'));
+  assert.ok(h.html.includes('神奇糖果 ×1'));
+
+  h.click(h.buttonTarget('data-train-mon', 'party|slot2'));
+  h.click(h.buttonTarget('data-use-rarecandy', '1'));
+  assert.equal(h.lastNotice().type, 'info');
+  assert.ok(h.lastNotice().message.includes('Lv.100'));
+  assert.ok(h.html.includes('神奇糖果 ×1'), 'failing at Lv.100 does not consume the candy');
+
+  await h.settleAndWait();
+  assert.equal(h.actions.length, 1);
+  const payload = h.actions[0].payload;
+  assert.deepEqual(payload.bagItems, { rarecandy: 1 });
+  assert.equal(payload.partySlots[0].lv, 22);
+  assert.equal(payload.partySlots[1].lv, 100);
+  const narrative = h.tavernInputs[0].text;
+  assert.ok(narrative.includes('Lv.20 → Lv.22'));
+  assert.ok(narrative.includes('神奇糖果'));
+  assert.ok(!narrative.includes('已達 Lv.100'), 'no failed candy use is narrated');
+});
+
 test('super training iframe applies results, enforces caps and ignores stray messages', async () => {
   const h = createBagHarness({
     db: makeTestDb({

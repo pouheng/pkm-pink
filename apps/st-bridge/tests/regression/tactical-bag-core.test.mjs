@@ -404,6 +404,20 @@ test('bag catalog keeps item lookups unique and maps Chinese aliases correctly',
   assert.equal(catalog.getItem('不存在'), null);
 });
 
+test('rare candy and bicycle acquisition guidance stay in ST rules and planning prompts', async () => {
+  for (const variant of ['v-mian', 'v-universal']) {
+    const rules = await readFile(path.resolve(ST_BRIDGE_ROOT, `../../ST/${variant}/rules/变量规则.txt`), 'utf8');
+    const planning = await readFile(path.resolve(ST_BRIDGE_ROOT, `../../ST/${variant}/prompts/planning.txt`), 'utf8');
+    assert.ok(rules.includes('/pkm/bag/items/rarecandy'), `${variant} rules document rare candy path`);
+    assert.ok(rules.includes('神奇糖果'), `${variant} rules explain rare candy use`);
+    assert.ok(rules.includes('/pkm/bag/items/bicycle'), `${variant} rules document bicycle path`);
+    assert.ok(rules.includes('取得引導'), `${variant} rules include bicycle acquisition guidance`);
+    assert.ok(planning.includes('rarecandy'), `${variant} planning includes rare candy acquisition`);
+    assert.ok(planning.includes('/pkm/bag/items/bicycle'), `${variant} planning includes bicycle acquisition`);
+    assert.ok(planning.includes('不要无铺垫直接发放'), `${variant} planning prevents unprompted bicycle grants`);
+  }
+});
+
 test('shop catalog only exposes priced items and restricts BP to the battle tower', async () => {
   const context = createRuntimeSandbox();
   await loadCore(context);
@@ -459,6 +473,12 @@ test('shop catalog only exposes priced items and restricts BP to the battle towe
     .map((item) => item.id);
   assert.deepEqual([...towerIds].sort(), [...expectedTowerIds].sort());
   assert.ok(!towerIds.includes('masterball'), 'unpriced items must not be sold');
+  const rareCandy = catalog.getItem('神奇糖果');
+  assert.equal(rareCandy.id, 'rarecandy');
+  assert.equal(rareCandy.category, 'medicine');
+  assert.equal(rareCandy.price, null);
+  assert.equal(rareCandy.effect.kind, 'level');
+  assert.equal(rareCandy.effect.amount, 1);
   assert.ok(!towerIds.includes('rarecandy'), 'unpriced items must not be sold');
   assert.ok(!towerIds.includes('teraorb'), 'key items are not in shop categories');
   assert.equal(catalog.listShopItems('battle_tower', 'C').find((item) => item.id === 'bottlecap').buyPrice, 3000);

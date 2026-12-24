@@ -1382,6 +1382,24 @@
             render();
         }
 
+        function useRareCandy() {
+            var ref = selectedMonRef();
+            if (!ref) { notify('請先選擇要培育的寶可夢。', 'warning'); return; }
+            var def = itemDef('rarecandy');
+            if (!def || !def.effect || def.effect.kind !== 'level') return;
+            if (bagCount('rarecandy') <= 0) { notify('背包中沒有神奇糖果。', 'warning'); return; }
+            var oldLv = Number(ref.pkm.lv);
+            if (!Number.isFinite(oldLv)) oldLv = 1;
+            oldLv = clamp(Math.floor(oldLv), 1, 100);
+            if (oldLv >= 100) { notify(displayPkmName(ref.pkm) + ' 已經達到 Lv.100，無法再使用神奇糖果。', 'info'); return; }
+            var gain = Math.max(1, Math.floor(Number(def.effect.amount) || 1));
+            var newLv = clamp(oldLv + gain, 1, 100);
+            if (!consumeItem('rarecandy', 1)) { notify('背包中沒有神奇糖果。', 'warning'); return; }
+            ref.pkm.lv = newLv;
+            notify('神奇糖果：' + displayPkmName(ref.pkm) + ' Lv.' + oldLv + ' → Lv.' + newLv + '。', 'success');
+            render();
+        }
+
         function useMint() {
             var ref = selectedMonRef();
             if (!ref) { notify('請先選擇要培育的寶可夢。', 'warning'); return; }
@@ -1973,6 +1991,15 @@
                 '<p>目前性格：<b>' + escapeHtml(ref.pkm.nature || '未知') + '</b>　目前特性：<b>' + escapeHtml(ref.pkm.ability || '未知') + '</b></p>' +
                 mintHtml +
                 (abilityHtml ? '<div class="pkm-bag-ability-row">' + abilityHtml + '</div>' : '') +
+                '<h4 class="pkm-bag-card-subhead">等級・神奇糖果</h4>' +
+                '<p>神奇糖果只能透過劇情、探索、活動或強敵獎勵取得，不列入商店販售；每顆讓所選寶可夢提升 1 級（最高 Lv.100）。升級後請依劇情檢查新招式與進化。</p>' +
+                '<div class="pkm-bag-ability-row">' +
+                '<button type="button" class="pkm-bag-btn alt" data-use-rarecandy="1"' +
+                (bagCount('rarecandy') > 0 && Number(ref.pkm.lv || 1) < 100 ? '' : ' disabled') + '>' +
+                (bagCount('rarecandy') > 0
+                    ? '使用神奇糖果 ×' + bagCount('rarecandy') + '（Lv.+1）'
+                    : '神奇糖果 ×0（劇情取得）') + '</button>' +
+                '</div>' +
                 '</div>' +
                 '</div>';
         }
@@ -2225,6 +2252,7 @@
             var stBtn = t.closest('[data-super-train]');
             if (stBtn) { openSuperTraining(stBtn.getAttribute('data-super-train')); return; }
             if (t.closest('[data-use-mint]')) { useMint(); return; }
+            if (t.closest('[data-use-rarecandy]')) { useRareCandy(); return; }
             var abBtn = t.closest('[data-use-ability]');
             if (abBtn) { useAbilityItem(abBtn.getAttribute('data-use-ability')); return; }
 

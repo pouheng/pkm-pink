@@ -841,7 +841,7 @@
     "bpPrice": null,
     "bpOnly": false,
     "aliases": ["bike", "bicycle", "自行車", "自行车", "腳踏車", "鐵馬"],
-    "desc": "可折疊的腳踏車。中短距離地圖移動時會自動騎乘；距離太短仍會徒步，長距離則依是否有飛翔招式或交通路線決定。"
+    "desc": "可折叠的脚踏车（剧情取得，不贩售）。中短距离地图移动时会自动骑乘；距离太短仍会徒步，长距离则依是否有飞翔招式或交通路线决定。"
   },
   "teraorb": {
     "id": "teraorb",
@@ -1820,7 +1820,11 @@
     "price": null,
     "bpPrice": null,
     "bpOnly": false,
-    "desc": "提升 1 级（暂不贩售）。"
+    "desc": "提升所选宝可梦 1 级（最高 Lv.100）。剧情奖励道具，不贩售。",
+    "effect": {
+      "kind": "level",
+      "amount": 1
+    }
   },
   "hpup": {
     "id": "hpup",
