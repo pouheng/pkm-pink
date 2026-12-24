@@ -543,7 +543,7 @@ const BgmPlayer = {
         }
 
         // 如果正在播放相同的 BGM 且未暂停，跳过
-        if (this.currentAudio && this.currentKey === key && !this.currentAudio.paused && !options.restart) {
+        if (this.currentAudio && this.currentKey === key && !this.currentAudio.paused && !this.paused && !options.restart) {
             console.log('[BGM] Already playing:', key);
             return true;
         }
@@ -612,6 +612,7 @@ const BgmPlayer = {
         this.currentKey = null;
         this.paused = false;
         if (!audio) return;
+        this._cancelFade(audio);
         if (fadeOutDuration > 0 && typeof requestAnimationFrame === 'function') {
             this._fadeOutAudio(audio, fadeOutDuration, () => {
                 try { audio.pause(); } catch (_) {}
@@ -622,7 +623,7 @@ const BgmPlayer = {
     },
 
     crossFade(key, loop = true) {
-        if (this.currentKey === key && this.currentAudio && !this.currentAudio.paused) return true;
+        if (this.currentKey === key && this.currentAudio && !this.currentAudio.paused && !this.paused) return true;
 
         const url = getBgmPath(key);
         if (!url) {
@@ -681,26 +682,41 @@ const BgmPlayer = {
         }
     },
 
-    pause() {
-        if (!this.currentAudio) return;
-        try { this.currentAudio.pause(); } catch (_) {}
+    pause(fadeOutDuration = 350) {
+        const audio = this.currentAudio;
+        if (!audio) return;
         this.paused = true;
+        const finishPause = () => {
+            if (this.currentAudio !== audio || !this.paused) return;
+            try { audio.pause(); } catch (_) {}
+        };
+        try {
+            this._fadeOutAudio(audio, fadeOutDuration, finishPause);
+        } catch (_) {
+            try { audio.pause(); } catch (_) {}
+        }
         this._notify();
     },
 
-    resume() {
-        if (!this.currentAudio) return false;
+    resume(fadeInDuration = 350) {
+        const audio = this.currentAudio;
+        if (!audio) return false;
         try {
             this.paused = false;
             this.autoplayBlocked = false;
-            const result = this.currentAudio.play();
+            const targetVolume = BGM_VOLUME_CONFIG[this.currentKey] ?? this.defaultVolume;
+            const result = audio.play();
+            this._fadeInAudio(audio, fadeInDuration, targetVolume);
             if (result && typeof result.then === 'function') {
                 result.then(() => {
+                    if (this.currentAudio !== audio) return;
                     this.paused = false;
                     this.autoplayBlocked = false;
                     this._notify();
                 }).catch((err) => {
+                    if (this.currentAudio !== audio) return;
                     this.paused = true;
+                    this._cancelFade(audio);
                     console.warn('[BGM] Resume blocked:', err);
                     this._notify();
                 });
@@ -726,13 +742,13 @@ const BgmPlayer = {
             this._notify();
             return played;
         }
-        if (this.currentAudio.paused) return this.resume();
+        if (this.paused || this.currentAudio.paused) return this.resume();
         this.pause();
         return true;
     },
 
     isPlaying() {
-        return Boolean(this.currentAudio && !this.currentAudio.paused);
+        return Boolean(this.currentAudio && !this.currentAudio.paused && !this.paused);
     },
 
     /** 玩家点选歌单：进入手动模式并播放该曲 */
@@ -746,7 +762,7 @@ const BgmPlayer = {
         this.victoryPlaying = false;
 
         if (this.currentKey === key && this.currentAudio) {
-            if (this.currentAudio.paused) this.resume();
+            if (this.currentAudio.paused || this.paused) this.resume();
             else this._notify();
             return true;
         }
@@ -822,6 +838,48 @@ const BgmPlayer = {
         this._notify();
     },
 
+    _cancelFade(audio) {
+        if (!audio || typeof audio._bgmFadeCancel !== 'function') return;
+        try { audio._bgmFadeCancel(); } catch (_) {}
+    },
+
+    _fadeToVolume(audio, targetVolume, duration, callback) {
+        if (!audio) {
+            if (callback) callback();
+            return;
+        }
+        this._cancelFade(audio);
+        const target = Math.max(0, Math.min(1, Number(targetVolume) || 0));
+        if (typeof requestAnimationFrame !== 'function' || !(duration > 0)) {
+            audio.volume = target;
+            if (callback) callback();
+            return;
+        }
+        const startTime = Date.now();
+        const rawStart = Number(audio.volume);
+        const startVolume = Number.isFinite(rawStart) ? Math.max(0, Math.min(1, rawStart)) : 0;
+        let cancelled = false;
+        const cancel = () => {
+            cancelled = true;
+            if (audio._bgmFadeCancel === cancel) audio._bgmFadeCancel = null;
+        };
+        audio._bgmFadeCancel = cancel;
+        const step = () => {
+            if (cancelled) return;
+            const elapsed = Date.now() - startTime;
+            const progress = Math.max(0, Math.min(1, elapsed / duration));
+            audio.volume = startVolume + (target - startVolume) * progress;
+            if (progress < 1) {
+                requestAnimationFrame(step);
+            } else {
+                audio.volume = target;
+                if (audio._bgmFadeCancel === cancel) audio._bgmFadeCancel = null;
+                if (callback) callback();
+            }
+        };
+        requestAnimationFrame(step);
+    },
+
     _fadeIn(duration, targetVolume = null) {
         if (!this.currentAudio) return;
         const volume = targetVolume !== null ? targetVolume : this.defaultVolume;
@@ -831,19 +889,7 @@ const BgmPlayer = {
     _fadeInAudio(audio, duration, targetVolume = null) {
         if (!audio) return;
         const volume = targetVolume !== null ? targetVolume : this.defaultVolume;
-        if (typeof requestAnimationFrame !== 'function' || !(duration > 0)) {
-            audio.volume = volume;
-            return;
-        }
-        const startTime = Date.now();
-        const fade = () => {
-            if (!audio || (this.currentAudio !== audio && audio.paused)) return;
-            const elapsed = Date.now() - startTime;
-            const progress = Math.min(1, elapsed / duration);
-            audio.volume = volume * progress;
-            if (progress < 1) requestAnimationFrame(fade);
-        };
-        requestAnimationFrame(fade);
+        this._fadeToVolume(audio, volume, duration);
     },
 
     _fadeOut(duration, callback) {
@@ -860,20 +906,7 @@ const BgmPlayer = {
             if (callback) callback();
             return;
         }
-        if (typeof requestAnimationFrame !== 'function' || !(duration > 0)) {
-            if (callback) callback();
-            return;
-        }
-        const startTime = Date.now();
-        const startVolume = audio.volume;
-        const fade = () => {
-            const elapsed = Date.now() - startTime;
-            const progress = Math.min(1, elapsed / duration);
-            audio.volume = startVolume * (1 - progress);
-            if (progress < 1) requestAnimationFrame(fade);
-            else if (callback) callback();
-        };
-        requestAnimationFrame(fade);
+        this._fadeToVolume(audio, 0, duration, callback);
     },
 
     getPlaylist() {

@@ -83,7 +83,7 @@ test('Piqing hidden event data defines the double battle team and narrative-only
   assert.equal(zoroark.isAce, undefined, 'Zoroark is not the ace');
   assert.equal(tier3Party.filter((p) => p.isAce === true).map((p) => p.name).join(','), 'Gardevoir', 'only Mega Gardevoir is marked ace');
   assert.equal(tier4Party.filter((p) => p.isAce === true).map((p) => p.name).join(','), 'Gardevoir', 'Tier 4 keeps the same ace');
-  assert.equal(data.battle.p2.lines.ace, '……去吧，沙奈朵。展現優雅的幻覺——Mega 進化吧。');
+  assert.equal(data.battle.p2.lines.ace, '我們上吧，夥伴！');
   const gardevoir = entrant.party.find((p) => p.name === 'Gardevoir');
   assert.equal(gardevoir.mechanic, 'mega');
   assert.equal(gardevoir.isAce, true, 'Gardevoir is Piqing ace');
@@ -256,7 +256,7 @@ test('Piqing is gated behind the exact northwest map tile and hidden NPC record'
   assert.match(worldbook.content, /Gardevoir 沙奈朵（perfect、isAce:true、mechanic "mega"/);
   assert.match(worldbook.content, /王牌：只有 Gardevoir（Mega 沙奈朵）標記 isAce:true/);
   assert.match(worldbook.content, /p2 lines：start/);
-  assert.match(worldbook.content, /ace「……去吧，沙奈朵/);
+  assert.match(worldbook.content, /ace「我們上吧，夥伴！」/);
   assert.match(worldbook.content, /shiny:true/);
   assert.match(worldbook.content, /mechanic "mega"/);
   assert.match(worldbook.content, /玩家尚未選擇對戰時，不要自行輸出 <PKM_BATTLE>/);

@@ -35,7 +35,7 @@ PKM引擎协议是一个宝可梦对战的场景模拟器，用在实际发生�
        "lose": "Text when P1 lose",
        "escape": "Text/Feedback when P1 running away"
     },
-    // 對手王牌：至少一隻寶可夢標記 "isAce": true；派出王牌時顯示 lines.ace（未寫時系統會給預設台詞）
+    // 對手王牌：至少一隻寶可夢標記 "isAce": true；派出王牌時顯示 lines.ace（未寫時不說王牌台詞，也不顯示 Cut-in）
   },
   "environment": {ENVIRONMENT}  // (可选) 自定义战场环境
 }

@@ -14,7 +14,7 @@
 // ============================================
 // 1. 首先加载全局变量（必须第一个）
 // ============================================
-import './globals.js?v=20261219-ace-fallback';
+import './globals.js?v=20261224-ace-fade';
 
 // ============================================
 // 1.5 創造模式（需在 POKEDEX / MOVES 掛載後載入）
@@ -49,7 +49,7 @@ import '../../shared/translations.js';
 import '../systems/environment-overlay.js';  // 环境图层系统 (需在 data-loader 之前)
 import '../systems/data-loader.js';
 import '../systems/catch-system.js';
-import '../systems/bgm-system.js?v=20261219-piqing';
+import '../systems/bgm-system.js?v=20261224-bgm-fade';
 import '../ui/bgm-playlist.js?v=20261217-playlist-v2';
 import '../systems/audio-manager.js';
 import '../systems/preloader.js?v=20261219-piqing';
@@ -63,11 +63,11 @@ import '../engine/weather-effects.js';  // 天气效果核心模块（需在其�
 import '../battle/battle-vfx.js';
 import '../battle/battle-effects.js';
 import '../battle/battle-damage.js';
-import '../battle/battle-switch.js?v=20261219-ace-fallback';
+import '../battle/battle-switch.js?v=20261224-ace-fade';
 import '../battle/battle-turns.js';
 import '../battle/battle-weather.js';
-import '../battle/doubles-engine.js?v=20261219-ace-fallback';
-import '../battle/doubles-card.js?v=20261219-ace-fallback';
+import '../battle/doubles-engine.js?v=20261224-ace-fade';
+import '../battle/doubles-card.js?v=20261224-ace-fade';
 
 // ============================================
 // 6. AI 引擎
@@ -87,7 +87,7 @@ import '../cmd/mechanics.js';
 // ============================================
 // 9. 主入口
 // ============================================
-import '../index.js?v=20261219-ace-fallback';
+import '../index.js?v=20261224-ace-fade';
 
 // ============================================
 // 9. 日志清洗与复制系统

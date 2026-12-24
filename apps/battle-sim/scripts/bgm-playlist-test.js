@@ -213,8 +213,11 @@ assert.equal(BgmPlayer.currentKey, 'TIER_3_LAST');
 // Pause / resume / victory
 BgmPlayer.pause();
 assert.equal(BgmPlayer.isPlaying(), false);
+assert.equal(BgmPlayer.currentAudio.volume, 0, 'pause fades volume to zero');
+assert.equal(BgmPlayer.currentAudio.paused, true);
 BgmPlayer.togglePause();
 assert.equal(BgmPlayer.isPlaying(), true);
+assert.equal(BgmPlayer.currentAudio.volume, 0.55, 'resume fades volume back to the track level');
 
 sandbox.battle.phase = 'ended';
 playVictoryBgm(true);
@@ -229,5 +232,61 @@ assert.equal(BgmPlayer.currentKey, 'TIER_2');
 
 stopBgm(0);
 assert.equal(BgmPlayer.currentKey, null);
+
+// With requestAnimationFrame available, pause fades out before pausing and resume fades back in.
+{
+    const frames = [];
+    let fakeNow = 1000;
+    const fadeSandbox = {
+        console,
+        setTimeout,
+        clearTimeout,
+        Audio: FakeAudio,
+        CustomEvent: function CustomEvent(type, init) {
+            this.type = type;
+            this.detail = init && init.detail;
+        },
+        document: { createEvent: () => ({ initCustomEvent() {} }) },
+        location: { pathname: '/pkm-pink/apps/battle-sim/index.html' },
+        GAME_SETTINGS: { enableBGM: true },
+        dispatchEvent() {},
+        requestAnimationFrame(callback) {
+            frames.push(callback);
+            return frames.length;
+        },
+        Date: { now: () => fakeNow }
+    };
+    fadeSandbox.window = fadeSandbox;
+    vm.createContext(fadeSandbox);
+    vm.runInContext(code, fadeSandbox);
+    const player = fadeSandbox.BgmPlayer;
+    player.play('TIER_1', true, 0, { force: true });
+    const audio = player.currentAudio;
+    assert.equal(audio.volume, 0.55, 'play without fade duration sets target volume immediately');
+
+    player.pause(300);
+    assert.equal(player.isPlaying(), false, 'pause state flips immediately while fading out');
+    assert.equal(audio.paused, false, 'audio keeps playing during fade-out');
+    assert.ok(frames.length > 0, 'pause schedules a fade-out frame');
+    fakeNow += 150;
+    frames.shift()();
+    assert.ok(Math.abs(audio.volume - 0.275) < 0.001, 'pause fades volume partway');
+    assert.equal(audio.paused, false, 'audio pauses only after fade-out completes');
+    fakeNow += 150;
+    frames.shift()();
+    assert.equal(audio.volume, 0, 'pause reaches zero volume');
+    assert.equal(audio.paused, true, 'audio pauses after fade-out');
+
+    player.togglePause();
+    assert.equal(player.isPlaying(), true, 'resume state flips immediately');
+    assert.equal(audio.paused, false, 'audio starts playing for fade-in');
+    assert.ok(frames.length > 0, 'resume schedules a fade-in frame');
+    fakeNow += 175;
+    frames.shift()();
+    assert.ok(Math.abs(audio.volume - 0.275) < 0.001, 'resume fades volume partway');
+    fakeNow += 175;
+    frames.shift()();
+    assert.equal(audio.volume, 0.55, 'resume reaches target volume');
+}
 
 console.log('[PASS] bgm-playlist-test passed');

@@ -2033,7 +2033,6 @@ export class BattleState {
         };
         if (!isWild) {
             if (!trainerLines.start) trainerLines.start = '來吧，讓我見識你的實力！';
-            if (!trainerLines.ace) trainerLines.ace = '交給你了，我的王牌！';
         }
 
         this.trainer = {

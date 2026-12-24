@@ -761,7 +761,8 @@ export function maybePlayEnemyAceLine(pokemon, battle = window.battle, options =
     if (!trainer || trainer.id === 'wild') return false;
     if (Array.isArray(battle.enemyParty) && battle.enemyParty.length && !battle.enemyParty.includes(pokemon)) return false;
     if (battle.enemyAceLinePlayed) return false;
-    const line = trainer.lines?.ace || trainer.lines?.aceLine || '交給你了，我的王牌！';
+    const rawLine = trainer.lines?.ace || trainer.lines?.aceLine || '';
+    const line = typeof rawLine === 'string' ? rawLine.trim() : '';
     if (!line) return false;
     battle.enemyAceLinePlayed = true;
     if (options.log !== false) log(`<i>${trainer.name}: "${line}"</i>`);

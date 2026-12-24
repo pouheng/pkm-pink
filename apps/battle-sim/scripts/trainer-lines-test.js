@@ -50,7 +50,7 @@ globalThis.window.updateTrainerHud = () => {};
 globalThis.window.triggerEntryAbilities = () => {};
 globalThis.window.updateAllVisuals = () => {};
 
-// BattleState parses custom trainer lines and fills default start/ace lines.
+// BattleState parses custom trainer lines and fills the default start line.
 const state = new BattleState();
 state.loadFromJSON({
     enemy: {
@@ -85,7 +85,13 @@ fallbackState.loadFromJSON({
 });
 assertEqual(fallbackState.enemyParty.map((p) => p.isAce), [false, true], 'fallback ace marks last enemy Pokémon');
 assertEqual(fallbackState.trainer.lines.start, '來吧，讓我見識你的實力！', 'default start line filled when missing');
-assertEqual(fallbackState.trainer.lines.ace, '交給你了，我的王牌！', 'default ace line filled when missing');
+assertEqual(fallbackState.trainer.lines.ace, '', 'no default ace line filled when missing');
+logs.length = 0;
+cutins.length = 0;
+assertEqual(maybePlayEnemyAceLine(fallbackState.enemyParty[1], fallbackState), false, 'unset ace line is skipped');
+assertEqual(logs.length, 0, 'unset ace line does not write battle log');
+assertEqual(cutins.length, 0, 'unset ace line does not show cut-in');
+assertEqual(fallbackState.enemyAceLinePlayed, undefined, 'unset ace line stays unplayed');
 
 const megaFallbackState = new BattleState();
 megaFallbackState.loadFromJSON({
