@@ -2303,8 +2303,8 @@ const RouteSystem = {
         const destDisplay = toDisplayCoords(destination.gx, destination.gy);
         
         lines.push('[System Event: Map journey confirmed]');
-        lines.push('Variables have already been updated in the current message MVU state (stat_data.pkm) by the dashboard.');
-        lines.push('Do not output any variable update block.');
+        lines.push('The dashboard has already applied this event\'s variable updates to the current message MVU state (stat_data.pkm).');
+        lines.push('Follow the normal reply rule and include <UpdateVariable> (with <JSONPatch>[] when there are no other changes).');
         lines.push('');
         
         // 旅途标题
@@ -2748,8 +2748,8 @@ const BigMapRelocate = {
     generateMovePrompt(fromCtx, toCtx, travelMode) {
         const lines = [];
         lines.push('[System Event: Map relocation confirmed]');
-        lines.push('Variables have already been updated in the current message MVU state (stat_data.pkm) by the dashboard.');
-        lines.push('Do not output any variable update block.');
+        lines.push('The dashboard has already applied this event\'s variable updates to the current message MVU state (stat_data.pkm).');
+        lines.push('Follow the normal reply rule and include <UpdateVariable> (with <JSONPatch>[] when there are no other changes).');
         lines.push('');
         lines.push(`【位置移动】玩家从 [${fromCtx.displayX}, ${fromCtx.displayY}] 移动到了 [${toCtx.displayX}, ${toCtx.displayY}]。`);
         appendMapTravelPlan(lines, fromCtx, toCtx, travelMode);

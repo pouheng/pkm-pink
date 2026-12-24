@@ -1909,8 +1909,8 @@ const TacticalSystem = {
         const lines = [];
 
         lines.push('[System Event: Tactical relocation confirmed]');
-        lines.push('Variables have already been updated in the current message MVU state (stat_data.pkm) by the dashboard.');
-        lines.push('Do not output any variable update block.');
+        lines.push('The dashboard has already applied this event\'s variable updates to the current message MVU state (stat_data.pkm).');
+        lines.push('Follow the normal reply rule and include <UpdateVariable> (with <JSONPatch>[] when there are no other changes).');
         lines.push('');
         lines.push('[Narrative Request]');
         lines.push(`【位置移动】玩家从 [${fromInfo.displayX}, ${fromInfo.displayY}] 移动到了 [${toInfo.displayX}, ${toInfo.displayY}]。`);

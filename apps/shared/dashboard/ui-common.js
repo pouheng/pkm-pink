@@ -30,7 +30,7 @@
     }
 
     function buildNarrativeInputText(title, bodyLines, options = {}) {
-        const guardLine = options.guardLine || 'Variables have already been updated in the current message MVU state (stat_data.pkm) by the dashboard. Do not output any variable update block.';
+        const guardLine = options.guardLine || 'The dashboard has already applied this event\'s variable updates to the current message MVU state (stat_data.pkm). Follow the normal reply rule and include <UpdateVariable> (with <JSONPatch>[] when there are no other changes).';
         return `[System Event: ${title}]
 ${guardLine}
 

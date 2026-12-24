@@ -66,6 +66,20 @@ test('destination section is replaced instead of duplicated when prompt preview 
   assert.ok(merged.includes('nymble Lv.12 (common)'));
 });
 
+test('dashboard relocation prompts keep UpdateVariable allowed in later turns', async () => {
+  const sources = await Promise.all([
+    readFile(path.resolve(ST_BRIDGE_ROOT, '../dashboard-main/map/game.js'), 'utf8'),
+    readFile(path.resolve(ST_BRIDGE_ROOT, '../dashboard-main/map/tacticalView.js'), 'utf8'),
+    readFile(path.resolve(ST_BRIDGE_ROOT, '../shared/dashboard/ui-common.js'), 'utf8')
+  ]);
+  for (const source of sources) {
+    assert.ok(!source.includes('Do not output any variable update block'), 'prompts must not forbid variable updates');
+    assert.ok(!source.includes('Variables have already been updated in the current message MVU state'), 'stale update guard wording removed');
+    assert.match(source, /Follow the normal reply rule and include <UpdateVariable>/, 'prompts explicitly keep normal UpdateVariable rule');
+  }
+  assert.equal((sources[0].match(/Follow the normal reply rule and include <UpdateVariable>/g) || []).length, 2, 'both journey and relocation prompts updated');
+});
+
 test('relocation helper leaves prompt unchanged when destination grid has no spawn data', async () => {
   const helper = await loadHelper();
   const prompt = '【位置移动】玩家移动到了 [-13, 6]。';

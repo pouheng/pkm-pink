@@ -406,5 +406,5 @@ test('map prompts include the travel plan and receive party and bag state', asyn
   const app = await readFile(path.resolve(ST_BRIDGE_ROOT, '../dashboard-main/app.js'), 'utf8');
   assert.match(app, /party,/);
   assert.match(app, /bag: bagItems/);
-  assert.match(app, /map\/index\.html\?v=20261219-piqing/);
+  assert.match(app, /map\/index\.html\?v=20261224-relocation-updatevariable/);
 });
