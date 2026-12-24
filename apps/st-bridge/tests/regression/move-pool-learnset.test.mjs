@@ -21,6 +21,7 @@ function createMovePoolContext({ loadMode = 'preload', fetchImpl } = {}) {
     context.globalThis = context;
     context.window = context;
     context.translateMoveName = (name) => `译:${name}`;
+    context.translatePokemonNameApp = (name) => `译种:${name}`;
     let fetchCalls = 0;
     let appendedScriptSrc = '';
     context.fetch = fetchImpl || (async () => {
@@ -67,6 +68,35 @@ test('move pool loads bundled learnsets on demand and fixes Aegislash with no Po
     }
     assert.ok(moves.every((move) => move.level === 1));
     assert.equal(moves.find((move) => move.name === "King's Shield").displayName, "译:King's Shield");
+});
+
+test("move pool buttons safely select apostrophe moves like King's Shield", () => {
+    const { context } = createMovePoolContext();
+    let markup = '';
+    context.document = {
+        getElementById: () => null,
+        body: {
+            insertAdjacentHTML(position, html) {
+                markup = html;
+            }
+        }
+    };
+    context.showMovePoolModal('slot1', 'Aegislash', 100, {
+        move1: 'Double-Edge',
+        move2: 'Iron Head',
+        move3: null,
+        move4: null
+    }, [
+        { name: 'Double-Edge', displayName: '双刃头锤', level: 1 },
+        { name: "King's Shield", displayName: '王者盾牌', level: 1 },
+        { name: 'Iron Head', displayName: '铁头', level: 1 }
+    ], false);
+
+    assert.ok(markup.includes('data-slot="slot1" data-move="King\'s Shield"'));
+    assert.ok(markup.includes('onclick="selectMoveFromPool(this.dataset.slot, this.dataset.move)"'));
+    assert.ok(!markup.includes("selectMoveFromPool('slot1', 'King's Shield')"));
+    assert.ok(markup.includes('王者盾牌'));
+    assert.equal(context.normalizeMoveName("King's Shield"), "King's Shield");
 });
 
 test('move pool resolves Chinese names and alternate Aegislash forms through bundled learnsets', async () => {
@@ -123,6 +153,6 @@ test('both dashboards cache-bust the local move pool loader', async () => {
     assert.match(movePoolSource, /learnsets\.js\?v=20261225-move-pool/);
     for (const dashboard of ['dashboard-main', 'dashboard-universal']) {
         const html = await readFile(path.join(APP_ROOT, dashboard, 'index.html'), 'utf8');
-        assert.ok(html.includes('move-pool.js?v=20261225-move-pool-learnsets'), `${dashboard} busts move-pool cache`);
+        assert.ok(html.includes('move-pool.js?v=20261225-move-pool-apostrophe'), `${dashboard} busts move-pool cache`);
     }
 });

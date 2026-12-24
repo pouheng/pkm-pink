@@ -167,6 +167,14 @@
             return merged;
         }
 
+        function escapeHtml(value) {
+            return String(value == null ? '' : value)
+                .replace(/&/g, '&amp;')
+                .replace(/"/g, '&quot;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
+
         function showMovePoolModal(slotKey, species, lv, currentMoves, movePool, isLoading) {            const existingPanel = document.getElementById('move-pool-modal');
             if (existingPanel) existingPanel.remove();
             const displayName = root.translatePokemonNameApp(species);
@@ -176,9 +184,9 @@
                 const displayMove = moveName ? root.translateMoveName(moveName.replace(/-/g, ' ')) : '—';
                 const isEmpty = !moveName;
                 return `
-                    <div class="mpm-current-move ${isEmpty ? 'empty' : ''}" data-slot="${idx}" data-move="${moveName || ''}">
+                    <div class="mpm-current-move ${isEmpty ? 'empty' : ''}" data-slot="${idx}" data-move="${escapeHtml(moveName || '')}">
                         <span class="mpm-move-idx">${idx + 1}</span>
-                        <span class="mpm-move-name">${displayMove}</span>
+                        <span class="mpm-move-name">${escapeHtml(displayMove)}</span>
                         ${!isEmpty ? `<button class="mpm-remove-btn" onclick="removeMoveFromSlot('${slotKey}', ${idx})">✕</button>` : ''}
                     </div>
                 `;
@@ -193,9 +201,9 @@
                 const equippedMoves = currentMoveNames.filter(Boolean).map(m => m.toLowerCase());
                 const unequippedMoves = movePool.filter(m => !equippedMoves.includes(m.name.toLowerCase()));
                 poolHtml = unequippedMoves.map(move => `
-                    <div class="mpm-pool-move" onclick="selectMoveFromPool('${slotKey}', '${move.name}')">
+                    <div class="mpm-pool-move" data-slot="${escapeHtml(slotKey)}" data-move="${escapeHtml(move.name)}" onclick="selectMoveFromPool(this.dataset.slot, this.dataset.move)">
                         <span class="mpm-pool-lv">${move.override ? '★' : 'Lv.' + move.level}</span>
-                        <span class="mpm-pool-name">${move.displayName}</span>
+                        <span class="mpm-pool-name">${escapeHtml(move.displayName)}</span>
                     </div>
                 `).join('');
                 if (unequippedMoves.length === 0) {
@@ -207,7 +215,7 @@
                 <div id="move-pool-modal" class="mpm-overlay" onclick="closeMovePoolModal(event)">
                     <div class="mpm-container" onclick="event.stopPropagation()">
                         <div class="mpm-header">
-                            <div class="mpm-title"><span class="mpm-species">${displayName}</span><span class="mpm-lv">Lv.${lv}</span></div>
+                            <div class="mpm-title"><span class="mpm-species">${escapeHtml(displayName)}</span><span class="mpm-lv">Lv.${lv}</span></div>
                             <button class="mpm-close" onclick="closeMovePoolModal()">✕</button>
                         </div>
                         <div class="mpm-body">
