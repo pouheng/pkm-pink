@@ -180,7 +180,10 @@
       if (floorMismatch) return floorMismatch;
       let currentState = null;
       try {
-        currentState = await loadStateForMap(refreshOptions);
+        // Never trust a caller-supplied state snapshot for a refresh: the latest
+        // location/spawns must come from the persisted MVU state so a long jump
+        // cannot be overwritten by an older stateChanged snapshot.
+        currentState = await loadStateForMap({ ...refreshOptions, state: undefined });
         if (!currentState) return { ok: false, reason: 'state_missing' };
         const location = getLocation(currentState);
         if (!isValidLocation(location)) return { ok: false, reason: 'location_missing' };
@@ -391,8 +394,11 @@
       const state = eventOrDetail?.detail?.state || eventOrDetail?.state || null;
       const day = state ? getWorldDay(state) : null;
       const crossedIntoNewDay = day !== null && runtime.lastObservedDay !== null && day > runtime.lastObservedDay;
+      // Do not pass the event's state snapshot here: during a map relocation the
+      // world.updateLocation event fires before spawns/weather are written, so a
+      // debounced refresh using that snapshot would return stale (spawn-less)
+      // state and skip the freshly persisted spawns. Always reload from MVU.
       scheduleRefresh('stateChanged', {
-        state,
         floorKey: resolveFloorKey(eventOrDetail),
         force: crossedIntoNewDay,
         daily: crossedIntoNewDay

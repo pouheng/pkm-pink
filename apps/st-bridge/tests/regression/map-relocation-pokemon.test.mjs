@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -69,6 +70,115 @@ test('relocation helper leaves prompt unchanged when destination grid has no spa
   const helper = await loadHelper();
   const prompt = '【位置移动】玩家移动到了 [-13, 6]。';
   assert.equal(helper.mergeDestinationPokemonSection(prompt, { world: { pokemonSpawns: {} } }, { x: -13, y: 6 }), prompt);
+});
+
+test('long-distance relocation refresh returns fresh destination spawns even with a stale stateChanged snapshot', async () => {
+  const repoRoot = path.resolve(ST_BRIDGE_ROOT, '../..');
+  const sandbox = {
+    console,
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
+    Date,
+    Math,
+    JSON,
+    Promise,
+    URL,
+    URLSearchParams,
+    document: {
+      head: { appendChild() {} },
+      querySelectorAll() { return []; },
+      createElement() { return {}; }
+    },
+    location: { href: 'http://localhost/' },
+    fetch: async (url) => {
+      const match = String(url).match(/map\/data\/([^?]+)/);
+      if (!match) throw new Error(`unexpected fetch ${url}`);
+      const text = await readFile(path.join(repoRoot, 'apps/dashboard-main/map/data', match[1]), 'utf8');
+      return {
+        ok: true,
+        status: 200,
+        json: async () => JSON.parse(text),
+        text: async () => text
+      };
+    }
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  sandbox.self = sandbox;
+  sandbox.parent = sandbox;
+  sandbox.top = sandbox;
+  const context = vm.createContext(sandbox);
+  const requireText = (relativePath) => readFileSync(path.join(repoRoot, relativePath), 'utf8');
+  const run = (relativePath) => vm.runInContext(
+    requireText(relativePath),
+    context,
+    { filename: relativePath }
+  );
+  const u = {
+    isObject: (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value),
+    clone: (value, fallback) => {
+      try { return JSON.parse(JSON.stringify(value)); } catch { return fallback ?? null; }
+    },
+    normalizeString: (value, fallback = '') => typeof value === 'string' ? value.trim() : fallback,
+    wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  };
+
+  run('apps/st-bridge/packs/pkm-common/scheduler.mvuz.js');
+  run('apps/dashboard-main/map/data/pkmdata.js');
+  for (const moduleName of ['shared', 'weather', 'spawns', 'phenomenon', 'location-context', 'events']) {
+    run(`apps/st-bridge/packs/pkm-main/map/${moduleName}.mvuz.js`);
+  }
+
+  let state = {
+    world: {
+      location: { x: 1, y: 1, region: 'Region_Zenith' },
+      time: { day: 3, period: 'morning' },
+      weatherGrid: {},
+      pokemonSpawns: {},
+      phenomenon: { active_type: 'clear', active_region: 'none' }
+    }
+  };
+  const stateService = {
+    async loadState() { return u.clone(state); },
+    makeMessageFloorKey(id) { return `message:${id}`; }
+  };
+  const actionsApi = {
+    async dispatchAction(action, payload) {
+      if (action !== 'world.refreshMapEnvironment') throw new Error(`unexpected action ${action}`);
+      const next = u.clone(state);
+      if (payload.location) next.world.location = { ...(next.world.location || {}), ...payload.location };
+      if (payload.phenomenon) next.world.phenomenon = payload.phenomenon;
+      if (payload.weatherGrid) next.world.weatherGrid = { ...(next.world.weatherGrid || {}), ...payload.weatherGrid };
+      if (payload.pokemonSpawns) next.world.pokemonSpawns = { ...(next.world.pokemonSpawns || {}), ...payload.pokemonSpawns };
+      state = next;
+      return u.clone(state);
+    }
+  };
+  const mapRuntime = context.PKMMainPluginRuntime.createMapRuntime(
+    { ROOT: sandbox, PLUGIN_NAME: '[test]', PRODUCT: 'main', util: u },
+    stateService,
+    actionsApi
+  );
+
+  await mapRuntime.refreshEnvironment({ reason: 'init', inject: false });
+  // Simulate the dashboard's world.updateLocation write: persisted state moves,
+  // while an event listener captured the snapshot before spawns exist.
+  state.world.location = { x: 16, y: 15, region: 'Region_Shadow' };
+  const staleSnapshot = u.clone(state);
+  const first = mapRuntime.refreshEnvironment({ reason: 'mapJourney', inject: false });
+  const second = mapRuntime.refreshEnvironment({ state: staleSnapshot, reason: 'stateChanged', inject: false });
+  const [firstResult, secondResult] = await Promise.all([first, second]);
+
+  assert.equal(firstResult.ok, true);
+  assert.ok(firstResult.state?.world?.pokemonSpawns?.['41_11'], 'first refresh result must expose destination spawns');
+  assert.ok(secondResult.state?.world?.pokemonSpawns?.['41_11'], 'coalesced refresh must not return stale spawn-less state');
+  assert.ok(state.world.pokemonSpawns['41_11'], 'destination spawns must be persisted in MVU state');
+
+  const eventsSource = await readFile(path.join(ST_BRIDGE_ROOT, 'packs/pkm-main/map/events.mvuz.js'), 'utf8');
+  assert.match(eventsSource, /loadStateForMap\(\{ \.\.\.refreshOptions, state: undefined \}\)/);
+  assert.doesNotMatch(eventsSource, /scheduleRefresh\('stateChanged',\s*\{\s*state,/);
 });
 
 test('dashboard applies fresh relocation spawns after environment update', async () => {
