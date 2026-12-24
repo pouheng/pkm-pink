@@ -1114,7 +1114,7 @@ test('rare candy levels up the selected Pokemon by one and stops at Lv.100', asy
   h.open();
   h.click(h.buttonTarget('data-tab', 'training'));
   assert.ok(h.html.includes('神奇糖果'));
-  assert.ok(h.html.includes('不列入商店販售'));
+  assert.ok(h.html.includes('以 25 BP 兌換'));
 
   h.click(h.buttonTarget('data-use-rarecandy', '1'));
   assert.equal(h.lastNotice().type, 'success');
@@ -1140,6 +1140,44 @@ test('rare candy levels up the selected Pokemon by one and stops at Lv.100', asy
   assert.ok(narrative.includes('Lv.20 → Lv.22'));
   assert.ok(narrative.includes('神奇糖果'));
   assert.ok(!narrative.includes('已達 Lv.100'), 'no failed candy use is narrated');
+});
+
+test('battle tower sells rare candy for BP and the bought candy can level up a Pokemon in one settlement', async () => {
+  const h = createBagHarness({
+    db: makeTestDb({
+      bp: 80,
+      party: { 1: makeTestPokemon('Bulbasaur', 1, { lv: 20 }) },
+      location: { x: 1, y: 1 }
+    })
+  });
+  h.open();
+  h.click(h.buttonTarget('data-tab', 'shop'));
+  h.click(h.buttonTarget('data-currency', 'BP'));
+  assert.ok(h.html.includes('data-buy="battle_tower|BP|rarecandy"'));
+  assert.ok(!h.html.includes('data-buy="battle_tower|C|rarecandy"'), 'rare candy is BP-only, not a C shop item');
+  assert.ok(h.html.includes('BP 可兌換神奇糖果'));
+
+  h.click(h.buttonTarget('data-buy', 'battle_tower|BP|rarecandy'));
+  assert.equal(h.lastNotice().type, 'success');
+  assert.ok(h.lastNotice().message.includes('25 BP'));
+  h.click(h.buttonTarget('data-buy', 'battle_tower|BP|rarecandy'));
+  assert.equal(h.lastNotice().type, 'success');
+  assert.ok(h.html.includes('30'), 'BP balance 80 -> 30');
+
+  h.click(h.buttonTarget('data-tab', 'training'));
+  assert.ok(h.html.includes('神奇糖果 ×2'));
+  h.click(h.buttonTarget('data-use-rarecandy', '1'));
+  assert.equal(h.lastNotice().type, 'success');
+  assert.ok(h.lastNotice().message.includes('Lv.20 → Lv.21'));
+  assert.ok(h.html.includes('神奇糖果 ×1'));
+
+  await h.settleAndWait();
+  assert.equal(h.actions.length, 1);
+  const payload = h.actions[0].payload;
+  assert.equal(payload.bp, 30);
+  assert.deepEqual(payload.bagItems, { rarecandy: 1 });
+  assert.equal(payload.partySlots[0].lv, 21);
+  assert.equal(h.db.player.bp, 30);
 });
 
 test('super training iframe applies results, enforces caps and ignores stray messages', async () => {

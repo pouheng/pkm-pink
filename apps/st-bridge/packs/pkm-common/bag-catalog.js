@@ -1818,9 +1818,9 @@
     "category": "medicine",
     "icon": "rare-candy",
     "price": null,
-    "bpPrice": null,
-    "bpOnly": false,
-    "desc": "提升所选宝可梦 1 级（最高 Lv.100）。剧情奖励道具，不贩售。",
+    "bpPrice": 25,
+    "bpOnly": true,
+    "desc": "提升所选宝可梦 1 级（最高 Lv.100）。可在对战塔补给柜台以 25 BP 兑换，也可透过剧情获得。",
     "effect": {
       "kind": "level",
       "amount": 1
@@ -2546,7 +2546,7 @@
     "id": "battle_tower",
     "name": "对战塔 · 补给柜台",
     "subtitle": "BATTLE TOWER SUPPLY",
-    "desc": "对战塔 1F 的补给柜台。C 点可购买所有商品，也可以用胜利赚来的 BP 兑换皇冠、薄荷、特性胶囊/膏药与 PP 提升等特殊道具。",
+    "desc": "对战塔 1F 的补给柜台。C 点可购买所有商品，也可以用胜利赚来的 BP 兑换神奇糖果、皇冠、薄荷、特性胶囊/膏药与 PP 提升等特殊道具。",
     "points": [
       {
         "x": 1,
@@ -2570,7 +2570,8 @@
       "crown",
       "ability",
       "mint",
-      "pp"
+      "pp",
+      "medicine"
     ]
   },
   "wares_general": {

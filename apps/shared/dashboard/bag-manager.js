@@ -1780,7 +1780,7 @@
                     '<div class="pkm-bag-shop-sub">' + escapeHtml(shop.subtitle || '') + '</div>' +
                     '<h3>' + escapeHtml(shop.name) + '</h3>' +
                     '<p class="pkm-bag-shop-desc">' + escapeHtml(shop.desc || '') +
-                    (shop.acceptsBP ? '<br>C 點可購買所有商品；BP 僅限兌換皇冠、特性膠囊／膏藥、薄荷與 PP 提升道具。' : '') + '</p>' +
+                    (shop.acceptsBP ? '<br>C 點可購買所有商品；BP 可兌換神奇糖果、皇冠、特性膠囊／膏藥、薄荷與 PP 提升道具。' : '') + '</p>' +
                     toolbar +
                     '<div class="pkm-bag-shop-grid">' + itemsHtml + '</div>' +
                     '</div>';
@@ -1992,13 +1992,13 @@
                 mintHtml +
                 (abilityHtml ? '<div class="pkm-bag-ability-row">' + abilityHtml + '</div>' : '') +
                 '<h4 class="pkm-bag-card-subhead">等級・神奇糖果</h4>' +
-                '<p>神奇糖果只能透過劇情、探索、活動或強敵獎勵取得，不列入商店販售；每顆讓所選寶可夢提升 1 級（最高 Lv.100）。升級後請依劇情檢查新招式與進化。</p>' +
+                '<p>神奇糖果可在對戰塔補給櫃檯以 25 BP 兌換，或透過劇情、探索、活動與強敵獎勵取得；每顆讓所選寶可夢提升 1 級（最高 Lv.100）。升級後請依劇情檢查新招式與進化。</p>' +
                 '<div class="pkm-bag-ability-row">' +
                 '<button type="button" class="pkm-bag-btn alt" data-use-rarecandy="1"' +
                 (bagCount('rarecandy') > 0 && Number(ref.pkm.lv || 1) < 100 ? '' : ' disabled') + '>' +
                 (bagCount('rarecandy') > 0
                     ? '使用神奇糖果 ×' + bagCount('rarecandy') + '（Lv.+1）'
-                    : '神奇糖果 ×0（劇情取得）') + '</button>' +
+                    : '神奇糖果 ×0（BP 兌換／劇情取得）') + '</button>' +
                 '</div>' +
                 '</div>' +
                 '</div>';

@@ -413,6 +413,9 @@ test('rare candy and bicycle acquisition guidance stay in ST rules and planning 
     assert.ok(rules.includes('/pkm/bag/items/bicycle'), `${variant} rules document bicycle path`);
     assert.ok(rules.includes('取得引導'), `${variant} rules include bicycle acquisition guidance`);
     assert.ok(planning.includes('rarecandy'), `${variant} planning includes rare candy acquisition`);
+    assert.ok(rules.includes('以 25 BP 兑换'), `${variant} rules document Battle Tower BP exchange for rare candy`);
+    assert.ok(planning.includes('以 25 BP 兑换'), `${variant} planning documents Battle Tower BP exchange for rare candy`);
+    assert.ok(!rules.includes('不贩售的剧情奖励道具'), `${variant} rules no longer claim rare candy cannot be bought`);
     assert.ok(planning.includes('/pkm/bag/items/bicycle'), `${variant} planning includes bicycle acquisition`);
     assert.ok(planning.includes('不要无铺垫直接发放'), `${variant} planning prevents unprompted bicycle grants`);
   }
@@ -457,7 +460,8 @@ test('shop catalog only exposes priced items and restricts BP to the battle towe
         assert.ok(shop.bpCategories.includes(item.category));
         assert.equal(item.buyPrice, item.bpPrice);
         assert.equal(item.currency, 'BP');
-        assert.ok(!['held', 'berry', 'ball', 'ev', 'key', 'medicine'].includes(item.category));
+        assert.ok(!['held', 'berry', 'ball', 'ev', 'key'].includes(item.category));
+        if (item.category === 'medicine') assert.equal(item.id, 'rarecandy');
       }
     }
   }
@@ -477,18 +481,20 @@ test('shop catalog only exposes priced items and restricts BP to the battle towe
   assert.equal(rareCandy.id, 'rarecandy');
   assert.equal(rareCandy.category, 'medicine');
   assert.equal(rareCandy.price, null);
+  assert.equal(rareCandy.bpPrice, 25);
+  assert.equal(rareCandy.bpOnly, true);
   assert.equal(rareCandy.effect.kind, 'level');
   assert.equal(rareCandy.effect.amount, 1);
-  assert.ok(!towerIds.includes('rarecandy'), 'unpriced items must not be sold');
+  assert.ok(!towerIds.includes('rarecandy'), 'unpriced items must not be sold for C');
   assert.ok(!towerIds.includes('teraorb'), 'key items are not in shop categories');
   assert.equal(catalog.listShopItems('battle_tower', 'C').find((item) => item.id === 'bottlecap').buyPrice, 3000);
   assert.equal(catalog.listShopItems('battle_tower', 'C').find((item) => item.id === 'goldbottlecap').buyPrice, 12000);
 
   const towerBP = catalog.listShopItems('battle_tower', 'BP');
   const towerBPIds = towerBP.map((item) => item.id);
-  assert.equal(towerBPIds.length, 30);
+  assert.equal(towerBPIds.length, 31);
   for (const required of [
-    'bottlecap', 'goldbottlecap', 'abilitycapsule', 'abilitypatch', 'ppup', 'ppmax', 'adamantmint', 'timidmint'
+    'bottlecap', 'goldbottlecap', 'abilitycapsule', 'abilitypatch', 'ppup', 'ppmax', 'rarecandy', 'adamantmint', 'timidmint'
   ]) {
     assert.ok(towerBPIds.includes(required), `BP shop includes ${required}`);
   }
@@ -497,6 +503,7 @@ test('shop catalog only exposes priced items and restricts BP to the battle towe
     assert.equal(item.buyPrice, catalog.ITEMS[item.id].bpPrice);
   }
   assert.equal(catalog.listShopItems('battle_tower', 'BP').find((item) => item.id === 'bottlecap').buyPrice, 25);
+  assert.equal(catalog.listShopItems('battle_tower', 'BP').find((item) => item.id === 'rarecandy').buyPrice, 25);
 
   assert.equal(catalog.listShopItems('ginkgo_cart', 'C').find((item) => item.id === 'leftovers').buyPrice, 4320);
   assert.equal(catalog.listShopItems('shop_special_z', 'C').find((item) => item.id === 'leftovers').buyPrice, 3520);
