@@ -33,34 +33,8 @@ function getBgmBasePath() {
 }
 
 const BGM_IS_DOCK_WINDOW = typeof window !== 'undefined' && window.PKM_BGM_DOCK === true;
-const BGM_DOCK_HEARTBEAT_KEY = 'pkm-bgm-dock-ready-v1';
 const BGM_SYNC_CHANNEL = 'pkm-pink-bgm-sync-v1';
 const BGM_INSTANCE_ID = `bgm-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-
-function getBgmSyncStorage() {
-    try {
-        return typeof localStorage !== 'undefined' ? localStorage : null;
-    } catch (_) {
-        return null;
-    }
-}
-
-function isBgmDockAlive() {
-    const storage = getBgmSyncStorage();
-    if (!storage) return false;
-    try {
-        const raw = storage.getItem(BGM_DOCK_HEARTBEAT_KEY);
-        if (!raw) return false;
-        let at = Number(raw);
-        if (!Number.isFinite(at)) {
-            const parsed = JSON.parse(raw);
-            at = Number(parsed && parsed.at);
-        }
-        return Number.isFinite(at) && at > 0 && Date.now() - at < 10000;
-    } catch (_) {
-        return false;
-    }
-}
 
 function captureBgmSyncFields(player) {
     return {
@@ -1045,8 +1019,7 @@ const BGM_PROXY_ACTIONS = [
     'selectTrack', 'previousTrack', 'nextTrack', 'setAutoMode', 'setVolume', 'setAutoSelection'
 ];
 const BGM_SYNC_AVAILABLE = !BGM_IS_DOCK_WINDOW
-    && typeof BroadcastChannel === 'function'
-    && Boolean(getBgmSyncStorage());
+    && typeof BroadcastChannel === 'function';
 
 if (BGM_SYNC_AVAILABLE) {
     BGM_PROXY_ACTIONS.forEach((action) => {
@@ -1071,48 +1044,28 @@ BgmSync = {
 
     init() {
         if (BGM_IS_DOCK_WINDOW) {
-            const mark = () => {
-                const storage = getBgmSyncStorage();
-                if (!storage) return;
-                try {
-                    storage.setItem(BGM_DOCK_HEARTBEAT_KEY, JSON.stringify({ at: Date.now(), id: BGM_INSTANCE_ID }));
-                } catch (_) {}
-            };
-            mark();
-            try {
-                this.heartbeatTimer = setInterval(mark, 2000);
-            } catch (_) {}
-            if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-                window.addEventListener('pagehide', () => {
-                    try { clearInterval(this.heartbeatTimer); } catch (_) {}
-                    const storage = getBgmSyncStorage();
-                    if (!storage) return;
-                    try {
-                        const raw = storage.getItem(BGM_DOCK_HEARTBEAT_KEY);
-                        const parsed = raw ? JSON.parse(raw) : null;
-                        if (!parsed || parsed.id === BGM_INSTANCE_ID) storage.removeItem(BGM_DOCK_HEARTBEAT_KEY);
-                    } catch (_) {
-                        try { storage.removeItem(BGM_DOCK_HEARTBEAT_KEY); } catch (_) {}
-                    }
-                });
-            }
             if (typeof BroadcastChannel === 'function') {
                 this.channel = new BroadcastChannel(BGM_SYNC_CHANNEL);
                 this.channel.onmessage = (event) => this.onDockMessage(event && event.data);
+                try {
+                    this.channel.postMessage({ type: 'bgm-dock-ready', senderId: BGM_INSTANCE_ID });
+                } catch (_) {}
             }
             return;
         }
         if (!BGM_SYNC_AVAILABLE) return;
-        if (isBgmDockAlive()) {
-            this.enable();
-            return;
-        }
-        if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-            window.addEventListener('storage', (event) => {
-                if (!event || event.key !== BGM_DOCK_HEARTBEAT_KEY) return;
-                if (!this.enabled && isBgmDockAlive()) this.enable();
-            });
-        }
+        this.channel = new BroadcastChannel(BGM_SYNC_CHANNEL);
+        this.channel.onmessage = (event) => this.onClientMessage(event && event.data);
+        try {
+            this.channel.postMessage({ type: 'bgm-ping', senderId: BGM_INSTANCE_ID });
+        } catch (_) {}
+        // Dock 可能已經在線但 ping 在它載入前送出；稍後再 ping 一次以防漏接。
+        setTimeout(() => {
+            if (this.enabled || !this.channel) return;
+            try {
+                this.channel.postMessage({ type: 'bgm-ping', senderId: BGM_INSTANCE_ID });
+            } catch (_) {}
+        }, 400);
     },
 
     enable() {
@@ -1120,8 +1073,10 @@ BgmSync = {
         const previousState = BgmPlayer.getState();
         const previousLoop = BgmPlayer.loop;
         this.enabled = true;
-        this.channel = new BroadcastChannel(BGM_SYNC_CHANNEL);
-        this.channel.onmessage = (event) => this.onBattleMessage(event && event.data);
+        if (!this.channel) {
+            this.channel = new BroadcastChannel(BGM_SYNC_CHANNEL);
+            this.channel.onmessage = (event) => this.onClientMessage(event && event.data);
+        }
         if (BgmPlayer.currentAudio) {
             BgmPlayer._cancelFade(BgmPlayer.currentAudio);
             BgmPlayer._disposeCurrentAudio(0);
@@ -1174,8 +1129,27 @@ BgmSync = {
         } catch (_) {}
     },
 
+    onClientMessage(msg) {
+        if (!msg || msg.senderId === BGM_INSTANCE_ID) return;
+        if (!this.enabled) {
+            if (msg.type === 'bgm-dock-ready' || msg.type === 'bgm-state') {
+                this.enable();
+                if (msg.type === 'bgm-state') this.onBattleMessage(msg);
+            }
+            return;
+        }
+        this.onBattleMessage(msg);
+    },
+
     onDockMessage(msg) {
         if (!msg || msg.senderId === BGM_INSTANCE_ID) return;
+        if (msg.type === 'bgm-ping') {
+            try {
+                this.channel.postMessage({ type: 'bgm-dock-ready', senderId: BGM_INSTANCE_ID });
+            } catch (_) {}
+            this.sendState();
+            return;
+        }
         if (msg.type === 'bgm-command') {
             const action = String(msg.action || '');
             const args = Array.isArray(msg.args) ? msg.args : [];
