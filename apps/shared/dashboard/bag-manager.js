@@ -1847,7 +1847,7 @@
                 '<div class="pkm-bag-trade-grid">' +
                 '<div class="pkm-bag-card">' +
                 '<h4>奇蹟交換 / WONDER TRADE</h4>' +
-                '<p>選一隻寶可夢送出，隨機換回一隻野生寶可夢（等級相近、隨機個體與性格）。每次完成後需等待 5 分鐘才能再次交換；傳說、幻之、究極異獸、悖謬的一般形態有機會出現，但超極巨化、Mega、原始回歸與換屬性道具形態（如草屬性阿爾宙斯）等異常形態不會出現。</p>' +
+                '<p>選一隻寶可夢送出，隨機換回一隻野生寶可夢（等級相近、隨機個體與性格）。每次完成後需等待 5 分鐘才能再次交換。</p>' +
                 '<select id="bag-wonder-select" class="pkm-bag-select">' + pokemonOptionsHtml(wonderValue, true) + '</select>' +
                 '<button type="button" class="pkm-bag-btn' + (wonderCooling ? ' cooling' : '') +
                 '" data-wonder="1" aria-disabled="' + (wonderCooling ? 'true' : 'false') + '">' +
