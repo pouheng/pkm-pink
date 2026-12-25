@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   createBagHarness,
   createMemoryStorage,
@@ -1600,6 +1603,32 @@ test('wonder trade generated Pokémon use legal gender and standard abilities', 
     assert.equal(mon.gender, entry.gender, `${entry.key} gender is legal`);
     assert.equal(mon.ability, entry.ability, `${entry.key} ability comes from standard slots`);
   }
+});
+
+test('wonder trade plays a lightweight flight animation with a care message', () => {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const bagJs = readFileSync(path.resolve(here, '../../../shared/dashboard/bag-manager.js'), 'utf8');
+  const bagCss = readFileSync(path.resolve(here, '../../../shared/dashboard/bag-manager.css'), 'utf8');
+  assert.ok(bagJs.includes('function playWonderTradeAnimation(outgoing, incoming)'));
+  assert.ok(bagJs.includes('playWonderTradeAnimation(current, incoming)'));
+  assert.ok(bagJs.includes('要好好照顧 <b>'));
+  assert.ok(bagJs.includes('pkm-wonder-fx-out'));
+  assert.ok(bagJs.includes('pkm-wonder-fx-in'));
+  assert.ok(bagJs.includes('root.requestAnimationFrame'));
+  assert.ok(bagJs.includes('animationend'));
+  assert.ok(bagJs.includes('root.setTimeout(cleanup'));
+  assert.ok(bagCss.includes('@keyframes pkmWonderOut'));
+  assert.ok(bagCss.includes('@keyframes pkmWonderIn'));
+  assert.ok(bagCss.includes('@keyframes pkmWonderLayer'));
+  assert.ok(bagCss.includes('@keyframes pkmWonderText'));
+  assert.ok(bagCss.includes('@media (prefers-reduced-motion: reduce)'));
+  assert.ok(bagCss.includes('pointer-events: none'));
+  const fxStart = bagCss.indexOf('.pkm-wonder-fx {');
+  const fxEnd = bagCss.indexOf('/* ---------- Responsive ---------- */');
+  const fxCss = bagCss.slice(fxStart, fxEnd);
+  assert.ok(fxCss.includes('translate3d('), 'flight uses compositor-friendly transform');
+  assert.ok(!fxCss.includes('backdrop-filter'), 'flight effect avoids expensive backdrop blur');
+  assert.ok(!fxCss.includes('filter:'), 'flight effect avoids animated filters');
 });
 
 test('wonder trade enforces a 5 minute cooldown across clicks, reopen and reload', async () => {

@@ -1645,6 +1645,153 @@
     border-color: #e74c3c;
 }
 
+/* ---------- Wonder trade flight effect (transform/opacity only, mobile friendly) ---------- */
+.pkm-wonder-fx {
+    position: fixed;
+    inset: 0;
+    z-index: 100020;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 16px;
+    pointer-events: none;
+    background: radial-gradient(circle at 50% 45%, rgba(18, 24, 30, 0.42), rgba(18, 24, 30, 0.2) 52%, rgba(18, 24, 30, 0) 78%);
+    font-family: 'M PLUS Rounded 1c', 'Noto Sans SC', sans-serif;
+    box-sizing: border-box;
+    opacity: 0;
+    contain: layout paint style;
+    animation: pkmWonderLayer 3.6s ease both;
+}
+
+.pkm-wonder-fx-glow {
+    position: absolute;
+    width: min(72vw, 340px);
+    height: min(72vw, 340px);
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.42), rgba(130, 208, 255, 0.22) 38%, rgba(130, 208, 255, 0) 70%);
+    opacity: 0;
+    will-change: transform, opacity;
+    animation: pkmWonderGlow 3.1s ease-out both;
+}
+
+.pkm-wonder-fx-stage {
+    position: relative;
+    width: min(56vw, 190px);
+    height: min(56vw, 190px);
+    flex: 0 0 auto;
+}
+
+.pkm-wonder-fx-mon {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    opacity: 0;
+    will-change: transform, opacity;
+    backface-visibility: hidden;
+    transform: translate3d(0, 0, 0);
+    user-select: none;
+    -webkit-user-drag: none;
+}
+
+.pkm-wonder-fx-out {
+    animation: pkmWonderOut 1.55s cubic-bezier(0.22, 0.68, 0.3, 1) both;
+}
+
+.pkm-wonder-fx-in {
+    animation: pkmWonderIn 1.35s cubic-bezier(0.2, 0.72, 0.28, 1) 1.45s both;
+}
+
+.pkm-wonder-fx-text {
+    position: relative;
+    max-width: min(92vw, 460px);
+    text-align: center;
+    font-size: clamp(15px, 4vw, 19px);
+    font-weight: 800;
+    line-height: 1.4;
+    letter-spacing: 0.5px;
+    color: #fff;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    opacity: 0;
+    animation: pkmWonderText 1.4s ease 2s both;
+}
+
+.pkm-wonder-fx-text b {
+    color: #ffe08a;
+    font-weight: 900;
+}
+
+@keyframes pkmWonderLayer {
+    0% { opacity: 0; }
+    7% { opacity: 1; }
+    89% { opacity: 1; }
+    100% { opacity: 0; }
+}
+
+@keyframes pkmWonderGlow {
+    0% { opacity: 0; transform: scale(0.6); }
+    35% { opacity: 1; transform: scale(1.04); }
+    70% { opacity: 0.85; transform: scale(1); }
+    100% { opacity: 0; transform: scale(1.08); }
+}
+
+@keyframes pkmWonderOut {
+    0% { opacity: 0; transform: translate3d(0, 8%, 0) scale(0.5) rotate(-6deg); }
+    16% { opacity: 1; transform: translate3d(0, 0, 0) scale(1.06) rotate(0deg); }
+    30% { opacity: 1; transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+    50% { opacity: 1; transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+    100% { opacity: 0; transform: translate3d(52vw, -40vh, 0) scale(0.3) rotate(28deg); }
+}
+
+@keyframes pkmWonderIn {
+    0% { opacity: 0; transform: translate3d(52vw, -40vh, 0) scale(0.3) rotate(-28deg); }
+    16% { opacity: 1; }
+    55% { opacity: 1; transform: translate3d(0, 0, 0) scale(1.08) rotate(0deg); }
+    72% { opacity: 1; transform: translate3d(0, -3%, 0) scale(1) rotate(0deg); }
+    86% { opacity: 1; transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+}
+
+@keyframes pkmWonderText {
+    0% { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.97); }
+    28% { opacity: 1; transform: translate3d(0, 0, 0) scale(1.02); }
+    44% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@media (max-width: 520px) {
+    .pkm-wonder-fx {
+        gap: 8px;
+    }
+    .pkm-wonder-fx-stage {
+        width: min(50vw, 150px);
+        height: min(50vw, 150px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pkm-wonder-fx {
+        animation: none;
+        opacity: 1;
+    }
+    .pkm-wonder-fx-glow {
+        animation: none;
+        opacity: 0.7;
+    }
+    .pkm-wonder-fx-out {
+        display: none;
+    }
+    .pkm-wonder-fx-in,
+    .pkm-wonder-fx-text {
+        animation: none;
+        opacity: 1;
+        transform: none;
+    }
+}
+
 /* ---------- Responsive ---------- */
 @media (max-width: 980px) {
     .pkm-bag-body-inventory {

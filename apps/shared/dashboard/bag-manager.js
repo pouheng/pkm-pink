@@ -16,6 +16,7 @@
         'Quiet', 'Quirky', 'Rash', 'Relaxed', 'Sassy', 'Serious', 'Timid'
     ];
     var WONDER_TRADE_COOLDOWN_MS = 5 * 60 * 1000;
+    var WONDER_TRADE_FX_MS = 3600;
     var WONDER_TRADE_STORAGE_KEY = 'pkm.mvuz.wonderTradeCooldownUntil';
     // 只允許一般形態與地區形態；超極巨化、Mega、原始回歸、換屬性道具形態等特殊形態不進奇蹟交換池。
     var WONDER_TRADE_ALLOWED_FORMES = {
@@ -1272,6 +1273,90 @@
             return minutes + ':' + String(seconds).padStart(2, '0');
         }
 
+        function playWonderTradeAnimation(outgoing, incoming) {
+            if (!outgoing || !incoming) return;
+            // 只在真正的瀏覽器環境播放；測試用的簡化 DOM 沒有 requestAnimationFrame，直接跳過。
+            if (typeof document === 'undefined' || !document.body || typeof document.createElement !== 'function') return;
+            if (typeof root.requestAnimationFrame !== 'function') return;
+
+            var previous = typeof document.getElementById === 'function' ? document.getElementById('pkm-wonder-fx') : null;
+            if (previous && previous.parentNode) previous.parentNode.removeChild(previous);
+
+            var outgoingSrc = spriteUrl(outgoing);
+            var incomingSrc = spriteUrl(incoming);
+            var incomingName = displayPkmName(incoming);
+            var reduceMotion = false;
+            try {
+                reduceMotion = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches);
+            } catch (_) {}
+
+            var layer = document.createElement('div');
+            layer.id = 'pkm-wonder-fx';
+            layer.className = 'pkm-wonder-fx';
+            if (typeof layer.setAttribute === 'function') layer.setAttribute('aria-hidden', 'true');
+            layer.innerHTML =
+                '<div class="pkm-wonder-fx-glow"></div>' +
+                '<div class="pkm-wonder-fx-stage">' +
+                    (outgoingSrc ? '<img class="pkm-wonder-fx-mon pkm-wonder-fx-out" src="' + escapeHtml(outgoingSrc) + '" alt="" draggable="false" decoding="async" />' : '') +
+                    (incomingSrc ? '<img class="pkm-wonder-fx-mon pkm-wonder-fx-in" src="' + escapeHtml(incomingSrc) + '" alt="" draggable="false" decoding="async" />' : '') +
+                '</div>' +
+                '<div class="pkm-wonder-fx-text">要好好照顧 <b>' + escapeHtml(incomingName) + '</b> 哦！</div>';
+
+            var started = false;
+            var waitTimer = null;
+            var removeTimer = null;
+            function cleanup() {
+                if (waitTimer) { root.clearTimeout(waitTimer); waitTimer = null; }
+                if (removeTimer) { root.clearTimeout(removeTimer); removeTimer = null; }
+                if (layer.parentNode) layer.parentNode.removeChild(layer);
+                else if (typeof layer.remove === 'function') layer.remove();
+            }
+            function start() {
+                if (started) return;
+                started = true;
+                document.body.appendChild(layer);
+                if (typeof layer.addEventListener === 'function') {
+                    layer.addEventListener('animationend', function (event) {
+                        if (event && event.target === layer) cleanup();
+                    });
+                }
+                removeTimer = root.setTimeout(cleanup, reduceMotion ? 2400 : WONDER_TRADE_FX_MS);
+            }
+
+            // 先等兩張圖載入（最多 480ms），動畫開始時才不會看到空白。
+            var pending = 0;
+            function onImageDone() {
+                pending -= 1;
+                if (pending > 0) return;
+                if (waitTimer) { root.clearTimeout(waitTimer); waitTimer = null; }
+                start();
+            }
+            function preload(src) {
+                if (!src || typeof root.Image !== 'function') return;
+                pending += 1;
+                var img = new root.Image();
+                var done = false;
+                function finish() {
+                    if (done) return;
+                    done = true;
+                    onImageDone();
+                }
+                img.onload = finish;
+                img.onerror = finish;
+                img.src = src;
+            }
+            preload(outgoingSrc);
+            preload(incomingSrc);
+            if (pending > 0) {
+                waitTimer = root.setTimeout(function () {
+                    waitTimer = null;
+                    start();
+                }, 480);
+            } else {
+                start();
+            }
+        }
+
         function doWonderTrade() {
             if (!draft) return;
             var cooldownRemaining = getWonderTradeCooldownRemaining();
@@ -1301,10 +1386,12 @@
                 if (loc === 'party') incoming.slot = Number(key.replace('slot', '')) || 1;
                 else delete incoming.slot;
                 var outgoingName = displayPkmName(current);
+                var incomingName = displayPkmName(incoming);
                 setMonAt(loc, key, incoming);
                 startWonderTradeCooldown();
-                notify('奇蹟交換：' + outgoingName + ' → ' + displayPkmName(incoming) + '！冷卻 5 分鐘後可再交換。', 'success');
+                notify('奇蹟交換：' + outgoingName + ' → ' + incomingName + '！冷卻 5 分鐘後可再交換。', 'success');
                 render();
+                playWonderTradeAnimation(current, incoming);
             });
         }
 
