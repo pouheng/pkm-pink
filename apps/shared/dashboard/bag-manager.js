@@ -52,11 +52,26 @@
             shopCurrency: 'C',
             minigameStat: null,
             settling: false,
-            pendingCollapsed: null
+            pendingCollapsed: null,
+            camp: null
         };
         var overlayBound = false;
         var messageBound = false;
         var lastRenderedTab = null;
+        var CAMP_PANTRY_STORAGE_KEY = 'pkm.camp.pantry.v1';
+        var campPantryWork = null;
+
+        function newCampState() {
+            return {
+                group: 'curry',
+                selected: [],
+                focus: null,
+                result: null,
+                wild: [],
+                cookFx: false
+            };
+        }
+        ui.camp = newCampState();
 
         function clone(v) {
             if (v === undefined || v === null) return v;
@@ -329,6 +344,8 @@
             ui.wonderKey = '';
             ui.shopId = null;
             ui.shopCurrency = 'C';
+            ui.camp = newCampState();
+            campPantryWork = loadCampPantry();
             ui.tab = 'inventory';
         }
 
@@ -472,6 +489,7 @@
                 }
             }
             updateDbAfterSettle(diff);
+            if (campPantryWork) saveCampPantry(campPantryWork);
             ui.settling = false;
             closeBag(true);
             if (inputOk) {
@@ -542,6 +560,14 @@
             if (Number(before.lv || 0) !== Number(after.lv || 0)) {
                 parts.push('Lv.' + (before.lv || '?') + ' → Lv.' + (after.lv || '?'));
             }
+            var avsA = friendshipAvsOf(before);
+            var avsB = friendshipAvsOf(after);
+            var avsLabels = { trust: '信賴', passion: '熱情', insight: '洞察', devotion: '奉獻' };
+            var avsParts = [];
+            ['trust', 'passion', 'insight', 'devotion'].forEach(function (k) {
+                if (avsA[k] !== avsB[k]) avsParts.push(avsLabels[k] + ' ' + avsA[k] + '→' + avsB[k]);
+            });
+            if (avsParts.length) parts.push('羈絆 ' + avsParts.join('、'));
             if (!parts.length) {
                 // Fallback: if deep comparison says changed but no specific field matched.
                 if (!sameValue(before, after)) parts.push('資料更新');
@@ -1453,6 +1479,667 @@
             });
         }
 
+        /* ---------------- Camping (demo) ---------------- */
+        function campApi() {
+            return root.PKM_CAMP || null;
+        }
+
+        function campIngredient(id) {
+            var api = campApi();
+            return api && typeof api.ingredientById === 'function' ? api.ingredientById(id) : null;
+        }
+
+        function campIconUrl(ing) {
+            if (!ing) return '';
+            var icon = String(ing.icon || '');
+            if (!icon) return '';
+            if (icon.indexOf('../') === 0 || icon.indexOf('http') === 0 || icon.indexOf('/') === 0) return icon;
+            return '../shared/dashboard/' + icon;
+        }
+
+        function campPantryDefaults() {
+            var out = {};
+            var api = campApi();
+            if (api && api.INGREDIENTS) {
+                api.INGREDIENTS.forEach(function (ing) { out[ing.id] = 9; });
+            }
+            return out;
+        }
+
+        function loadCampPantry() {
+            var base = campPantryDefaults();
+            try {
+                var raw = root.localStorage && typeof root.localStorage.getItem === 'function'
+                    ? root.localStorage.getItem(CAMP_PANTRY_STORAGE_KEY)
+                    : null;
+                if (raw) {
+                    var parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed === 'object') {
+                        Object.keys(base).forEach(function (id) {
+                            var v = Number(parsed[id]);
+                            if (Number.isFinite(v)) base[id] = clamp(Math.floor(v), 0, 99);
+                        });
+                    }
+                }
+            } catch (_) {}
+            return base;
+        }
+
+        function saveCampPantry(pantry) {
+            try {
+                if (root.localStorage && typeof root.localStorage.setItem === 'function') {
+                    root.localStorage.setItem(CAMP_PANTRY_STORAGE_KEY, JSON.stringify(pantry));
+                }
+            } catch (_) {}
+        }
+
+        function ensureCampPantry() {
+            if (!campPantryWork) campPantryWork = loadCampPantry();
+            return campPantryWork;
+        }
+
+        function campStock(id) {
+            ensureCampPantry();
+            return campPantryWork[id] || 0;
+        }
+
+        function consumeCampStock(id) {
+            ensureCampPantry();
+            var have = campPantryWork[id] || 0;
+            if (have <= 0) return false;
+            campPantryWork[id] = have - 1;
+            return true;
+        }
+
+        function clampAvs(value) {
+            var n = Number(value);
+            if (!Number.isFinite(n)) n = 0;
+            return Math.max(0, Math.min(255, Math.round(n)));
+        }
+
+        function friendshipAvsOf(pkm) {
+            var f = pkm && pkm.friendship;
+            var src = f && typeof f === 'object'
+                ? (f.avs && typeof f.avs === 'object' ? f.avs : f)
+                : {};
+            return {
+                trust: clampAvs(src.trust),
+                passion: clampAvs(src.passion),
+                insight: clampAvs(src.insight),
+                devotion: clampAvs(src.devotion)
+            };
+        }
+
+        function ensureFriendshipAvs(pkm) {
+            if (!pkm) return null;
+            if (!pkm.friendship || typeof pkm.friendship !== 'object') {
+                pkm.friendship = { avs: { trust: 0, passion: 0, insight: 0, devotion: 0 } };
+            }
+            if (!pkm.friendship.avs || typeof pkm.friendship.avs !== 'object') {
+                pkm.friendship.avs = { trust: 0, passion: 0, insight: 0, devotion: 0 };
+            }
+            var avs = pkm.friendship.avs;
+            avs.trust = clampAvs(avs.trust);
+            avs.passion = clampAvs(avs.passion);
+            avs.insight = clampAvs(avs.insight);
+            avs.devotion = clampAvs(avs.devotion);
+            return avs;
+        }
+
+        function campStarsHtml(stars) {
+            var n = clamp(stars, 0, 5);
+            var out = '<span class="pkm-camp-stars" aria-label="' + n + ' 星">';
+            for (var i = 1; i <= 5; i += 1) {
+                out += '<i class="' + (i <= n ? 'on' : '') + '">★</i>';
+            }
+            return out + '</span>';
+        }
+
+        function getCampInfo() {
+            var api = campApi();
+            var db = getDb();
+            if (api && typeof api.detectTerrain === 'function') {
+                try {
+                    return api.detectTerrain(db);
+                } catch (error) {
+                    console.error('[PKM CAMP] terrain detect failed:', error);
+                }
+            }
+            return {
+                terrain: 'meadow',
+                terrainName: '草原',
+                terrainEn: 'MEADOW',
+                terrainDesc: '微風吹過草浪，是最適合露營的地方。',
+                label: '未知地區 · 草原',
+                locationName: '未知地區',
+                period: 'day',
+                periodName: '白天',
+                periodEn: 'DAY',
+                seed: 7
+            };
+        }
+
+        function campPreviewHtml() {
+            var api = campApi();
+            var state = ui.camp;
+            if (!api || !state) return '';
+            var preview = api.dishPreview(state.group, state.selected);
+            var picks = preview.items.length
+                ? preview.items.map(function (ing, idx) {
+                    return '<span class="pkm-camp-pick"><i>' + (idx + 1) + '</i><img src="' +
+                        escapeHtml(campIconUrl(ing)) + '" alt="" width="26" height="26" loading="lazy" />' +
+                        escapeHtml(ing.name) + '</span>';
+                }).join('')
+                : '<span class="pkm-camp-pick-empty">尚未選擇食材，點下方食材加入（最多 3 種）</span>';
+            return '<div class="pkm-camp-preview-main">' +
+                '<div class="pkm-camp-preview-name">' + escapeHtml(preview.name) + '</div>' +
+                campStarsHtml(preview.stars) +
+                '</div><div class="pkm-camp-picks">' + picks + '</div>';
+        }
+
+        function campDetailHtml() {
+            var api = campApi();
+            var state = ui.camp;
+            if (!api || !state) return '';
+            var ing = state.focus ? campIngredient(state.focus) : null;
+            if (!ing || ing.group !== state.group) {
+                var list = api.ingredientsForGroup(state.group);
+                ing = list[0] || null;
+            }
+            if (!ing) return '';
+            return '<div class="pkm-camp-detail-media"><img src="' + escapeHtml(campIconUrl(ing)) +
+                '" alt="' + escapeHtml(ing.name) + '" width="64" height="64" loading="lazy" /></div>' +
+                '<div class="pkm-camp-detail-body"><div class="pkm-camp-detail-title"><b>' + escapeHtml(ing.name) + '</b>' +
+                (ing.taste ? '<span class="pkm-camp-taste">' + escapeHtml(ing.taste) + '味</span>' : '') +
+                '<span class="pkm-camp-stock">庫存 ×' + campStock(ing.id) + '</span></div>' +
+                '<p>' + escapeHtml(ing.desc || '') + '</p></div>';
+        }
+
+        function firstEmptyPartySlot() {
+            if (!draft) return null;
+            for (var i = 1; i <= 6; i += 1) {
+                var p = draft.work.party['slot' + i];
+                if (!p || !p.name) return { key: 'slot' + i, slot: i };
+            }
+            return null;
+        }
+
+        function campMonHtml(pkm, opts) {
+            var name = displayPkmName(pkm);
+            var pos = opts.right != null ? '--right:' + opts.right + '%;' : '--left:' + opts.left + '%;';
+            return '<div class="pkm-camp-mon' + (opts.wild ? ' pkm-camp-mon-wild' : '') + '" style="' + pos +
+                '--bottom:' + opts.bottom + '%;--range:' + opts.range + 'px;--dur:' + opts.dur + 's;--delay:' +
+                opts.delay + 's;--z:' + opts.z + ';--breath:' + opts.breath + 's;--breath-delay:' + opts.bdelay + 's;">' +
+                '<div class="pkm-camp-walk"><span class="pkm-camp-shadow"></span><div class="pkm-camp-breathe">' +
+                spriteImgHtml(pkm, 'pkm-camp-mon-img', name, 'lazy') + '</div></div>' +
+                '<span class="pkm-camp-mon-name">' + escapeHtml(name) +
+                (opts.wild ? '<em>野生</em>' : '') + '</span></div>';
+        }
+
+        function renderCampStage(info) {
+            var api = campApi();
+            var state = ui.camp;
+            var svg = '';
+            if (api && typeof api.buildSceneSvg === 'function') {
+                try {
+                    svg = api.buildSceneSvg(info.terrain, info.seed);
+                } catch (error) {
+                    console.error('[PKM CAMP] scene build failed:', error);
+                }
+            }
+            var period = String(info.period || 'day').toLowerCase();
+            var tone = period === 'night' ? 'night'
+                : (/evening|dusk/.test(period) ? 'dusk'
+                    : (/morning/.test(period) ? 'dawn' : 'day'));
+            var partyCount = 0;
+            var partyHtml = '';
+            var lanes = [
+                { left: 13, bottom: 9, range: 30, dur: 13, delay: -2.4, z: 4, breath: 2.9, bdelay: -0.3 },
+                { left: 27, bottom: 16, range: 26, dur: 16, delay: -6.2, z: 3, breath: 3.3, bdelay: -1.1 },
+                { left: 40, bottom: 8, range: 28, dur: 15, delay: -10.1, z: 5, breath: 2.6, bdelay: -0.7 },
+                { left: 65, bottom: 10, range: 30, dur: 17, delay: -4.7, z: 4, breath: 3.1, bdelay: -1.6 },
+                { left: 77, bottom: 17, range: 24, dur: 14, delay: -8.3, z: 3, breath: 3.5, bdelay: -0.5 },
+                { left: 89, bottom: 8, range: 26, dur: 18, delay: -12.4, z: 5, breath: 2.8, bdelay: -2.0 }
+            ];
+            for (var i = 1; i <= 6; i += 1) {
+                var p = draft && draft.work.party['slot' + i];
+                if (!p || !p.name) continue;
+                partyHtml += campMonHtml(p, lanes[partyCount % lanes.length]);
+                partyCount += 1;
+            }
+            var wildHtml = '';
+            var wildLanes = [
+                { left: 4, bottom: 34, range: 12, dur: 9, delay: -3.2, z: 2, breath: 2.4, bdelay: -0.4 },
+                { right: 3, bottom: 33, range: -10, dur: 11, delay: -5.8, z: 2, breath: 2.7, bdelay: -1.2 }
+            ];
+            var wildList = state && state.wild ? state.wild : [];
+            wildList.forEach(function (entry, idx) {
+                if (!entry || !entry.pkm) return;
+                var lane = wildLanes[idx % wildLanes.length];
+                var opts = {};
+                Object.keys(lane).forEach(function (k) { opts[k] = lane[k]; });
+                opts.wild = true;
+                wildHtml += campMonHtml(entry.pkm, opts);
+            });
+
+            var ambientKind = info.terrain === 'snow' ? 'snow'
+                : (info.terrain === 'volcano' ? 'ember'
+                    : (info.terrain === 'dunes' || info.terrain === 'badlands' ? 'dust'
+                        : (info.terrain === 'cave' ? 'glow' : 'firefly')));
+            var rngState = (Number(info.seed) || 7) >>> 0;
+            function nextRand() {
+                rngState = (Math.imul(rngState, 1664525) + 1013904223) >>> 0;
+                return rngState / 4294967296;
+            }
+            var ambientHtml = '';
+            for (var a = 0; a < 10; a += 1) {
+                var ax = Math.round(nextRand() * 100);
+                var ay = Math.round(nextRand() * 100);
+                var adur = (4.5 + nextRand() * 5).toFixed(2);
+                var adel = (-nextRand() * 8).toFixed(2);
+                var asize = (2 + nextRand() * 3).toFixed(1);
+                var adrift = Math.round((nextRand() * 2 - 1) * 40);
+                ambientHtml += '<span class="pkm-camp-mote" style="--x:' + ax + '%;--y:' + ay + '%;--dur:' +
+                    adur + 's;--delay:' + adel + 's;--size:' + asize + 'px;--drift:' + adrift + 'px;"></span>';
+            }
+
+            return '<div class="pkm-camp-stage pkm-camp-tone-' + tone + '" data-terrain="' + escapeHtml(info.terrain) + '">' +
+                svg +
+                '<div class="pkm-camp-tone"></div>' +
+                '<div class="pkm-camp-ambient ambient-' + ambientKind + '" aria-hidden="true">' + ambientHtml + '</div>' +
+                '<div class="pkm-camp-hud">' +
+                    '<div class="pkm-camp-hud-loc"><span class="pkm-camp-pin"></span><b>' + escapeHtml(info.label) + '</b>' +
+                    '<small>' + escapeHtml(info.terrainEn) + ' · ' + escapeHtml(info.periodName) + ' ' + escapeHtml(info.periodEn) + '</small></div>' +
+                    '<div class="pkm-camp-hud-counts"><span>隨行 <b>' + partyCount + '</b>/6</span>' +
+                    (wildList.length ? '<span class="wild">野生 <b>' + wildList.length + '</b></span>' : '') + '</div>' +
+                '</div>' +
+                '<div class="pkm-camp-party">' + partyHtml + wildHtml + '</div>' +
+                '<div class="pkm-camp-fire" aria-hidden="true">' +
+                    '<span class="pkm-camp-fire-glow"></span>' +
+                    '<span class="pkm-camp-log l1"></span><span class="pkm-camp-log l2"></span>' +
+                    '<span class="pkm-camp-flame f1"></span><span class="pkm-camp-flame f2"></span><span class="pkm-camp-flame f3"></span>' +
+                    '<span class="pkm-camp-pot"><span class="pkm-camp-steam s1"></span><span class="pkm-camp-steam s2"></span><span class="pkm-camp-steam s3"></span></span>' +
+                '</div>' +
+                (partyCount ? '' : '<div class="pkm-camp-empty-party">隊伍裡還沒有寶可夢，先編入隊伍再一起露營吧。</div>') +
+                '</div>';
+        }
+
+        function renderCampWildHtml() {
+            var state = ui.camp;
+            if (!state || !state.wild || !state.wild.length) return '';
+            var emptySlot = firstEmptyPartySlot();
+            var boxLocked = isCloudBoxLocked();
+            var cards = state.wild.map(function (entry, idx) {
+                var pkm = entry.pkm;
+                var name = displayPkmName(pkm);
+                var canRecruit = Boolean(emptySlot) || !boxLocked;
+                var dest = emptySlot
+                    ? '加入隊伍空位 ' + emptySlot.slot
+                    : (boxLocked ? '隊伍已滿，Box-Link 離線中' : '隊伍已滿，收服後送往盒子');
+                return '<div class="pkm-camp-wild-card">' +
+                    '<div class="pkm-camp-wild-art">' + spriteImgHtml(pkm, 'pkm-camp-wild-img', name, 'lazy') + '</div>' +
+                    '<div class="pkm-camp-wild-info"><b>' + escapeHtml(name) + ' <small>Lv.' + (pkm.lv || '?') + '</small></b>' +
+                    '<span>' + escapeHtml(pkm.nature || '?') + ' · ' + escapeHtml(pkm.ability || '?') + '</span>' +
+                    '<em>' + escapeHtml(dest) + '</em></div>' +
+                    '<div class="pkm-camp-wild-actions">' +
+                    '<button type="button" class="pkm-camp-recruit-btn" data-camp-recruit="' + idx + '"' +
+                    (canRecruit ? '' : ' disabled') + '>' + (emptySlot ? '收服並加入隊伍' : '收服並送往盒子') + '</button>' +
+                    '<button type="button" class="pkm-camp-dismiss-btn" data-camp-dismiss="' + idx + '">目送離開</button>' +
+                    '</div></div>';
+            }).join('');
+            return '<div class="pkm-camp-wild-panel"><h4>聞香而來的野生寶可夢 <small>WILD VISITORS</small></h4>' +
+                cards + '</div>';
+        }
+
+        function renderCampResultPanel() {
+            var state = ui.camp;
+            var resultHtml = '';
+            if (state && state.result) {
+                var r = state.result;
+                var thumbs = (r.ingredientIds || []).map(function (id) {
+                    var ing = campIngredient(id);
+                    return ing ? '<img src="' + escapeHtml(campIconUrl(ing)) + '" alt="' + escapeHtml(ing.name) +
+                        '" width="34" height="34" loading="lazy" />' : '';
+                }).join('');
+                var bondHtml = r.bondLines && r.bondLines.length
+                    ? r.bondLines.map(function (line) {
+                        return '<li><b>' + escapeHtml(line.name) + '</b><span>' + escapeHtml(line.gainText) + '</span></li>';
+                    }).join('')
+                    : '<li class="empty">沒有隨行寶可夢可以分享料理。</li>';
+                resultHtml = '<div class="pkm-camp-result-card' + (state.cookFx ? ' fresh' : '') + '">' +
+                    '<div class="pkm-camp-result-kicker">' + (r.group === 'sandwich' ? '現做三明治' : '熱騰騰咖哩') + ' · 完成！</div>' +
+                    '<h4>' + escapeHtml(r.dishName) + '</h4>' + campStarsHtml(r.stars) +
+                    '<div class="pkm-camp-result-ing">' + thumbs + '</div>' +
+                    '<div class="pkm-camp-result-bond"><h5>羈絆提升</h5><ul>' + bondHtml + '</ul></div>' +
+                    (r.wildCount
+                        ? '<div class="pkm-camp-result-wild-note">香味引來了 ' + r.wildCount + ' 隻野生寶可夢！</div>'
+                        : '<div class="pkm-camp-result-wild-note none">這次沒有野生寶可夢被吸引過來。</div>') +
+                    '</div>';
+            } else {
+                resultHtml = '<div class="pkm-camp-intro-card">' +
+                    '<div class="pkm-camp-intro-art" aria-hidden="true"><span class="bowl"></span><span class="steam a"></span><span class="steam b"></span></div>' +
+                    '<h4>露營時光</h4>' +
+                    '<p>把隨行寶可夢放出來透透氣，用露營食材做一頓熱騰騰的料理吧。不同地形會出現不同景色，也會吸引不同種類的野生寶可夢。</p>' +
+                    '<ul class="pkm-camp-tips">' +
+                    '<li>料理會提升全隊羈絆（信賴／熱情／洞察／奉獻）。</li>' +
+                    '<li>星級越高越容易吸引野生寶可夢，有時還會一次來兩隻。</li>' +
+                    '<li>收服時隊伍有空位會直接加入；隊伍已滿則透過 Box-Link 送往盒子。</li>' +
+                    '</ul></div>';
+            }
+            var chips = [];
+            if (draft) {
+                for (var i = 1; i <= 6; i += 1) {
+                    var p = draft.work.party['slot' + i];
+                    if (!p || !p.name) continue;
+                    var avs = friendshipAvsOf(p);
+                    chips.push('<span class="pkm-camp-bond-chip">' + spriteImgHtml(p, 'pkm-camp-bond-img', '', 'lazy') +
+                        '<b>' + escapeHtml(displayPkmName(p)) + '</b><em>♥ ' + avs.trust + '</em></span>');
+                }
+            }
+            var bondsHtml = chips.length
+                ? '<div class="pkm-camp-party-bonds"><h5>隨行羈絆 <small>TRUST</small></h5><div class="pkm-camp-bond-list">' + chips.join('') + '</div></div>'
+                : '';
+            return resultHtml + renderCampWildHtml() + bondsHtml;
+        }
+
+        function renderCamp() {
+            var api = campApi();
+            var state = ui.camp;
+            if (!api || !state) {
+                return '<div class="pkm-bag-empty-text">露營資料載入中，請稍後再試。</div>';
+            }
+            ensureCampPantry();
+            var info = getCampInfo();
+            state.group = state.group === 'sandwich' ? 'sandwich' : 'curry';
+            if (!Array.isArray(state.selected)) state.selected = [];
+            var group = state.group;
+            var ingredients = api.ingredientsForGroup(group);
+            if (!state.focus || !campIngredient(state.focus)) {
+                state.focus = ingredients.length ? ingredients[0].id : null;
+            }
+            var groupTabs = Object.keys(api.GROUPS).map(function (id) {
+                var g = api.GROUPS[id];
+                return '<button type="button" class="pkm-camp-group' + (group === id ? ' active' : '') +
+                    '" data-camp-group="' + id + '"><b>' + escapeHtml(g.name) + '</b><small>' + escapeHtml(g.en) + '</small></button>';
+            }).join('');
+            var ingHtml = ingredients.map(function (ing) {
+                var idx = state.selected.indexOf(ing.id);
+                var stock = campStock(ing.id);
+                return '<button type="button" class="pkm-camp-ing' + (idx >= 0 ? ' selected' : '') +
+                    (stock <= 0 ? ' empty' : '') + '" data-camp-ing="' + escapeHtml(ing.id) +
+                    '" aria-pressed="' + (idx >= 0 ? 'true' : 'false') + '"' + (stock <= 0 ? ' disabled' : '') + '>' +
+                    '<span class="pkm-camp-ing-order">' + (idx >= 0 ? idx + 1 : '') + '</span>' +
+                    '<img src="' + escapeHtml(campIconUrl(ing)) + '" alt="' + escapeHtml(ing.name) +
+                    '" width="44" height="44" loading="lazy" />' +
+                    '<span class="pkm-camp-ing-meta"><b>' + escapeHtml(ing.name) + '</b><em>' +
+                    (ing.taste ? escapeHtml(ing.taste) + '味 · ' : '') + '庫存 ×' + stock + '</em></span></button>';
+            }).join('');
+            var cookDisabled = !state.selected.length;
+            return renderPendingBanner(computeDiff()) + '<div class="pkm-bag-camp">' +
+                renderCampStage(info) +
+                '<div class="pkm-camp-sub"><span>' + escapeHtml(info.terrainDesc) + '</span>' +
+                '<span class="pkm-camp-credit">食材美術與介紹：<a href="https://wiki.52poke.com/wiki/%E9%A3%9F%E6%9D%90" target="_blank" rel="noopener">神奇寶貝百科</a>（CC BY-NC-SA 3.0）</span></div>' +
+                '<div class="pkm-camp-grid">' +
+                    '<section class="pkm-camp-panel pkm-camp-cook-panel">' +
+                        '<div class="pkm-camp-panel-head"><h4>露營料理 <small>COOK</small></h4>' +
+                        '<div class="pkm-camp-groups">' + groupTabs + '</div></div>' +
+                        '<p class="pkm-camp-panel-desc">' + escapeHtml(api.GROUPS[group].desc) +
+                        ' 每道料理最多選 3 種食材；料理會增進所有隨行寶可夢的羈絆，還可能吸引野生寶可夢聞香而來。</p>' +
+                        '<div id="pkm-camp-preview" class="pkm-camp-preview">' + campPreviewHtml() + '</div>' +
+                        '<div class="pkm-camp-ing-grid">' + ingHtml + '</div>' +
+                        '<div id="pkm-camp-detail" class="pkm-camp-detail">' + campDetailHtml() + '</div>' +
+                        '<button type="button" class="pkm-camp-cook-btn" data-camp-cook="1"' +
+                        (cookDisabled ? ' disabled' : '') + '>' +
+                        (cookDisabled ? '選擇食材後開始料理' : '開始料理（' + state.selected.length + '/3）') + '</button>' +
+                    '</section>' +
+                    '<section class="pkm-camp-panel pkm-camp-result-panel">' + renderCampResultPanel() + '</section>' +
+                '</div>' +
+                '<p class="pkm-bag-hint pkm-camp-hint">料理消耗的食材、寶可夢羈絆與收服的野生寶可夢都會先記在暫存草稿，按右上角「結算」才會正式寫入；離開未結算則整次露營會還原。</p>' +
+                '</div>';
+        }
+
+        function patchCampSelectionUi() {
+            var api = campApi();
+            var state = ui.camp;
+            if (!api || !state) return;
+            try {
+                var cards = typeof document.querySelectorAll === 'function' ? document.querySelectorAll('[data-camp-ing]') : null;
+                if (!cards || !cards.length) return;
+                for (var i = 0; i < cards.length; i += 1) {
+                    var el = cards[i];
+                    var id = el.getAttribute('data-camp-ing');
+                    var idx = state.selected.indexOf(id);
+                    if (el.classList) el.classList.toggle('selected', idx >= 0);
+                    el.setAttribute('aria-pressed', idx >= 0 ? 'true' : 'false');
+                    var order = el.querySelector ? el.querySelector('.pkm-camp-ing-order') : null;
+                    if (order) order.textContent = idx >= 0 ? String(idx + 1) : '';
+                }
+                var prev = document.getElementById('pkm-camp-preview');
+                if (prev) prev.innerHTML = campPreviewHtml();
+                var detail = document.getElementById('pkm-camp-detail');
+                if (detail) detail.innerHTML = campDetailHtml();
+                var btn = typeof document.querySelector === 'function' ? document.querySelector('[data-camp-cook]') : null;
+                if (btn) {
+                    btn.disabled = !state.selected.length;
+                    btn.textContent = !state.selected.length
+                        ? '選擇食材後開始料理'
+                        : '開始料理（' + state.selected.length + '/3）';
+                }
+            } catch (_) {}
+        }
+
+        function setCampGroup(group) {
+            if (!draft || !ui.camp) return;
+            var api = campApi();
+            if (!api || !api.GROUPS[group]) return;
+            ui.camp.group = group;
+            ui.camp.selected = [];
+            ui.camp.focus = null;
+            ui.camp.cookFx = false;
+            render();
+        }
+
+        function toggleCampIngredient(id) {
+            if (!draft || !ui.camp) return;
+            var api = campApi();
+            if (!api) return;
+            var ing = api.ingredientById(id);
+            if (!ing || ing.group !== ui.camp.group) return;
+            if (campStock(id) <= 0) {
+                notify(ing.name + ' 已經用完了。', 'warning');
+                return;
+            }
+            var idx = ui.camp.selected.indexOf(id);
+            if (idx >= 0) {
+                ui.camp.selected.splice(idx, 1);
+            } else if (ui.camp.selected.length >= 3) {
+                notify('一道料理最多選 3 種食材。', 'info');
+                return;
+            } else {
+                ui.camp.selected.push(id);
+            }
+            ui.camp.focus = id;
+            ui.camp.cookFx = false;
+            patchCampSelectionUi();
+        }
+
+        function campWildLevel() {
+            var levels = [];
+            if (draft) {
+                for (var i = 1; i <= 6; i += 1) {
+                    var p = draft.work.party['slot' + i];
+                    if (p && p.name) levels.push(Number(p.lv) || 5);
+                }
+            }
+            var avg = levels.length ? levels.reduce(function (a, b) { return a + b; }, 0) / levels.length : 5;
+            return clamp(Math.round(avg + (Math.floor(Math.random() * 3) - 1)), 1, 100);
+        }
+
+        function pickCampWildDexEntry(terrain, usedNames) {
+            var dex = root.POKEDEX;
+            if (!dex) return null;
+            var pool = (terrain && terrain.wildPool ? terrain.wildPool : []).map(function (n) {
+                return String(n).toLowerCase();
+            });
+            var candidates = [];
+            Object.keys(dex).forEach(function (key) {
+                var e = dex[key];
+                if (!e || !e.name || !isWonderTradeSpecies(e)) return;
+                var lower = String(e.name).toLowerCase();
+                if (pool.indexOf(lower) < 0) return;
+                if (usedNames && usedNames[lower]) return;
+                candidates.push(e);
+            });
+            if (candidates.length) {
+                return candidates[Math.floor(Math.random() * candidates.length)];
+            }
+            var fallback = pickRandomSpecies('');
+            if (fallback && usedNames && usedNames[String(fallback.name || '').toLowerCase()]) {
+                for (var tries = 0; tries < 6; tries += 1) {
+                    var alt = pickRandomSpecies('');
+                    if (alt && !usedNames[String(alt.name || '').toLowerCase()]) return alt;
+                }
+            }
+            return fallback;
+        }
+
+        function finalizeCampCook(group, ids) {
+            if (!draft || !ui.camp) return;
+            var api = campApi();
+            if (!api) return;
+            var state = ui.camp;
+            var info = getCampInfo();
+            ids.forEach(function (id) { consumeCampStock(id); });
+            var dish = api.evaluateDish(group, ids);
+            var bondLines = [];
+            for (var i = 1; i <= 6; i += 1) {
+                var p = draft.work.party['slot' + i];
+                if (!p || !p.name) continue;
+                var avs = ensureFriendshipAvs(p);
+                var gainTrust = 2 + dish.stars;
+                var gainPassion = dish.stars >= 3 ? 1 : 0;
+                var gainInsight = dish.stars >= 5 ? 1 : 0;
+                var gainDevotion = dish.stars >= 4 ? 1 : 0;
+                avs.trust = clampAvs(avs.trust + gainTrust);
+                avs.passion = clampAvs(avs.passion + gainPassion);
+                avs.insight = clampAvs(avs.insight + gainInsight);
+                avs.devotion = clampAvs(avs.devotion + gainDevotion);
+                var parts = ['信賴 +' + gainTrust];
+                if (gainPassion) parts.push('熱情 +' + gainPassion);
+                if (gainInsight) parts.push('洞察 +' + gainInsight);
+                if (gainDevotion) parts.push('奉獻 +' + gainDevotion);
+                bondLines.push({ name: displayPkmName(p), gainText: parts.join('、') });
+            }
+            var terrain = (api.TERRAINS && api.TERRAINS[info.terrain]) || { wildChance: 0.5, wildPool: [] };
+            var wildChance = (Number(terrain.wildChance) || 0.5) + dish.stars * 0.06;
+            var wildList = [];
+            if (Math.random() < wildChance) {
+                var count = ((dish.stars >= 4 && Math.random() < 0.55) || Math.random() < 0.15) ? 2 : 1;
+                var usedNames = {};
+                for (var w = 0; w < count; w += 1) {
+                    var entry = pickCampWildDexEntry(terrain, usedNames);
+                    if (!entry) continue;
+                    usedNames[String(entry.name || '').toLowerCase()] = true;
+                    var mon = buildGeneratedPokemon(entry, campWildLevel(), null);
+                    mon.isAce = false;
+                    mon.isLead = false;
+                    delete mon.slot;
+                    mon.friendship = { avs: { trust: 8, passion: 0, insight: 0, devotion: 0 } };
+                    wildList.push({ key: 'wild_' + Date.now() + '_' + w, pkm: mon });
+                }
+            }
+            state.selected = [];
+            state.result = {
+                group: dish.group,
+                dishName: dish.name,
+                stars: dish.stars,
+                ingredientIds: ids.slice(),
+                bondLines: bondLines,
+                wildCount: wildList.length
+            };
+            state.wild = wildList;
+            state.cookFx = true;
+            notify('露營料理完成：' + dish.name + '（' + dish.stars + ' 星）' +
+                (wildList.length ? '，吸引了野生寶可夢！' : '。'), 'success');
+            render();
+        }
+
+        function doCampCook() {
+            if (!draft || ui.settling || !ui.camp) return;
+            var api = campApi();
+            if (!api) {
+                notify('露營資料尚未載入。', 'error');
+                return;
+            }
+            var state = ui.camp;
+            var group = state.group === 'sandwich' ? 'sandwich' : 'curry';
+            var ids = state.selected.slice(0, 3);
+            if (!ids.length) {
+                notify('先選至少一種食材再開始料理。', 'warning');
+                return;
+            }
+            for (var i = 0; i < ids.length; i += 1) {
+                if (campStock(ids[i]) <= 0) {
+                    var ing = campIngredient(ids[i]);
+                    notify((ing ? ing.name : '食材') + ' 已經用完了。', 'warning');
+                    return;
+                }
+            }
+            if (root.POKEDEX) {
+                finalizeCampCook(group, ids);
+                return;
+            }
+            ensurePokedexLoaded().then(function () {
+                if (!draft) return;
+                finalizeCampCook(group, ids);
+            });
+        }
+
+        function recruitCampWild(index) {
+            if (!draft || !ui.camp) return;
+            var entry = ui.camp.wild && ui.camp.wild[index];
+            if (!entry || !entry.pkm) return;
+            var pkm = entry.pkm;
+            var name = displayPkmName(pkm);
+            var slot = firstEmptyPartySlot();
+            if (slot) {
+                var partyMon = clone(pkm);
+                partyMon.slot = slot.slot;
+                partyMon.isLead = false;
+                partyMon.isAce = false;
+                draft.work.party[slot.key] = partyMon;
+                ui.camp.wild.splice(index, 1);
+                ui.camp.cookFx = false;
+                notify('收服了 ' + name + '！已加入隊伍 ' + slot.slot + '。', 'success');
+                render();
+                return;
+            }
+            if (isCloudBoxLocked()) {
+                notify('隊伍已滿，且目前不在 Box-Link 訊號範圍內，無法收服 ' + name + '。', 'warning');
+                return;
+            }
+            var boxKey = nextBoxKey();
+            var boxMon = clone(pkm);
+            delete boxMon.slot;
+            boxMon.isLead = false;
+            boxMon.isAce = false;
+            draft.work.box[boxKey] = boxMon;
+            ui.camp.wild.splice(index, 1);
+            ui.camp.cookFx = false;
+            notify('隊伍已滿，收服了 ' + name + '！已透過 Box-Link 送往盒子。', 'success');
+            render();
+        }
+
+        function dismissCampWild(index) {
+            if (!ui.camp || !ui.camp.wild) return;
+            var entry = ui.camp.wild[index];
+            if (!entry) return;
+            ui.camp.wild.splice(index, 1);
+            ui.camp.cookFx = false;
+            notify(displayPkmName(entry.pkm) + ' 慢慢走回野外了。', 'info');
+            render();
+        }
+
         /* ---------------- Training ---------------- */
         function selectedMonRef() {
             if (!draft || !ui.selectedMon) return null;
@@ -2268,7 +2955,8 @@
                 ['inventory', '背包整理'],
                 ['shop', '商店'],
                 ['trade', '交換'],
-                ['training', '培育 / 極限特訓']
+                ['training', '培育 / 極限特訓'],
+                ['camp', '露營']
             ].map(function (t) {
                 return '<button type="button" class="pkm-bag-tab' + (ui.tab === t[0] ? ' active' : '') +
                     '" data-tab="' + t[0] + '">' + t[1] + '</button>';
@@ -2277,6 +2965,7 @@
             if (ui.tab === 'shop') body = renderShop();
             else if (ui.tab === 'trade') body = renderTrade();
             else if (ui.tab === 'training') body = renderTraining();
+            else if (ui.tab === 'camp') body = renderCamp();
             else body = renderInventory();
             overlay.innerHTML = '<div class="pkm-bag-panel" role="dialog" aria-modal="true" aria-label="戰術背包">' +
                 '<div class="pkm-bag-header">' +
@@ -2291,7 +2980,8 @@
                 '<button type="button" class="pkm-bag-close" data-bag-close="1">關閉</button>' +
                 '</div>' +
                 '<div class="pkm-bag-tabs">' + tabs + '</div>' +
-                '<div class="pkm-bag-body' + (ui.tab === 'inventory' ? ' pkm-bag-body-inventory' : '') + '">' + body + '</div>' +
+                '<div class="pkm-bag-body' + (ui.tab === 'inventory' ? ' pkm-bag-body-inventory' : '') +
+                (ui.tab === 'camp' ? ' pkm-bag-body-camp' : '') + '">' + body + '</div>' +
                 '</div>';
             lastRenderedTab = ui.tab;
             restoreBagScrollState(scrollState);
@@ -2343,6 +3033,31 @@
             if (tab) {
                 ui.tab = tab.getAttribute('data-tab') || 'inventory';
                 render();
+                return;
+            }
+            var campGroupBtn = t.closest('[data-camp-group]');
+            if (campGroupBtn) {
+                setCampGroup(campGroupBtn.getAttribute('data-camp-group'));
+                return;
+            }
+            var campIngBtn = t.closest('[data-camp-ing]');
+            if (campIngBtn) {
+                event.stopPropagation();
+                toggleCampIngredient(campIngBtn.getAttribute('data-camp-ing'));
+                return;
+            }
+            if (t.closest('[data-camp-cook]')) {
+                doCampCook();
+                return;
+            }
+            var campRecruitBtn = t.closest('[data-camp-recruit]');
+            if (campRecruitBtn) {
+                recruitCampWild(Number(campRecruitBtn.getAttribute('data-camp-recruit')));
+                return;
+            }
+            var campDismissBtn = t.closest('[data-camp-dismiss]');
+            if (campDismissBtn) {
+                dismissCampWild(Number(campDismissBtn.getAttribute('data-camp-dismiss')));
                 return;
             }
             var invSwitch = t.closest('[data-inv-switch]');

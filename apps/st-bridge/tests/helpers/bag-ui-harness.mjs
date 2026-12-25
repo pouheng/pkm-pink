@@ -7,6 +7,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = path.resolve(HERE, '../../..');
 const BAG_CATALOG_SOURCE = readFileSync(path.join(APP_ROOT, 'st-bridge/packs/pkm-common/bag-catalog.js'), 'utf8');
 const CLOUD_BOX_SIGNAL_SOURCE = readFileSync(path.join(APP_ROOT, 'shared/dashboard/cloud-box-signal.js'), 'utf8');
+const CAMP_DATA_SOURCE = readFileSync(path.join(APP_ROOT, 'shared/dashboard/camp-data.js'), 'utf8');
 const BAG_MANAGER_SOURCE = readFileSync(path.join(APP_ROOT, 'shared/dashboard/bag-manager.js'), 'utf8');
 const POKEDEX_SOURCE = readFileSync(path.join(APP_ROOT, 'shared/pokedex-data.js'), 'utf8');
 let cachedRealPokedex = null;
@@ -417,6 +418,7 @@ export function createBagHarness(options = {}) {
   vm.runInContext('Math.random = function () { return globalThis.__testRandom(); };', context);
   new vm.Script(BAG_CATALOG_SOURCE, { filename: 'bag-catalog.js' }).runInContext(context);
   new vm.Script(CLOUD_BOX_SIGNAL_SOURCE, { filename: 'cloud-box-signal.js' }).runInContext(context);
+  new vm.Script(CAMP_DATA_SOURCE, { filename: 'camp-data.js' }).runInContext(context);
   new vm.Script(BAG_MANAGER_SOURCE, { filename: 'bag-manager.js' }).runInContext(context);
   context.DashboardBagManager.install({
     product: 'test',

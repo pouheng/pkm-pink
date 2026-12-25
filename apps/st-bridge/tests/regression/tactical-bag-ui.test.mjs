@@ -1681,6 +1681,120 @@ test('wonder trade generated Pokémon use legal gender and standard abilities', 
   }
 });
 
+test('camping demo renders terrain scenes, cooks from local ingredients and recruits wild visitors', async () => {
+  const h = createBagHarness({
+    db: makeTestDb({
+      party: { 1: makeTestPokemon('Bulbasaur', 1) },
+      location: { region: 'A', location: '焦痕沙丘', x: -15, y: 7 }
+    }),
+    random: () => 0.01
+  });
+  h.open();
+  h.click(h.buttonTarget('data-tab', 'camp'));
+  assert.ok(h.html.includes('pkm-camp-stage'));
+  assert.ok(h.html.includes('data-terrain="dunes"'));
+  assert.ok(h.html.includes('焦痕沙丘'));
+  assert.ok(h.html.includes('pkm-camp-mon-img'));
+  assert.ok(h.html.includes('camp-assets/ingredients/c01.webp'));
+  assert.ok(h.html.includes('data-camp-group="sandwich"'));
+  assert.ok(h.html.includes('pkm-camp-fire'));
+
+  h.click(h.buttonTarget('data-camp-group', 'sandwich'));
+  assert.ok(h.html.includes('camp-assets/ingredients/s01.webp'));
+  h.click(h.buttonTarget('data-camp-ing', 's01'));
+  h.click(h.buttonTarget('data-camp-ing', 's02'));
+  h.click(h.buttonTarget('data-camp-ing', 's03'));
+  h.click(h.buttonTarget('data-camp-ing', 's04'));
+  assert.equal(h.context.PKM_CAMP.ingredientById('s01').name, '生菜');
+
+  h.click(h.buttonTarget('data-camp-cook', '1'));
+  assert.equal(h.lastNotice().type, 'success');
+  assert.ok(h.html.includes('生菜＋番茄片＋小番茄塊三明治'));
+  assert.ok(h.html.includes('pkm-camp-wild-card'));
+  assert.ok(h.html.includes('data-camp-recruit="0"'));
+  assert.ok(h.html.includes('data-camp-dismiss="0"'));
+  assert.ok(h.html.includes('信賴 +'));
+
+  const wildCountBefore = (h.html.match(/pkm-camp-wild-card/g) || []).length;
+  assert.ok(wildCountBefore >= 1);
+  h.click(h.buttonTarget('data-camp-recruit', '0'));
+  assert.equal(h.lastNotice().type, 'success');
+  assert.ok(h.lastNotice().message.includes('加入隊伍'));
+  if (h.html.includes('data-camp-recruit="0"')) {
+    h.click(h.buttonTarget('data-camp-recruit', '0'));
+  }
+  assert.ok(h.html.includes('待結算變更'));
+
+  await h.settleAndWait();
+  assert.equal(h.actions.length, 1);
+  const payload = h.actions[0].payload;
+  assert.ok(payload.partySlots, 'camp changes are written through the normal draft settle');
+  assert.equal(payload.partySlots[0].friendship.avs.trust, 6);
+  assert.equal(payload.partySlots[0].friendship.avs.passion, 1);
+  assert.equal(payload.partySlots[0].friendship.avs.devotion, 1);
+  assert.ok(payload.partySlots[1].name);
+  assert.equal(payload.partySlots[1].isAce, false);
+  assert.ok(h.tavernInputs[0].text.includes('羈絆'));
+  const pantry = JSON.parse(h.storage.getItem('pkm.camp.pantry.v1'));
+  assert.equal(pantry.s01, 8);
+  assert.equal(pantry.s02, 8);
+  assert.equal(pantry.s03, 8);
+  assert.equal(pantry.s04, 9, 'cooking only selects up to three ingredients');
+
+  h.open();
+  h.click(h.buttonTarget('data-tab', 'camp'));
+  h.click(h.buttonTarget('data-camp-group', 'sandwich'));
+  assert.ok(h.html.includes('庫存 ×8'));
+});
+
+test('camping recruit sends wild pokemon to the box when the party is full', async () => {
+  const party = {};
+  for (let index = 1; index <= 6; index += 1) {
+    party[index] = makeTestPokemon('Bulbasaur', index);
+  }
+  const h = createBagHarness({
+    db: makeTestDb({
+      party,
+      location: { location: 'Arcadia_Lawns', x: 1, y: -1 }
+    }),
+    random: () => 0.01
+  });
+  h.open();
+  h.click(h.buttonTarget('data-tab', 'camp'));
+  assert.ok(h.html.includes('data-terrain="meadow"'));
+  h.click(h.buttonTarget('data-camp-ing', 'c01'));
+  h.click(h.buttonTarget('data-camp-cook', '1'));
+  assert.ok(h.html.includes('收服並送往盒子'));
+  h.click(h.buttonTarget('data-camp-recruit', '0'));
+  assert.equal(h.lastNotice().type, 'success');
+  assert.ok(h.lastNotice().message.includes('送往盒子'));
+  await h.settleAndWait();
+  const payload = h.actions[0].payload;
+  assert.equal(payload.partySlots.length, 6);
+  assert.ok(Array.isArray(payload.boxSlots));
+  assert.ok(payload.boxSlots.length >= 1);
+  assert.ok(h.tavernInputs[0].text.includes('盒子'));
+});
+
+test('camp terrain detection maps map biomes to procedural scenes', () => {
+  const h = createBagHarness({ db: makeTestDb() });
+  const camp = h.context.PKM_CAMP;
+  assert.equal(camp.INGREDIENTS.length, 60);
+  assert.equal(camp.ingredientsForGroup('curry').length, 25);
+  assert.equal(camp.ingredientsForGroup('sandwich').length, 35);
+  assert.equal(camp.detectTerrain({ world: { location: { x: -15, y: 7 } } }).terrain, 'dunes');
+  assert.equal(camp.detectTerrain({ world: { location: { location: 'Jade_Canopy', x: -15, y: -4 } } }).terrain, 'forest');
+  assert.equal(camp.detectTerrain({ world: { location: { location: 'Frostbite_Slope' } } }).terrain, 'snow');
+  assert.equal(camp.detectTerrain({ world: { location: { location: '大森林' } } }).terrain, 'forest');
+  const forestSvg = camp.buildSceneSvg('forest', 1);
+  const dunesSvg = camp.buildSceneSvg('dunes', 1);
+  const caveSvg = camp.buildSceneSvg('cave', 1);
+  assert.ok(forestSvg.startsWith('<svg') && forestSvg.endsWith('</svg>'));
+  assert.ok(dunesSvg.includes('pkmCampGround'));
+  assert.notEqual(forestSvg, dunesSvg);
+  assert.notEqual(forestSvg, caveSvg);
+});
+
 test('sprites and item icons fall back when the primary source is missing', () => {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const helpers = readFileSync(path.resolve(here, '../../../shared/dashboard/data-helpers.js'), 'utf8');
