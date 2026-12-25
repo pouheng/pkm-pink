@@ -357,13 +357,13 @@
   }
 
   async function fetchJson(url) {
-    const response = await fetch(withCache(url), { cache: cacheBust ? 'reload' : 'no-cache' });
+    const response = await fetch(withCache(url), { cache: forceReload ? 'reload' : 'default' });
     if (!response.ok) throw new Error(`HTTP ${response.status} while loading ${url}`);
     return response.json();
   }
 
   async function fetchText(url) {
-    const response = await fetch(withCache(url), { cache: cacheBust ? 'reload' : 'no-cache' });
+    const response = await fetch(withCache(url), { cache: forceReload ? 'reload' : 'default' });
     if (!response.ok) throw new Error(`HTTP ${response.status} while loading ${url}`);
     return response.text();
   }
@@ -505,16 +505,30 @@
     }
   }
 
-  async function runClassicScript(url, scriptId) {
-    const source = await fetchText(url);
+  async function runClassicScript(url, scriptId, source) {
+    const text = typeof source === 'string' ? source : await fetchText(url);
     const sourceUrl = `\n//# sourceURL=${url}`;
-    (0, eval)(`${source}${sourceUrl}`);
+    (0, eval)(`${text}${sourceUrl}`);
     return { id: scriptId, url };
   }
 
-  async function loadScript(entry, manifestUrl) {
+  function prepareScriptJobs(entries, manifestUrl) {
+    return (entries || []).map((entry) => {
+      const type = entry.type || 'script';
+      const url = resolveUrl(entry.url, manifestUrl);
+      if (type === 'script' || type === 'classic') {
+        return fetchText(url).then(
+          (source) => ({ entry, url, type, source }),
+          (error) => ({ entry, url, type, error })
+        );
+      }
+      return Promise.resolve({ entry, url, type });
+    });
+  }
+
+  async function loadScript(entry, manifestUrl, prepared) {
     const type = entry.type || 'script';
-    const url = resolveUrl(entry.url, manifestUrl);
+    const url = prepared?.url || resolveUrl(entry.url, manifestUrl);
     console.log(`${BRIDGE_NAME} loading ${entry.id || type}: ${url}`);
 
     if (type === 'module') {
@@ -522,7 +536,8 @@
       return { id: entry.id, type, url };
     }
     if (type === 'script' || type === 'classic') {
-      return runClassicScript(url, entry.id);
+      if (prepared && prepared.error) throw prepared.error;
+      return runClassicScript(url, entry.id, prepared?.source);
     }
     throw new Error(`Unsupported script type "${type}" for ${entry.id || entry.url}`);
   }
@@ -579,17 +594,31 @@
   }
 
   async function main() {
+    const startedAt = (ROOT.performance && typeof ROOT.performance.now === 'function')
+      ? ROOT.performance.now()
+      : Date.now();
     const manifestUrl = getManifestUrl();
-    const manifest = await fetchJson(manifestUrl);
-    const { id: packId, pack } = selectPack(manifest);
     const registry = getLoadedRegistry();
-    const registryKey = [
+    const registryKeyFor = (id) => [
       manifestUrl,
-      packId,
+      id,
       bridgeProfile.env,
       bridgeProfile.appBaseUrl,
       cacheBust || ''
     ].join('::');
+    const requestedPackId = params.get('pack') || ROOT.ST_BRIDGE_PACK || '';
+    if (requestedPackId && !forceReload) {
+      const cached = registry[registryKeyFor(requestedPackId)];
+      if (cached) {
+        console.log(`${BRIDGE_NAME} ${requestedPackId} already loaded; skipping manifest fetch`);
+        exposeApi(cached);
+        showLoadedToast(cached);
+        return cached;
+      }
+    }
+    const manifest = await fetchJson(manifestUrl);
+    const { id: packId, pack } = selectPack(manifest);
+    const registryKey = registryKeyFor(packId);
 
     if (registry[registryKey] && !forceReload) {
       console.log(`${BRIDGE_NAME} ${packId} already loaded; add ?force=1 to reload`);
@@ -618,13 +647,24 @@
     registry[registryKey] = state;
     exposeApi(state);
 
-    for (const entry of pack.scripts || []) {
+    // Fetch every classic script in parallel first, then evaluate them in manifest
+    // order. This turns N sequential round-trips into one without changing side-effect order.
+    const scriptEntries = pack.scripts || [];
+    const scriptJobs = prepareScriptJobs(scriptEntries, manifestUrl);
+    for (let index = 0; index < scriptEntries.length; index += 1) {
+      const entry = scriptEntries[index];
       try {
-        const result = await loadScript(entry, manifestUrl);
+        const prepared = await scriptJobs[index];
+        const result = await loadScript(entry, manifestUrl, prepared);
         state.loaded.push(result);
       } catch (error) {
         console.error(`${BRIDGE_NAME} failed to load ${entry.id || entry.url}:`, error);
-        if (entry.required !== false) throw error;
+        if (entry.required !== false) {
+          scriptJobs.forEach((job) => {
+            Promise.resolve(job).catch(() => {});
+          });
+          throw error;
+        }
         state.failedOptional.push({
           id: entry.id || '',
           url: entry.url || '',
@@ -633,10 +673,14 @@
       }
     }
 
+    const elapsedMs = Math.round(((ROOT.performance && typeof ROOT.performance.now === 'function')
+      ? ROOT.performance.now()
+      : Date.now()) - startedAt);
+    state.loadDurationMs = elapsedMs;
     try {
       ROOT.dispatchEvent?.(new CustomEvent('st-bridge:loaded', { detail: state }));
     } catch (_) {}
-    console.log(`${BRIDGE_NAME} loaded ${packId}`, state);
+    console.log(`${BRIDGE_NAME} loaded ${packId} in ${elapsedMs}ms`, state);
     showLoadedToast(state);
     return state;
   }

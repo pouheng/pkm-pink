@@ -2532,9 +2532,9 @@
 }
 
 @keyframes pkmCampFacing {
-    0%, 45% { transform: scaleX(1); }
-    46%, 85% { transform: scaleX(-1); }
-    86%, 100% { transform: scaleX(1); }
+    0%, 45% { transform: scaleX(-1); }
+    46%, 85% { transform: scaleX(1); }
+    86%, 100% { transform: scaleX(-1); }
 }
 
 @keyframes pkmCampBreathe {
