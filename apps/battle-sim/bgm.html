@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PKM Battle BGM</title>
+    <link href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,700;0,800;0,900;1,900&family=Rubik:ital,wght@0,400;0,500;0,700;1,700&family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./bgm-playlist.css?v=20261225-bgm-dock">
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: transparent;
+        }
+        body {
+            font-family: 'M PLUS Rounded 1c', 'Noto Sans SC', sans-serif;
+        }
+        .bgm-playlist-layer {
+            position: relative;
+            inset: auto;
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            background: transparent;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+        }
+        .bgm-playlist-panel {
+            width: 100%;
+            height: 100%;
+            max-height: none;
+            border-radius: 22px;
+            animation: none;
+        }
+        .bgm-track-list {
+            min-height: 0;
+        }
+    </style>
+</head>
+<body>
+    <div id="bgm-playlist-layer" class="bgm-playlist-layer" role="dialog" aria-modal="true" aria-label="战斗歌单">
+        <div class="bgm-playlist-panel">
+            <div class="bgm-panel-header">
+                <div class="bgm-panel-title-wrap">
+                    <span class="bgm-panel-kicker">BATTLE PLAYLIST</span>
+                    <h2 class="bgm-panel-title">战斗歌单</h2>
+                </div>
+                <button class="bgm-panel-close" id="bgm-panel-close" type="button" aria-label="关闭歌单">×</button>
+            </div>
+
+            <div class="bgm-now-card">
+                <div class="bgm-now-left">
+                    <div class="bgm-now-topline">
+                        <span class="bgm-now-label">NOW PLAYING</span>
+                        <span class="bgm-now-mode" id="bgm-now-mode">AUTO</span>
+                    </div>
+                    <div class="bgm-now-title" id="bgm-now-title">待机中</div>
+                    <div class="bgm-now-sub" id="bgm-now-sub">点击下方曲目，或交给系统自动选曲</div>
+                </div>
+                <div class="bgm-now-controls">
+                    <button class="bgm-ctrl-btn" id="bgm-prev" type="button" aria-label="上一首" title="上一首"></button>
+                    <button class="bgm-ctrl-btn primary" id="bgm-toggle" type="button" aria-label="播放" title="播放"></button>
+                    <button class="bgm-ctrl-btn" id="bgm-next" type="button" aria-label="下一首" title="下一首"></button>
+                </div>
+            </div>
+
+            <button class="bgm-auto-card is-active" id="bgm-auto-btn" type="button" aria-pressed="true">
+                <span class="bgm-auto-badge">AUTO</span>
+                <span class="bgm-auto-text">
+                    <span class="bgm-auto-title">系统自动选曲</span>
+                    <span class="bgm-auto-desc" id="bgm-auto-desc">进入战斗后，系统会依对手与战况自动切歌</span>
+                </span>
+                <span class="bgm-auto-state" id="bgm-auto-state">ON</span>
+            </button>
+
+            <div class="bgm-track-list" id="bgm-track-list"></div>
+        </div>
+    </div>
+
+    <script>window.PKM_BGM_DOCK = true;</script>
+    <script src="./systems/bgm-system.js?v=20261225-bgm-dock"></script>
+    <script src="./ui/bgm-playlist.js?v=20261225-bgm-dock"></script>
+</body>
+</html>

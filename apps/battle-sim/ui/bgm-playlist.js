@@ -199,6 +199,9 @@ const BGMPlaylistUI = (() => {
         els.layer.classList.add('hidden');
         if (els.fab) els.fab.classList.remove('is-open');
         playUiSfx('CANCEL');
+        if (window.PKM_BGM_DOCK && window.parent && window.parent !== window) {
+            try { window.parent.postMessage({ type: 'pkm-bgm-dock-close' }, '*'); } catch (_) {}
+        }
     }
 
     function isPanelOpen() {
@@ -257,6 +260,13 @@ const BGMPlaylistUI = (() => {
             refresh(event && event.detail ? event.detail : null);
         });
 
+        if (window.PKM_BGM_DOCK) {
+            window.addEventListener('message', (event) => {
+                const type = event && event.data ? event.data.type : '';
+                if (type === 'pkm-bgm-open') openPanel();
+            });
+        }
+
         // 每次打开战斗界面时刷新一次（例如从结果画面重开）
         const gameView = document.getElementById('game-view');
         if (gameView && typeof MutationObserver === 'function') {
@@ -268,11 +278,15 @@ const BGMPlaylistUI = (() => {
     function init() {
         if (initialized) return;
         els = cacheElements();
-        if (!els.fab || !els.layer) return;
+        if (!els.layer || (!els.fab && !window.PKM_BGM_DOCK)) return;
         initialized = true;
         renderTrackList();
         bindEvents();
         refresh();
+        if (window.PKM_BGM_DOCK) {
+            els.layer.classList.remove('hidden');
+            refresh();
+        }
         window.BGMPlaylistUI = {
             open: openPanel,
             close: closePanel,

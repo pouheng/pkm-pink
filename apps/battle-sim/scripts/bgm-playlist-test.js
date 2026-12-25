@@ -56,15 +56,15 @@ function makeBattle(overrides = {}) {
     };
 }
 
-// Playlist catalog (11 original + 19 opponent theme tracks)
+// Playlist catalog (11 original + 21 opponent theme tracks)
 const playlist = BgmPlayer.getPlaylist();
-assert.equal(playlist.length, 30);
-assert.equal(new Set(playlist.map((track) => track.key)).size, 30);
+assert.equal(playlist.length, 32);
+assert.equal(new Set(playlist.map((track) => track.key)).size, 32);
 assert.ok(playlist.every((track) => track.title && track.filename && track.group));
-for (const key of ['LUSAMINE', 'CYNTHIA_BW', 'CYNTHIA_DP', 'RED_GSC', 'RED_HGSS', 'BLUE_FRLG', 'STEVEN_ORAS', 'LEON_SWSH', 'MARNIE', 'MARNIE_FINAL', 'DIANTHA', 'NEMONA', 'NEMONA_FINAL', 'IONO', 'KIERAN', 'LACEY_BLUEBERRY', 'N_BW', 'BLUEBERRY_ELITE_FOUR', 'PIQING_ELEGANT_ILLUSION']) {
+for (const key of ['LUSAMINE', 'CYNTHIA_BW', 'CYNTHIA_DP', 'RED_GSC', 'RED_HGSS', 'BLUE_FRLG', 'STEVEN_ORAS', 'LEON_SWSH', 'GYM_LEADER_SWSH', 'LANCE_BW2', 'MARNIE', 'MARNIE_FINAL', 'DIANTHA', 'NEMONA', 'NEMONA_FINAL', 'IONO', 'KIERAN', 'LACEY_BLUEBERRY', 'N_BW', 'BLUEBERRY_ELITE_FOUR', 'PIQING_ELEGANT_ILLUSION']) {
     assert.ok(sandbox.BGM_TRACK_BY_KEY[key], `missing track ${key}`);
 }
-assert.equal(Object.keys(sandbox.BGM_VOLUME_CONFIG).length, 30);
+assert.equal(Object.keys(sandbox.BGM_VOLUME_CONFIG).length, 32);
 assert.ok(Object.values(sandbox.BGM_VOLUME_CONFIG).every((volume) => volume === 0.55));
 
 // Level based fallback
@@ -93,9 +93,37 @@ assert.ok(cynthia.label.includes('竹兰'));
 assert.equal(resolveBattleSelection(cynthiaBattle, { previousTrack: 'CYNTHIA_BW' }).key, 'CYNTHIA_DP');
 assert.equal(resolveBattleSelection(cynthiaBattle, { previousTrack: 'CYNTHIA_DP' }).key, 'CYNTHIA_BW');
 assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: '竹兰', id: 'generated_enemy' } })).themeTitle, '竹兰 · 冠军战');
-assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: 'Raihan', id: 'generated_enemy' } })).themeTitle, '奇巴纳 · 塔顶守关');
-assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: '奇巴納', id: 'generated_enemy' } })).key, 'TIER_4');
+assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: 'Raihan', id: 'generated_enemy' } })).themeTitle, '奇巴纳 · 伽勒尔道馆战');
+assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: '奇巴納', id: 'generated_enemy' } })).key, 'GYM_LEADER_SWSH');
 assert.equal(resolveBattleSelection(makeBattle({ trainer: { name: 'Erika', id: 'erika' } })).key, 'TIER_3_MAIN');
+
+// Galar gym leaders share the Sword & Shield gym leader theme; Lance uses his B2W2 theme
+for (const trainer of [
+    { name: 'Bea', id: 'bea' },
+    { name: '彩豆', id: 'generated_enemy' },
+    { name: 'Nessa', id: 'nessa' },
+    { name: '露璃娜', id: 'generated_enemy' },
+    { name: 'Raihan', id: 'generated_enemy' },
+    { name: '奇巴納', id: 'generated_enemy' },
+    { name: 'Milo', id: 'generated_enemy' },
+    { name: 'Kabu', id: 'generated_enemy' },
+    { name: 'Allister', id: 'generated_enemy' },
+    { name: 'Opal', id: 'generated_enemy' },
+    { name: 'Gordie', id: 'generated_enemy' },
+    { name: 'Melony', id: 'generated_enemy' },
+    { name: 'Piers', id: 'generated_enemy' }
+]) {
+    assert.equal(resolveBattleSelection(makeBattle({ trainer })).key, 'GYM_LEADER_SWSH', `${trainer.name} uses Galar gym leader BGM`);
+}
+for (const trainer of [
+    { name: 'Lance', id: 'lance' },
+    { name: '阿渡', id: 'generated_enemy' },
+    { name: 'wataru', id: 'generated_enemy' }
+]) {
+    const selection = resolveBattleSelection(makeBattle({ trainer, party: [{ name: 'Dragonite', lv: 75 }] }));
+    assert.equal(selection.key, 'LANCE_BW2', `${trainer.name} uses Lance BGM`);
+    assert.equal(selection.themeTitle, '阿渡 · 龙之冠军');
+}
 
 // Paldea / Blueberry opponent themes
 const nemonaNormal = resolveBattleSelection(makeBattle({
@@ -287,6 +315,102 @@ assert.equal(BgmPlayer.currentKey, null);
     fakeNow += 175;
     frames.shift()();
     assert.equal(audio.volume, 0.55, 'resume reaches target volume');
+}
+
+// Floating BGM dock stays the single audio owner and mirrors state with the battle engine.
+{
+    function createSharedSyncEnv() {
+        const channels = new Map();
+        class FakeBroadcastChannel {
+            constructor(name) {
+                this.name = name;
+                this.onmessage = null;
+                if (!channels.has(name)) channels.set(name, new Set());
+                channels.get(name).add(this);
+            }
+            postMessage(data) {
+                const copy = JSON.parse(JSON.stringify(data));
+                for (const peer of Array.from(channels.get(this.name) || [])) {
+                    if (peer === this) continue;
+                    if (typeof peer.onmessage === 'function') peer.onmessage({ data: copy });
+                }
+            }
+            close() {
+                channels.get(this.name)?.delete(this);
+            }
+        }
+        const store = new Map();
+        const localStorage = {
+            getItem(key) { return store.has(String(key)) ? store.get(String(key)) : null; },
+            setItem(key, value) { store.set(String(key), String(value)); },
+            removeItem(key) { store.delete(String(key)); }
+        };
+        return { FakeBroadcastChannel, localStorage };
+    }
+
+    function createBgmSyncSandbox({ dock, env }) {
+        const events = [];
+        const sandbox = {
+            console,
+            setTimeout,
+            clearTimeout,
+            setInterval: () => 0,
+            clearInterval() {},
+            Audio: FakeAudio,
+            BroadcastChannel: env.FakeBroadcastChannel,
+            localStorage: env.localStorage,
+            CustomEvent: function CustomEvent(type, init) {
+                this.type = type;
+                this.detail = init && init.detail;
+            },
+            document: { createEvent: () => ({ initCustomEvent() {} }) },
+            location: { pathname: dock ? '/pkm-pink/apps/battle-sim/bgm.html' : '/pkm-pink/apps/battle-sim/index.html' },
+            dispatchEvent(event) { events.push(event); }
+        };
+        if (dock) sandbox.PKM_BGM_DOCK = true;
+        else sandbox.GAME_SETTINGS = { enableBGM: true };
+        sandbox.window = sandbox;
+        vm.createContext(sandbox);
+        vm.runInContext(code, sandbox);
+        return { sandbox, events };
+    }
+
+    const env = createSharedSyncEnv();
+    const dock = createBgmSyncSandbox({ dock: true, env });
+    const battle = createBgmSyncSandbox({ dock: false, env });
+
+    battle.sandbox.battle = makeBattle({
+        trainer: { name: 'Bea', id: 'bea' },
+        party: [{ name: 'Machamp', lv: 55 }]
+    });
+    battle.sandbox.playBattleBgm();
+    assert.equal(dock.sandbox.BgmPlayer.currentKey, 'GYM_LEADER_SWSH');
+    assert.equal(dock.sandbox.BgmPlayer.isPlaying(), true);
+    assert.ok(dock.sandbox.BgmPlayer.currentAudio.src.includes('opp_gym_leader_swsh.mp3'));
+    assert.equal(battle.sandbox.BgmPlayer.currentAudio, null, 'battle engine must not create a second audio stream');
+    assert.equal(battle.sandbox.BgmPlayer.currentKey, 'GYM_LEADER_SWSH');
+    assert.equal(battle.sandbox.BgmPlayer.isPlaying(), true);
+
+    dock.sandbox.BgmPlayer.selectTrack('WILD_LOW');
+    assert.equal(dock.sandbox.BgmPlayer.autoMode, false);
+    assert.equal(battle.sandbox.BgmPlayer.currentKey, 'WILD_LOW');
+    assert.equal(battle.sandbox.BgmPlayer.autoMode, false);
+    assert.equal(battle.sandbox.BgmPlayer.getState().mode, 'manual');
+    assert.ok(battle.events.some((event) => event.type === 'pkm-bgm-change' && event.detail.currentKey === 'WILD_LOW'));
+
+    battle.sandbox.BgmPlayer.pause();
+    assert.equal(dock.sandbox.BgmPlayer.paused, true);
+    assert.equal(battle.sandbox.BgmPlayer.isPlaying(), false);
+
+    battle.sandbox.BgmPlayer.selectTrack('TIER_2');
+    assert.equal(dock.sandbox.BgmPlayer.currentKey, 'TIER_2');
+    assert.equal(dock.sandbox.BgmPlayer.isPlaying(), true);
+    assert.equal(battle.sandbox.BgmPlayer.currentKey, 'TIER_2');
+
+    battle.sandbox.BgmPlayer.setAutoMode(true);
+    assert.equal(dock.sandbox.BgmPlayer.autoMode, true);
+    assert.equal(dock.sandbox.BgmPlayer.currentKey, 'GYM_LEADER_SWSH');
+    assert.equal(battle.sandbox.BgmPlayer.currentKey, 'GYM_LEADER_SWSH');
 }
 
 console.log('[PASS] bgm-playlist-test passed');

@@ -48,7 +48,7 @@ const LOCAL_RESOURCE_FILES = {
     // BGM 文件列表
     bgm: [
         'opp_lusamine', 'opp_cynthia_bw', 'opp_cynthia_dp', 'opp_red_gsc', 'opp_red_hgss',
-        'opp_steven_oras', 'opp_leon_swsh', 'opp_marnie', 'opp_marnie_final', 'opp_diantha',
+        'opp_steven_oras', 'opp_leon_swsh', 'opp_gym_leader_swsh', 'opp_lance_bw2', 'opp_marnie', 'opp_marnie_final', 'opp_diantha',
         'battle_01_raw', 'battle_02_standard', 'battle_03_gym_crisis', 'battle_03_gym_main',
         'battle_04_elite', 'battle_05_legend', 'wild_01_low_unova', 'wild_02_mid_sinnoh',
         'wild_03_ex_areazero', 'win_01_wild', 'win_02_trainer'

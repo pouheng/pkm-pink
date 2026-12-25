@@ -27,11 +27,15 @@
     const BALL_COLLAPSED_CLASS = config.ballCollapsedClass || 'pkm-mvuz-ball-collapsed';
     const BALL_COLLAPSED_STORAGE_KEY = config.ballCollapsedStorageKey || 'pkm.mvuz.ballCollapsed';
     const CREATIVE_BALL_COLLAPSED_STORAGE_KEY = config.creativeBallCollapsedStorageKey || 'pkm.mvuz.creativeBallCollapsed';
+    const BGM_BALL_COLLAPSED_STORAGE_KEY = config.bgmBallCollapsedStorageKey || 'pkm.mvuz.bgmBallCollapsed';
     const STYLE_ID = config.styleId || 'pkm-mvuz-style';
     const CREATIVE_FAB_ID = config.creativeFabId || 'pkm-creative-fab';
     const CREATIVE_BALL_ID = config.creativeBallId || 'pkm-creative-ball';
     const CREATIVE_OVERLAY_ID = config.creativeOverlayId || 'pkm-creative-overlay';
     const CREATIVE_IFRAME_ID = config.creativeIframeId || 'pkm-creative-iframe';
+    const BGM_BALL_ID = config.bgmBallId || 'pkm-bgm-ball';
+    const BGM_OVERLAY_ID = config.bgmOverlayId || 'pkm-bgm-overlay';
+    const BGM_IFRAME_ID = config.bgmIframeId || 'pkm-bgm-iframe';
     const defaultGreetingSource = config.defaultGreetingSource || `greeting-${PRODUCT}`;
 
     try {
@@ -51,6 +55,11 @@
       overlay: null
     };
     const creativeChrome = {
+      iframe: null,
+      wrapper: null,
+      overlay: null
+    };
+    const bgmChrome = {
       iframe: null,
       wrapper: null,
       overlay: null
@@ -133,6 +142,18 @@
     }
 
     const CREATIVE_URL = resolveCreativeUrl();
+
+    function resolveBgmDockUrl() {
+      const appBase = trimTrailingSlash(ROOT.PKM_APP_BASE_URL || DEFAULT_APP_BASE_URL);
+      const rawUrl = appBase
+        ? `${appBase}/apps/battle-sim/bgm.html`
+        : `${DEFAULT_APP_BASE_URL}/apps/battle-sim/bgm.html`;
+      return appendQueryParams(rawUrl, {
+        v: '20261225-bgm-dock'
+      });
+    }
+
+    const BGM_DOCK_URL = resolveBgmDockUrl();
 
     function waitForJQuery(callback) {
       if (disposed) return;
@@ -955,6 +976,12 @@
       if (data.type === 'pkm-creative-opened') {
         return;
       }
+      if (data.type === 'pkm-bgm-dock-close') {
+        try {
+          if (bgmChrome.overlay) bgmChrome.overlay.style.display = 'none';
+        } catch (_) {}
+        return;
+      }
       if (data.type === 'PKM_BAG_FULLSCREEN') {
         // Host scripts run inside JS-Slash-Runner's hidden iframe, so ROOT.innerWidth
         // is 0; read the real viewport from the parent/top window instead.
@@ -1090,7 +1117,7 @@
         @keyframes pkm-mvuz-spin {
           100% { transform: rotate(360deg); }
         }
-        #${BALL_ID}, #${CREATIVE_BALL_ID} {
+        #${BALL_ID}, #${CREATIVE_BALL_ID}, #${BGM_BALL_ID} {
           position: fixed;
           top: 80px;
           right: 20px;
@@ -1113,7 +1140,7 @@
           transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
           animation: pkm-mvuz-float 3s ease-in-out infinite;
         }
-        #${BALL_ID}::before, #${CREATIVE_BALL_ID}::before {
+        #${BALL_ID}::before, #${CREATIVE_BALL_ID}::before, #${BGM_BALL_ID}::before {
           content: '';
           position: absolute;
           inset: -2px;
@@ -1126,7 +1153,7 @@
           opacity: 0.6;
           animation: pkm-mvuz-spin 4s linear infinite;
         }
-        #${BALL_ID}:hover, #${CREATIVE_BALL_ID}:hover {
+        #${BALL_ID}:hover, #${CREATIVE_BALL_ID}:hover, #${BGM_BALL_ID}:hover {
           transform: scale(1.1);
           background: linear-gradient(135deg, rgba(255, 255, 255, 0.25) 0%, rgba(0, 140, 255, 0.3) 100%);
           border-color: rgba(255, 255, 255, 0.6);
@@ -1135,11 +1162,11 @@
             0 0 25px rgba(0, 180, 255, 0.4),
             inset 0 0 15px rgba(255, 255, 255, 0.6);
         }
-        #${BALL_ID}:hover::before, #${CREATIVE_BALL_ID}:hover::before {
+        #${BALL_ID}:hover::before, #${CREATIVE_BALL_ID}:hover::before, #${BGM_BALL_ID}:hover::before {
           opacity: 1;
           animation: pkm-mvuz-spin 1.5s linear infinite;
         }
-        #${BALL_ID} .pkm-mvuz-ball-icon, #${CREATIVE_BALL_ID} .pkm-mvuz-ball-icon {
+        #${BALL_ID} .pkm-mvuz-ball-icon, #${CREATIVE_BALL_ID} .pkm-mvuz-ball-icon, #${BGM_BALL_ID} .pkm-mvuz-ball-icon {
           display: flex;
           align-items: center;
           justify-content: center;
@@ -1148,7 +1175,7 @@
           transition: opacity 0.2s ease, transform 0.25s ease;
           z-index: 1;
         }
-        #${BALL_ID} .pkm-mvuz-ball-icon svg, #${CREATIVE_BALL_ID} .pkm-mvuz-ball-icon svg {
+        #${BALL_ID} .pkm-mvuz-ball-icon svg, #${CREATIVE_BALL_ID} .pkm-mvuz-ball-icon svg, #${BGM_BALL_ID} .pkm-mvuz-ball-icon svg {
           width: 24px;
           height: 24px;
           color: #e0f2ff;
@@ -1168,13 +1195,29 @@
           color: #ffe9a8;
           filter: drop-shadow(0 0 4px rgba(255, 196, 60, 0.85));
         }
-        #${BALL_ID}:hover .pkm-mvuz-ball-icon svg, #${CREATIVE_BALL_ID}:hover .pkm-mvuz-ball-icon svg {
+        #${BGM_BALL_ID} {
+          top: 204px;
+          background: linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0%, rgba(167, 139, 250, 0.18) 100%);
+          border-color: rgba(196, 181, 253, 0.4);
+          box-shadow:
+            0 8px 20px rgba(0, 0, 0, 0.4),
+            0 0 15px rgba(139, 92, 246, 0.28),
+            inset 0 0 12px rgba(255, 255, 255, 0.3);
+        }
+        #${BGM_BALL_ID} .pkm-mvuz-ball-icon svg {
+          color: #ddd6fe;
+          filter: drop-shadow(0 0 4px rgba(139, 92, 246, 0.9));
+        }
+        #${BALL_ID}:hover .pkm-mvuz-ball-icon svg, #${CREATIVE_BALL_ID}:hover .pkm-mvuz-ball-icon svg, #${BGM_BALL_ID}:hover .pkm-mvuz-ball-icon svg {
           color: #ffffff;
           transform: rotate(90deg) scale(1.1);
           filter: drop-shadow(0 0 8px rgba(0, 212, 255, 1));
         }
         #${CREATIVE_BALL_ID}:hover .pkm-mvuz-ball-icon svg {
           filter: drop-shadow(0 0 8px rgba(255, 209, 102, 1));
+        }
+        #${BGM_BALL_ID}:hover .pkm-mvuz-ball-icon svg {
+          filter: drop-shadow(0 0 8px rgba(196, 181, 253, 1));
         }
         .pkm-mvuz-ball-fold-btn {
           position: absolute;
@@ -1208,7 +1251,7 @@
         .pkm-mvuz-ball-fold-open {
           display: none;
         }
-        #${BALL_ID}.${BALL_COLLAPSED_CLASS}, #${CREATIVE_BALL_ID}.${BALL_COLLAPSED_CLASS} {
+        #${BALL_ID}.${BALL_COLLAPSED_CLASS}, #${CREATIVE_BALL_ID}.${BALL_COLLAPSED_CLASS}, #${BGM_BALL_ID}.${BALL_COLLAPSED_CLASS} {
           right: 0;
           width: 30px;
           height: 62px;
@@ -1227,10 +1270,17 @@
             0 6px 16px rgba(0, 0, 0, 0.32),
             inset 0 0 10px rgba(255, 224, 150, 0.16);
         }
-        #${BALL_ID}.${BALL_COLLAPSED_CLASS}::before, #${CREATIVE_BALL_ID}.${BALL_COLLAPSED_CLASS}::before {
+        #${BGM_BALL_ID}.${BALL_COLLAPSED_CLASS} {
+          background: rgba(35, 25, 52, 0.8);
+          border-color: rgba(196, 181, 253, 0.3);
+          box-shadow:
+            0 6px 16px rgba(0, 0, 0, 0.32),
+            inset 0 0 10px rgba(196, 181, 253, 0.16);
+        }
+        #${BALL_ID}.${BALL_COLLAPSED_CLASS}::before, #${CREATIVE_BALL_ID}.${BALL_COLLAPSED_CLASS}::before, #${BGM_BALL_ID}.${BALL_COLLAPSED_CLASS}::before {
           display: none;
         }
-        #${BALL_ID}.${BALL_COLLAPSED_CLASS}:hover, #${CREATIVE_BALL_ID}.${BALL_COLLAPSED_CLASS}:hover {
+        #${BALL_ID}.${BALL_COLLAPSED_CLASS}:hover, #${CREATIVE_BALL_ID}.${BALL_COLLAPSED_CLASS}:hover, #${BGM_BALL_ID}.${BALL_COLLAPSED_CLASS}:hover {
           transform: none;
           opacity: 0.95;
           background: rgba(25, 42, 54, 0.92);
@@ -1238,20 +1288,23 @@
         #${CREATIVE_BALL_ID}.${BALL_COLLAPSED_CLASS}:hover {
           background: rgba(54, 44, 25, 0.94);
         }
-        #${BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-icon, #${CREATIVE_BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-icon {
+        #${BGM_BALL_ID}.${BALL_COLLAPSED_CLASS}:hover {
+          background: rgba(47, 34, 70, 0.94);
+        }
+        #${BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-icon, #${CREATIVE_BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-icon, #${BGM_BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-icon {
           width: 20px;
           height: 20px;
           transform: translateY(-10px);
           opacity: 0.88;
         }
-        #${BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-icon svg, #${CREATIVE_BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-icon svg {
+        #${BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-icon svg, #${CREATIVE_BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-icon svg, #${BGM_BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-icon svg {
           width: 18px;
           height: 18px;
         }
-        #${BALL_ID}.${BALL_COLLAPSED_CLASS}:hover .pkm-mvuz-ball-icon svg, #${CREATIVE_BALL_ID}.${BALL_COLLAPSED_CLASS}:hover .pkm-mvuz-ball-icon svg {
+        #${BALL_ID}.${BALL_COLLAPSED_CLASS}:hover .pkm-mvuz-ball-icon svg, #${CREATIVE_BALL_ID}.${BALL_COLLAPSED_CLASS}:hover .pkm-mvuz-ball-icon svg, #${BGM_BALL_ID}.${BALL_COLLAPSED_CLASS}:hover .pkm-mvuz-ball-icon svg {
           transform: none;
         }
-        #${BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-fold-btn, #${CREATIVE_BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-fold-btn {
+        #${BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-fold-btn, #${CREATIVE_BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-fold-btn, #${BGM_BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-fold-btn {
           right: 3px;
           bottom: 5px;
           width: 24px;
@@ -1260,10 +1313,10 @@
           background: transparent;
           box-shadow: none;
         }
-        #${BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-fold-close, #${CREATIVE_BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-fold-close {
+        #${BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-fold-close, #${CREATIVE_BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-fold-close, #${BGM_BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-fold-close {
           display: none;
         }
-        #${BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-fold-open, #${CREATIVE_BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-fold-open {
+        #${BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-fold-open, #${CREATIVE_BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-fold-open, #${BGM_BALL_ID}.${BALL_COLLAPSED_CLASS} .pkm-mvuz-ball-fold-open {
           display: block;
         }
         .pkm-mvuz-close-btn {
@@ -1301,7 +1354,7 @@
     }
 
     function injectUi($) {
-      $(`#${BALL_ID}, #${OVERLAY_ID}, #${STYLE_ID}, #${CREATIVE_FAB_ID}, #${CREATIVE_BALL_ID}, #${CREATIVE_OVERLAY_ID}, #${CREATIVE_IFRAME_ID}`).remove();
+      $(`#${BALL_ID}, #${OVERLAY_ID}, #${STYLE_ID}, #${CREATIVE_FAB_ID}, #${CREATIVE_BALL_ID}, #${CREATIVE_OVERLAY_ID}, #${CREATIVE_IFRAME_ID}, #${BGM_BALL_ID}, #${BGM_OVERLAY_ID}, #${BGM_IFRAME_ID}`).remove();
       $('head').append(buildStyleTag());
 
       const ball = $('<div>')
@@ -1451,13 +1504,90 @@
       creativeWrapper.append(creativeIframe, creativeCloseBtn);
       creativeOverlay.append(creativeWrapper);
 
-      $('body').append(ball, overlay, creativeBall, creativeOverlay);
+      // ===== 第三顆球：戰鬥 BGM（與戰鬥引擎共用同一套歌單與播放器） =====
+      const bgmBall = $('<div>')
+        .attr('id', BGM_BALL_ID)
+        .attr('title', '战斗 BGM')
+        .attr('role', 'button')
+        .attr('tabindex', '0')
+        .attr('aria-label', '战斗 BGM')
+        .html(`
+          <span class="pkm-mvuz-ball-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="currentColor">
+              <path d="M9 5.2v9.1a3.2 3.2 0 1 0 1.8 2.9V9.1l7.2-1.8v5.2a3.2 3.2 0 1 0 1.8 2.9V4.2a1 1 0 0 0-1.2-.98L10 4.4A1 1 0 0 0 9 5.2z"></path>
+            </svg>
+          </span>
+          <button class="pkm-mvuz-ball-fold-btn" type="button" title="收起悬浮球" aria-label="收起悬浮球">
+            <svg class="pkm-mvuz-ball-fold-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m15 18-6-6 6-6" />
+            </svg>
+            <svg class="pkm-mvuz-ball-fold-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m9 18 6-6-6-6" />
+            </svg>
+          </button>
+        `);
+      const bgmBallFoldBtn = bgmBall.find('.pkm-mvuz-ball-fold-btn');
+
+      const bgmOverlay = $('<div>')
+        .attr('id', BGM_OVERLAY_ID)
+        .css({
+          position: 'fixed',
+          inset: 0,
+          width: '100vw',
+          height: '100vh',
+          background: 'rgba(0,0,0,0.48)',
+          backdropFilter: 'blur(4px)',
+          pointerEvents: 'auto',
+          display: 'none',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '4px',
+          zIndex: 2147483645,
+          overflow: 'hidden'
+        });
+
+      const bgmWrapper = $('<div>')
+        .css({
+          position: 'relative',
+          width: '96vw',
+          maxWidth: '760px',
+          height: '88vh',
+          maxHeight: '780px',
+          display: 'flex'
+        });
+
+      const bgmCloseBtn = $('<button>')
+        .attr('type', 'button')
+        .attr('title', '关闭战斗歌单')
+        .addClass('pkm-mvuz-close-btn')
+        .html('<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"></path></svg>');
+
+      const bgmIframe = $('<iframe>')
+        .attr('id', BGM_IFRAME_ID)
+        .attr('src', BGM_DOCK_URL)
+        .css({
+          width: '100%',
+          height: '100%',
+          border: 'none',
+          borderRadius: '22px',
+          boxShadow: '0 25px 50px -12px rgba(0,0,0,0.35)',
+          background: 'transparent',
+          overflow: 'hidden'
+        });
+
+      bgmWrapper.append(bgmIframe, bgmCloseBtn);
+      bgmOverlay.append(bgmWrapper);
+
+      $('body').append(ball, overlay, creativeBall, creativeOverlay, bgmBall, bgmOverlay);
       dashboardChrome.iframe = iframe[0] || null;
       dashboardChrome.wrapper = wrapper[0] || null;
       dashboardChrome.overlay = overlay[0] || null;
       creativeChrome.iframe = creativeIframe[0] || null;
       creativeChrome.wrapper = creativeWrapper[0] || null;
       creativeChrome.overlay = creativeOverlay[0] || null;
+      bgmChrome.iframe = bgmIframe[0] || null;
+      bgmChrome.wrapper = bgmWrapper[0] || null;
+      bgmChrome.overlay = bgmOverlay[0] || null;
 
       const setBallCollapsed = (collapsed) => {
         ball.toggleClass(BALL_COLLAPSED_CLASS, collapsed);
@@ -1481,6 +1611,17 @@
         } catch (_) {}
       };
 
+      const setBgmBallCollapsed = (collapsed) => {
+        bgmBall.toggleClass(BALL_COLLAPSED_CLASS, collapsed);
+        bgmBall.attr('title', collapsed ? '战斗 BGM（点击打开，箭头展开）' : '战斗 BGM');
+        bgmBallFoldBtn
+          .attr('title', collapsed ? '展开悬浮球' : '收起悬浮球')
+          .attr('aria-label', collapsed ? '展开悬浮球' : '收起悬浮球');
+        try {
+          ROOT.localStorage?.setItem(BGM_BALL_COLLAPSED_STORAGE_KEY, collapsed ? '1' : '0');
+        } catch (_) {}
+      };
+
       let initialBallCollapsed = true;
       try {
         initialBallCollapsed = ROOT.localStorage?.getItem(BALL_COLLAPSED_STORAGE_KEY) !== '0';
@@ -1492,6 +1633,12 @@
         initialCreativeBallCollapsed = ROOT.localStorage?.getItem(CREATIVE_BALL_COLLAPSED_STORAGE_KEY) !== '0';
       } catch (_) {}
       setCreativeBallCollapsed(initialCreativeBallCollapsed);
+
+      let initialBgmBallCollapsed = true;
+      try {
+        initialBgmBallCollapsed = ROOT.localStorage?.getItem(BGM_BALL_COLLAPSED_STORAGE_KEY) !== '0';
+      } catch (_) {}
+      setBgmBallCollapsed(initialBgmBallCollapsed);
 
       const openOverlay = (afterReady) => {
         overlay.css('display', 'flex');
@@ -1560,6 +1707,16 @@
         creativeOverlay.css('display', 'none');
       };
 
+      const openBgmOverlay = () => {
+        bgmOverlay.css('display', 'flex');
+        try {
+          bgmIframe[0]?.contentWindow?.postMessage({ type: 'pkm-bgm-open', product: PRODUCT }, '*');
+        } catch (_) {}
+      };
+      const hideBgmOverlay = () => {
+        bgmOverlay.css('display', 'none');
+      };
+
       creativeBall.on('click', openCreativeOverlay);
       creativeBallFoldBtn.on('click', (event) => {
         event.preventDefault();
@@ -1571,12 +1728,27 @@
         if (event.target === creativeOverlay[0]) hideCreativeOverlay();
       });
 
+      bgmBall.on('click', openBgmOverlay);
+      bgmBallFoldBtn.on('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        setBgmBallCollapsed(!bgmBall.hasClass(BALL_COLLAPSED_CLASS));
+      });
+      bgmCloseBtn.on('click', hideBgmOverlay);
+      bgmOverlay.on('click', (event) => {
+        if (event.target === bgmOverlay[0]) hideBgmOverlay();
+      });
+
       closeBtn.on('click', hideOverlay);
       overlay.on('click', (event) => {
         if (event.target === overlay[0]) hideOverlay();
       });
       ROOT.jQuery(ROOT.document).on('keydown.pkmMvuz', (event) => {
         if (event.key !== 'Escape') return;
+        if (bgmOverlay.css('display') !== 'none') {
+          hideBgmOverlay();
+          return;
+        }
         if (creativeOverlay.css('display') !== 'none') {
           hideCreativeOverlay();
           return;
@@ -1588,7 +1760,7 @@
     function unload() {
       disposed = true;
       try {
-        ROOT.jQuery?.(`#${BALL_ID}, #${OVERLAY_ID}, #${STYLE_ID}, #${CREATIVE_FAB_ID}, #${CREATIVE_BALL_ID}, #${CREATIVE_OVERLAY_ID}, #${CREATIVE_IFRAME_ID}`).remove();
+        ROOT.jQuery?.(`#${BALL_ID}, #${OVERLAY_ID}, #${STYLE_ID}, #${CREATIVE_FAB_ID}, #${CREATIVE_BALL_ID}, #${CREATIVE_OVERLAY_ID}, #${CREATIVE_IFRAME_ID}, #${BGM_BALL_ID}, #${BGM_OVERLAY_ID}, #${BGM_IFRAME_ID}`).remove();
         ROOT.jQuery?.(ROOT.document).off('keydown.pkmMvuz');
       } catch (_) {}
       dashboardChrome.iframe = null;
@@ -1597,6 +1769,9 @@
       creativeChrome.iframe = null;
       creativeChrome.wrapper = null;
       creativeChrome.overlay = null;
+      bgmChrome.iframe = null;
+      bgmChrome.wrapper = null;
+      bgmChrome.overlay = null;
       cancelTransferSequence();
       scheduler.disposeAll();
       ROOT.removeEventListener?.('message', handleWindowMessage);
@@ -1626,7 +1801,10 @@
         STYLE_ID,
         CREATIVE_BALL_ID,
         CREATIVE_OVERLAY_ID,
-        CREATIVE_IFRAME_ID
+        CREATIVE_IFRAME_ID,
+        BGM_BALL_ID,
+        BGM_OVERLAY_ID,
+        BGM_IFRAME_ID
       },
       clone,
       getPlainObject,

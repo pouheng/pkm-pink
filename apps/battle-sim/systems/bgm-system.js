@@ -32,6 +32,61 @@ function getBgmBasePath() {
     return './';
 }
 
+const BGM_IS_DOCK_WINDOW = typeof window !== 'undefined' && window.PKM_BGM_DOCK === true;
+const BGM_DOCK_HEARTBEAT_KEY = 'pkm-bgm-dock-ready-v1';
+const BGM_SYNC_CHANNEL = 'pkm-pink-bgm-sync-v1';
+const BGM_INSTANCE_ID = `bgm-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
+function getBgmSyncStorage() {
+    try {
+        return typeof localStorage !== 'undefined' ? localStorage : null;
+    } catch (_) {
+        return null;
+    }
+}
+
+function isBgmDockAlive() {
+    const storage = getBgmSyncStorage();
+    if (!storage) return false;
+    try {
+        const raw = storage.getItem(BGM_DOCK_HEARTBEAT_KEY);
+        if (!raw) return false;
+        let at = Number(raw);
+        if (!Number.isFinite(at)) {
+            const parsed = JSON.parse(raw);
+            at = Number(parsed && parsed.at);
+        }
+        return Number.isFinite(at) && at > 0 && Date.now() - at < 10000;
+    } catch (_) {
+        return false;
+    }
+}
+
+function captureBgmSyncFields(player) {
+    return {
+        autoMode: player.autoMode,
+        manualKey: player.manualKey,
+        autoSelection: player.autoSelection,
+        victoryPlaying: player.victoryPlaying,
+        _lastThemeTrack: player._lastThemeTrack,
+        defaultVolume: player.defaultVolume
+    };
+}
+
+function applyBgmSyncFields(player, fields) {
+    if (!fields || typeof fields !== 'object') return;
+    if (typeof fields.autoMode === 'boolean') player.autoMode = fields.autoMode;
+    if (fields.manualKey !== undefined) player.manualKey = fields.manualKey;
+    if (fields.autoSelection !== undefined) player.autoSelection = fields.autoSelection;
+    if (typeof fields.victoryPlaying === 'boolean') player.victoryPlaying = fields.victoryPlaying;
+    if (fields._lastThemeTrack !== undefined) player._lastThemeTrack = fields._lastThemeTrack;
+    if (fields.defaultVolume !== undefined && Number.isFinite(Number(fields.defaultVolume))) {
+        player.defaultVolume = Math.max(0, Math.min(1, Number(fields.defaultVolume)));
+    }
+}
+
+let BgmSync = null;
+
 // 歌单目录（顺序即歌单显示顺序，也是上一首/下一首的顺序）
 // 所有音频已统一做响度平衡（约 -16 LUFS / TP <= -1.5 dBTP）。
 const BGM_TRACK_LIST = [
@@ -106,6 +161,24 @@ const BGM_TRACK_LIST = [
         group: 'opponent',
         groupLabel: '对手主题',
         accent: '#a78bfa'
+    },
+    {
+        key: 'GYM_LEADER_SWSH',
+        filename: 'opp_gym_leader_swsh.mp3',
+        title: '伽勒尔道馆馆主 · 道馆战',
+        subtitle: 'Gym Leader Battle (SwSh)',
+        group: 'opponent',
+        groupLabel: '对手主题',
+        accent: '#f472b6'
+    },
+    {
+        key: 'LANCE_BW2',
+        filename: 'opp_lance_bw2.mp3',
+        title: '阿渡 · 黑2白2冠军战',
+        subtitle: 'Champion Lance (B2W2)',
+        group: 'opponent',
+        groupLabel: '对手主题',
+        accent: '#ef4444'
     },
     {
         key: 'MARNIE',
@@ -345,11 +418,11 @@ const OPPONENT_THEMES = [
     { tracks: ['NEMONA'], tierTracks: { 4: ['NEMONA_FINAL'] }, title: '妮莫 · 三皇战', tierTitles: { 4: '妮莫 · 最终对战' }, aliases: ['nemona', '妮莫', 'ネモ'] },
     { track: 'KIERAN', title: '乌栗 · 蓝之圆盘', aliases: ['kieran', '乌栗', '烏栗'] },
     { track: 'N_BW', title: 'N · 合众宿敌战', aliases: ['n', 'natural harmonia gropius', 'harmonia', 'n·哈尔摩尼亚', 'n·哈爾摩尼亞'] },
-    { track: 'TIER_4', title: '阿渡 · 龙之冠军', aliases: ['lance', '阿渡', 'wataru'] },
+    { track: 'LANCE_BW2', title: '阿渡 · 龙之冠军', aliases: ['lance', '阿渡', 'wataru'] },
     { tracks: ['DIANTHA'], title: '卡露妮 · 冠军战', aliases: ['diantha', '卡露妮', '卡露乃', 'carnet'] },
     { track: 'TIER_4', title: '艾莉丝 · 三皇战', aliases: ['iris', '艾莉丝', '艾莉絲', '爱丽丝', '愛麗絲'] },
     { tracks: ['LUSAMINE'], title: '露莎米奈 · 理事长战', aliases: ['lusamine', '露莎米奈', '露莎米那', '露莎米恩', '卢莎米奈', 'ルザミーネ'] },
-    { track: 'TIER_4', title: '奇巴纳 · 塔顶守关', aliases: ['raihan', '奇巴纳', '奇巴納', 'kibana'] },
+    { track: 'GYM_LEADER_SWSH', title: '奇巴纳 · 伽勒尔道馆战', aliases: ['raihan', '奇巴纳', '奇巴納', 'kibana'] },
     { track: 'TIER_4', title: '梨花 · 四天王战', aliases: ['karen', '梨花'] },
     { track: 'TIER_4', title: '小光 · 神奥冠军', aliases: ['dawn', '小光', 'ヒカリ'] },
     { track: 'TIER_4', title: '瑟蕾娜 · 卡洛斯冠军', aliases: ['serena', '瑟蕾娜', '莎莉娜', 'セレナ'] },
@@ -360,9 +433,18 @@ const OPPONENT_THEMES = [
     { track: 'TIER_3_MAIN', title: '莉佳 · 馆主战', aliases: ['erika', '莉佳', '艾莉嘉', 'エリカ'] },
     { track: 'IONO', title: '奇树 · 馆主战', aliases: ['iono', '奇树', '奇樹', 'ナンジャモ'] },
     { track: 'TIER_3_MAIN', title: '霍米加 · 馆主战', aliases: ['roxie', 'homika', '霍米加', '霍米卡', 'ホミカ'] },
-    { track: 'TIER_3_MAIN', title: '露璃娜 · 馆主战', aliases: ['nessa', '露璃娜', 'ルリナ'] },
+    { track: 'GYM_LEADER_SWSH', title: '露璃娜 · 伽勒尔道馆战', aliases: ['nessa', '露璃娜', 'ルリナ'] },
     { tracks: ['MARNIE'], tierTracks: { 4: ['MARNIE_FINAL'] }, title: '玛俐 · 馆主战', tierTitles: { 4: '玛俐 · 最终决战' }, aliases: ['marnie', '玛俐', '瑪俐', '真俐', 'マリィ'] },
-    { track: 'TIER_3_MAIN', title: '彩豆 · 馆主战', aliases: ['bea', 'saito', '彩豆', 'サイトウ'] },
+    { track: 'GYM_LEADER_SWSH', title: '彩豆 · 伽勒尔道馆战', aliases: ['bea', 'saito', '彩豆', 'サイトウ'] },
+    { track: 'GYM_LEADER_SWSH', title: '亚洛 · 伽勒尔道馆战', aliases: ['milo', '亚洛', '亞洛', 'ヤロー'] },
+    { track: 'GYM_LEADER_SWSH', title: '卡芜 · 伽勒尔道馆战', aliases: ['kabu', '卡芜', '卡蕪', 'カブ'] },
+    { track: 'GYM_LEADER_SWSH', title: '欧尼奥 · 伽勒尔道馆战', aliases: ['allister', '欧尼奥', '歐尼奧', 'オニオン'] },
+    { track: 'GYM_LEADER_SWSH', title: '波普菈 · 伽勒尔道馆战', aliases: ['opal', '波普菈', 'ポプラ'] },
+    { track: 'GYM_LEADER_SWSH', title: '玛瓜 · 伽勒尔道馆战', aliases: ['gordie', '玛瓜', '瑪瓜', 'マクワ'] },
+    { track: 'GYM_LEADER_SWSH', title: '美蓉 · 伽勒尔道馆战', aliases: ['melony', '美蓉', 'メロン'] },
+    { track: 'GYM_LEADER_SWSH', title: '聂梓 · 伽勒尔道馆战', aliases: ['piers', '聂梓', '聶梓', 'ネズ'] },
+    { track: 'GYM_LEADER_SWSH', title: '克拉拉 · 伽勒尔道馆战', aliases: ['klara', '克拉拉', 'クララ'] },
+    { track: 'GYM_LEADER_SWSH', title: '赛宝利 · 伽勒尔道馆战', aliases: ['avery', '赛宝利', '賽寶利', 'セイボリー'] },
     { track: 'TIER_3_MAIN', title: '风露 · 馆主战', aliases: ['skyla', '风露', '風露', 'フウロ'] },
     { track: 'TIER_3_MAIN', title: '阿塞萝拉 · 馆主战', aliases: ['acerola', '阿塞萝拉', '阿塞蘿拉', 'アセロラ'] },
     { track: 'BLUEBERRY_ELITE_FOUR', title: '蓝莓四天王 · 决战', aliases: ['blueberry elite four', 'blueberryelitefour', '蓝莓四天王', '藍莓四天王'] },
@@ -748,6 +830,7 @@ const BgmPlayer = {
     },
 
     isPlaying() {
+        if (BgmSync && BgmSync.enabled && BgmSync.state) return Boolean(BgmSync.state.playing);
         return Boolean(this.currentAudio && !this.currentAudio.paused && !this.paused);
     },
 
@@ -914,6 +997,14 @@ const BgmPlayer = {
     },
 
     getState() {
+        if (BgmSync && BgmSync.enabled && BgmSync.state) {
+            const state = BgmSync.state;
+            return {
+                ...state,
+                currentTrack: getTrackMeta(state.currentKey) || state.currentTrack || null,
+                mode: state.autoMode ? 'auto' : 'manual'
+            };
+        }
         return {
             currentKey: this.currentKey,
             currentTrack: getTrackMeta(this.currentKey),
@@ -924,11 +1015,13 @@ const BgmPlayer = {
             manualKey: this.manualKey,
             autoSelection: this.autoSelection,
             victoryPlaying: this.victoryPlaying,
-            autoplayBlocked: this.autoplayBlocked
+            autoplayBlocked: this.autoplayBlocked,
+            volume: this.defaultVolume
         };
     },
 
     _notify() {
+        if (BgmSync) BgmSync.onLocalStateChange(this);
         if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') return;
         try {
             const detail = this.getState();
@@ -942,6 +1035,263 @@ const BgmPlayer = {
         } catch (_) {}
     }
 };
+
+// ============================================
+// 悬浮窗与战斗引擎共用的 BGM 同步桥
+// ============================================
+
+const BGM_PROXY_ACTIONS = [
+    'play', 'stop', 'crossFade', 'pause', 'resume', 'togglePause',
+    'selectTrack', 'previousTrack', 'nextTrack', 'setAutoMode', 'setVolume', 'setAutoSelection'
+];
+const BGM_SYNC_AVAILABLE = !BGM_IS_DOCK_WINDOW
+    && typeof BroadcastChannel === 'function'
+    && Boolean(getBgmSyncStorage());
+
+if (BGM_SYNC_AVAILABLE) {
+    BGM_PROXY_ACTIONS.forEach((action) => {
+        const original = BgmPlayer[action];
+        if (typeof original !== 'function') return;
+        BgmPlayer[`_orig_${action}`] = original;
+        BgmPlayer[action] = function (...args) {
+            if (BgmSync && BgmSync.enabled) return BgmSync.dispatch(action, args, this);
+            return original.apply(this, args);
+        };
+    });
+}
+
+BgmSync = {
+    enabled: false,
+    channel: null,
+    state: null,
+    applying: false,
+    seq: 0,
+    issuedCommand: false,
+    heartbeatTimer: null,
+
+    init() {
+        if (BGM_IS_DOCK_WINDOW) {
+            const mark = () => {
+                const storage = getBgmSyncStorage();
+                if (!storage) return;
+                try {
+                    storage.setItem(BGM_DOCK_HEARTBEAT_KEY, JSON.stringify({ at: Date.now(), id: BGM_INSTANCE_ID }));
+                } catch (_) {}
+            };
+            mark();
+            try {
+                this.heartbeatTimer = setInterval(mark, 2000);
+            } catch (_) {}
+            if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+                window.addEventListener('pagehide', () => {
+                    try { clearInterval(this.heartbeatTimer); } catch (_) {}
+                    const storage = getBgmSyncStorage();
+                    if (!storage) return;
+                    try {
+                        const raw = storage.getItem(BGM_DOCK_HEARTBEAT_KEY);
+                        const parsed = raw ? JSON.parse(raw) : null;
+                        if (!parsed || parsed.id === BGM_INSTANCE_ID) storage.removeItem(BGM_DOCK_HEARTBEAT_KEY);
+                    } catch (_) {
+                        try { storage.removeItem(BGM_DOCK_HEARTBEAT_KEY); } catch (_) {}
+                    }
+                });
+            }
+            if (typeof BroadcastChannel === 'function') {
+                this.channel = new BroadcastChannel(BGM_SYNC_CHANNEL);
+                this.channel.onmessage = (event) => this.onDockMessage(event && event.data);
+            }
+            return;
+        }
+        if (!BGM_SYNC_AVAILABLE) return;
+        if (isBgmDockAlive()) {
+            this.enable();
+            return;
+        }
+        if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+            window.addEventListener('storage', (event) => {
+                if (!event || event.key !== BGM_DOCK_HEARTBEAT_KEY) return;
+                if (!this.enabled && isBgmDockAlive()) this.enable();
+            });
+        }
+    },
+
+    enable() {
+        if (this.enabled) return;
+        const previousState = BgmPlayer.getState();
+        const previousLoop = BgmPlayer.loop;
+        this.enabled = true;
+        this.channel = new BroadcastChannel(BGM_SYNC_CHANNEL);
+        this.channel.onmessage = (event) => this.onBattleMessage(event && event.data);
+        if (BgmPlayer.currentAudio) {
+            BgmPlayer._cancelFade(BgmPlayer.currentAudio);
+            BgmPlayer._disposeCurrentAudio(0);
+        }
+        BgmPlayer.paused = false;
+        if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+            const stopOnLeave = () => this.stopForBattleLeave();
+            window.addEventListener('pagehide', stopOnLeave);
+            window.addEventListener('beforeunload', stopOnLeave);
+        }
+        try {
+            this.channel.postMessage({ type: 'bgm-state-request', senderId: BGM_INSTANCE_ID });
+            if (previousState && previousState.currentKey) {
+                this.issuedCommand = true;
+                this.channel.postMessage({
+                    type: 'bgm-command',
+                    senderId: BGM_INSTANCE_ID,
+                    action: 'play',
+                    args: [previousState.currentKey, previousLoop, 0, { force: true, restart: true }],
+                    sync: captureBgmSyncFields(BgmPlayer)
+                });
+            }
+        } catch (_) {}
+    },
+
+    sendState() {
+        if (!this.channel) return;
+        try {
+            this.channel.postMessage({
+                type: 'bgm-state',
+                senderId: BGM_INSTANCE_ID,
+                state: BgmPlayer.getState()
+            });
+        } catch (_) {}
+    },
+
+    onLocalStateChange(player) {
+        if (!this.channel) return;
+        if (BGM_IS_DOCK_WINDOW) {
+            this.sendState();
+            return;
+        }
+        if (!this.enabled || this.applying) return;
+        try {
+            this.channel.postMessage({
+                type: 'bgm-sync-fields',
+                senderId: BGM_INSTANCE_ID,
+                sync: captureBgmSyncFields(player)
+            });
+        } catch (_) {}
+    },
+
+    onDockMessage(msg) {
+        if (!msg || msg.senderId === BGM_INSTANCE_ID) return;
+        if (msg.type === 'bgm-command') {
+            const action = String(msg.action || '');
+            const args = Array.isArray(msg.args) ? msg.args : [];
+            applyBgmSyncFields(BgmPlayer, msg.sync);
+            if (action === 'setAutoMode' && args[0] !== false && msg.battleAutoSelection && msg.battleAutoSelection.key) {
+                BgmPlayer.autoMode = true;
+                BgmPlayer.manualKey = null;
+                BgmPlayer.victoryPlaying = false;
+                BgmPlayer.autoSelection = msg.battleAutoSelection;
+                if (msg.bgmDisabled) {
+                    BgmPlayer._disposeCurrentAudio(200);
+                    BgmPlayer._notify();
+                    return;
+                }
+                BgmPlayer.play(msg.battleAutoSelection.key, true, 400);
+                BgmPlayer._notify();
+                return;
+            }
+            const fn = BgmPlayer[action];
+            if (typeof fn === 'function') fn.apply(BgmPlayer, args);
+            return;
+        }
+        if (msg.type === 'bgm-sync-fields') {
+            applyBgmSyncFields(BgmPlayer, msg.sync);
+            BgmPlayer._notify();
+            return;
+        }
+        if (msg.type === 'bgm-state-request') {
+            this.sendState();
+        }
+    },
+
+    onBattleMessage(msg) {
+        if (!msg || msg.senderId === BGM_INSTANCE_ID) return;
+        if (msg.type !== 'bgm-state' || !msg.state) return;
+        this.state = msg.state;
+        const state = this.state;
+        this.applying = true;
+        try {
+            BgmPlayer.currentKey = state.currentKey || null;
+            BgmPlayer.autoMode = state.autoMode !== false;
+            BgmPlayer.manualKey = state.manualKey || null;
+            BgmPlayer.autoSelection = state.autoSelection || null;
+            BgmPlayer.victoryPlaying = state.victoryPlaying === true;
+            BgmPlayer.paused = Boolean(state.paused);
+            BgmPlayer.autoplayBlocked = Boolean(state.autoplayBlocked);
+            if (state.volume !== undefined && Number.isFinite(Number(state.volume))) {
+                BgmPlayer.defaultVolume = Math.max(0, Math.min(1, Number(state.volume)));
+            }
+            BgmPlayer._notify();
+        } finally {
+            this.applying = false;
+        }
+    },
+
+    dispatch(action, args, player) {
+        const list = Array.isArray(args) ? args : [];
+        const gameSettings = typeof window !== 'undefined' ? window.GAME_SETTINGS : null;
+        const bgmDisabled = Boolean(gameSettings && !gameSettings.enableBGM);
+        if (action === 'play') {
+            const options = list[3] || {};
+            if (options.force !== true && bgmDisabled) return false;
+        }
+        if (action === 'crossFade' && bgmDisabled) return false;
+        const message = {
+            type: 'bgm-command',
+            requestId: `bgm-cmd-${++this.seq}`,
+            senderId: BGM_INSTANCE_ID,
+            action,
+            args: list,
+            sync: captureBgmSyncFields(player),
+            bgmDisabled
+        };
+        if (action === 'setAutoMode' && list[0] !== false) {
+            const battleObj = getBattleObject();
+            if (battleObj) {
+                const wasCrisis = Boolean(player.autoSelection && player.autoSelection.isCrisis);
+                const selection = (!player.autoSelection || player.autoSelection.victory || wasCrisis)
+                    ? resolveBattleSelection(battleObj, {
+                        isCrisis: wasCrisis,
+                        previousTrack: player._lastThemeTrack
+                    })
+                    : player.autoSelection;
+                if (selection && selection.key) message.battleAutoSelection = selection;
+            }
+        }
+        this.issuedCommand = true;
+        try {
+            this.channel.postMessage(message);
+            return true;
+        } catch (_) {
+            return false;
+        }
+    },
+
+    stopForBattleLeave() {
+        if (!this.enabled || !this.channel) return;
+        if (this.issuedCommand) {
+            try {
+                this.channel.postMessage({
+                    type: 'bgm-command',
+                    senderId: BGM_INSTANCE_ID,
+                    action: 'stop',
+                    args: [0],
+                    sync: captureBgmSyncFields(BgmPlayer)
+                });
+            } catch (_) {}
+        }
+        this.enabled = false;
+        this.state = null;
+    }
+};
+
+if (BGM_SYNC_AVAILABLE || BGM_IS_DOCK_WINDOW) {
+    BgmSync.init();
+}
 
 // ============================================
 // BGM 选择逻辑
