@@ -1063,18 +1063,21 @@ test('IV chips distinguish natural 31 from bottle-cap trained IVs and keep origi
   assert.ok(html.includes('天生 31（原始滿值）'));
   assert.ok(html.includes('王冠特訓（顯示原始天賦）'));
   assert.equal((html.match(/pkm-bag-iv-chip trained/g) || []).length, 2, 'two stats were hypertrained');
-  assert.ok(html.includes('pkm-bag-iv-badge trained">王冠') || html.includes('pkm-bag-iv-badge trained">王冠</span>'));
+  assert.ok(html.includes('pkm-bag-iv-badge trained') === false, 'trained IV uses a crown icon instead of a text badge');
+  assert.equal((html.match(/pkm-bag-iv-chip max/g) || []).length, 4, 'four stats stay natural max');
+  assert.ok(html.includes('pkm-bag-iv-mark trained'));
+  assert.ok(html.includes('<svg viewBox="0 0 16 12"'));
   assert.ok(html.includes('天賦 15'));
   assert.ok(html.includes('天賦 20'));
-  assert.ok(html.includes('pkm-bag-iv-chip max'));
-  assert.ok(html.includes('★ 天生'));
+  assert.ok(html.includes('pkm-bag-iv-mark natural'));
+  assert.ok(html.includes('★'));
   assert.ok(!html.includes('待結算變更'), 'just viewing the training panel does not dirty the draft');
 
   h.click(h.buttonTarget('data-train-mon', 'party|slot2'));
   const naturalHtml = h.html;
   assert.ok(!naturalHtml.includes('pkm-bag-iv-chip trained'), 'all-natural 6V uses only natural styling');
   assert.ok(!naturalHtml.includes('天賦 '));
-  assert.equal((naturalHtml.match(/pkm-bag-iv-badge natural/g) || []).length, 6);
+  assert.equal((naturalHtml.match(/pkm-bag-iv-chip max/g) || []).length, 6);
   assert.ok(!naturalHtml.includes('待結算變更'));
 
   const capHarness = createBagHarness({
@@ -1094,7 +1097,8 @@ test('IV chips distinguish natural 31 from bottle-cap trained IVs and keep origi
   assert.ok(!capHarness.html.includes('pkm-bag-iv-chip trained'));
   capHarness.click(capHarness.buttonTarget('data-bottle-cap', 'hp'));
   assert.ok(capHarness.html.includes('pkm-bag-iv-chip trained'));
-  assert.ok(capHarness.html.includes('pkm-bag-iv-badge trained'));
+  assert.ok(capHarness.html.includes('pkm-bag-iv-mark trained'));
+  assert.ok(capHarness.html.includes('<svg viewBox="0 0 16 12"'));
   assert.ok(capHarness.html.includes('天賦 12'));
   await capHarness.settleAndWait();
   assert.deepEqual(plain(capHarness.actions[0].payload.partySlots[0].stats_meta.naturalIvs), {

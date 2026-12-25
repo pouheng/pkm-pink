@@ -17,6 +17,7 @@
     ];
     var WONDER_TRADE_COOLDOWN_MS = 5 * 60 * 1000;
     var WONDER_TRADE_FX_MS = 3600;
+    var IV_CROWN_ICON = '<svg viewBox="0 0 16 12" aria-hidden="true" focusable="false"><path d="M1.5 10.2 2.7 3.4l3 2.6L8 1.4l2.3 4.6 3-2.6 1.2 6.8z" fill="currentColor"/></svg>';
     var WONDER_TRADE_STORAGE_KEY = 'pkm.mvuz.wonderTradeCooldownUntil';
     // 只允許一般形態與地區形態；超極巨化、Mega、原始回歸、換屬性道具形態等特殊形態不進奇蹟交換池。
     var WONDER_TRADE_ALLOWED_FORMES = {
@@ -2069,8 +2070,8 @@
                     '<span class="pkm-bag-iv-stat">' + STAT_LABELS[stat] + '</span>' +
                     '<span class="pkm-bag-iv-value"><b>' + iv + '</b>' +
                     (naturalMax
-                        ? '<span class="pkm-bag-iv-badge natural">★ 天生</span>'
-                        : (trained ? '<span class="pkm-bag-iv-badge trained">王冠</span>' : '')) +
+                        ? '<span class="pkm-bag-iv-mark natural">★</span>'
+                        : (trained ? '<span class="pkm-bag-iv-mark trained">' + IV_CROWN_ICON + '</span>' : '')) +
                     '</span>' +
                     (trained ? '<span class="pkm-bag-iv-origin">天賦 ' + naturalIv + '</span>' : '') +
                     (canCap ? '<button type="button" class="pkm-bag-mini-btn" data-bottle-cap="' + stat + '">王冠→31</button>' : '') +
@@ -2109,10 +2110,10 @@
                 '</div>' +
                 '<div class="pkm-bag-card">' +
                 '<h4>極限特訓 · 個體值 IVs</h4>' +
-                '<p>銀色王冠可把一項個體值提升到 31；金色王冠一次把全部六項提升到 31。金色「★ 天生」代表原始就滿值的個體；藍色「王冠」代表後天極限特訓補上的 31，下方會保留並顯示原本的天賦數值。</p>' +
+                '<p>銀色王冠可把一項個體值提升到 31；金色王冠一次把全部六項提升到 31。金色 ★ 代表原始就滿值的個體；藍色皇冠符號代表後天極限特訓補上的 31，下方會保留並顯示原本的天賦數值。</p>' +
                 '<div class="pkm-bag-iv-legend">' +
-                '<span class="natural"><i></i>天生 31（原始滿值）</span>' +
-                '<span class="trained"><i></i>王冠特訓（顯示原始天賦）</span>' +
+                '<span class="natural"><em class="pkm-bag-iv-mark natural">★</em>天生 31（原始滿值）</span>' +
+                '<span class="trained"><em class="pkm-bag-iv-mark trained">' + IV_CROWN_ICON + '</em>王冠特訓（顯示原始天賦）</span>' +
                 '</div>' +
                 '<div class="pkm-bag-iv-grid">' + ivHtml + '</div>' +
                 '<button type="button" class="pkm-bag-btn" data-gold-cap="1"' + (bagCount('goldbottlecap') > 0 ? '' : ' disabled') + '>' +
