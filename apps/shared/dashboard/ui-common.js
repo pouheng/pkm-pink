@@ -45,6 +45,7 @@ ${(bodyLines || []).filter(Boolean).join('\n')}`;
             error: '#ff7675',
             info: '#74b9ff'
         };
+        document.querySelectorAll('.mpm-notification').forEach((el) => el.remove());
         const notif = document.createElement('div');
         notif.className = 'mpm-notification';
         notif.style.cssText = `
@@ -57,7 +58,10 @@ ${(bodyLines || []).filter(Boolean).join('\n')}`;
             padding: 12px 24px;
             border-radius: 8px;
             font-weight: 600;
-            z-index: 10001;
+            z-index: 1000000;
+            max-width: min(92vw, 560px);
+            text-align: center;
+            pointer-events: none;
             animation: mpmNotifIn 0.3s ease;
         `;
         notif.textContent = message;

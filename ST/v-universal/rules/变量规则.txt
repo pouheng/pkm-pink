@@ -87,7 +87,7 @@
 
 货币与战术背包
 - `/pkm/player/credits` 为 C 点（可买一般道具与培育用品），`/pkm/player/bp` 为 BP（可兑换神奇糖果、皇冠、特性胶囊/膏药、薄荷、PP 提升等特殊道具）。剧情奖励/消费可用 `replace` 或 `delta`。
-- 背包道具存于 `/pkm/bag/items/<itemId>`，值为正整数数量；id 使用 `pkm-common/bag-catalog.js` 的英文小写 id（如 `leftovers`、`hpup`、`bottlecap`、`goldbottlecap`、`abilitycapsule`、`adamantmint`、`rarecandy`）。剧情可透过 `<UpdateVariable>` 给予或消耗道具：获得用 `replace` 写最终数量或 `delta` 加数量，消耗用 `replace` 减少或 `delta` 减数量；商店购买则走战术背包介面结算。
+- 背包道具存于 `/pkm/bag/items/<itemId>`，值为正整数数量；id 使用 `pkm-common/bag-catalog.js` 的英文小写 id（如 `leftovers`、`hpup`、`bottlecap`、`goldbottlecap`、`abilitycapsule`、`adamantmint`、`rarecandy`；超级石与 Z 纯晶同样收录，例如 `garchompite` 烈咬陆鲨进化石、`garchompitez`、`charizarditex`、`firiumz`，请使用官方英文名转小写去符号后的完整 id，不要自行缩写成 `garchompit`）。剧情可透过 `<UpdateVariable>` 给予或消耗道具：获得用 `replace` 写最终数量或 `delta` 加数量，消耗用 `replace` 减少或 `delta` 减数量；商店购买则走战术背包介面结算。
 - 神奇糖果：`/pkm/bag/items/rarecandy`，可在对战塔补给柜台以 25 BP 兑换，也能作为探索、活动、委托、NPC 赠礼或强敌奖励的剧情奖励，每次用 `delta` 加 1。玩家持有后可在战术背包「培育 / 极限特训」页使用，每颗让所选宝可梦提升 1 级（最高 Lv.100），结算时会一并写入等级与消耗数量；升级后依一般规则检查新招式与进化。
 - 腳踏車：`/pkm/bag/items/bicycle`（别名 `bike`、`bicycle`、`腳踏車`、`自行車`），屬於不販售的關鍵道具；劇情讓玩家獲得腳踏車時 `replace` 為 `1`。取得引導：玩家尚未持有而提到想騎車或想節省移動時間時，依所在地點安排合理途徑（腳踏車行、商人、NPC 贈禮、委託報酬或活動獎勵），不要無鋪墊直接發放；玩家真的取得後再寫變數，並提醒可在移動確認的下拉選單查看「腳踏車」與預估時間。大地圖移動時預設由系統自動判定徒步／腳踏車／飛翔／交通，玩家也可在確認時從下拉選單改選徒步／騎乘寶可夢／飛翔／腳踏車（持有時）／大眾運輸；上車站、下車站與路線會寫入酒館輸入，並依移動方式、距離、步行接駁與候車時間計算預估花費時間。系統自動演算時會比較所有可用移動方式的預估花費時間，選擇耗時最短者。騎乘寶可夢需為未瀕死、身高 1 公尺以上或體重 30 公斤以上的寶可夢（飄飄球等特例除外），由隊伍順序第一隻符合者擔任。
 - 六项努力值：`/pkm/party/slots/<i>/stats_meta/evs/<hp|atk|def|spa|spd|spe>`；薄荷改 `nature`、胶囊/膏药改 `ability`、王冠改 `stats_meta/ivs`，通常由战术背包界面完成并一次结算。

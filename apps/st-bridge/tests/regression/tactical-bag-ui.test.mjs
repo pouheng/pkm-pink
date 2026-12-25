@@ -321,6 +321,44 @@ test('shop stops purchases at the 999 bag stack limit', async () => {
   assert.deepEqual(payload.bagItems, { leftovers: 999, hpup: 1 });
 });
 
+test('dialogue-obtained mega stone with legacy garchompit key can be equipped and settled', async () => {
+  const h = createBagHarness({
+    db: makeTestDb({
+      party: { 1: makeTestPokemon('Garchomp', 1) },
+      items: { garchompit: 1 }
+    })
+  });
+  h.open();
+  const def = h.context.PKM_BAG_CATALOG.getItem('garchompit');
+  assert.equal(def.id, 'garchompite');
+  assert.ok(h.html.includes(def.cn), 'bag shows the canonical Chinese name');
+  assert.ok(h.html.includes('data-bag-item="garchompite"'), 'legacy bag key normalizes to catalog id');
+
+  h.click(h.bagItemTarget('garchompite'));
+  h.click(h.monCardTarget('party', 'slot1'));
+  assert.equal(h.lastNotice().type, 'success');
+  assert.ok(h.lastNotice().message.includes(def.cn));
+  assert.ok(!h.lastNotice().message.includes('找不到這個道具'));
+  assert.ok(h.html.includes('待結算變更'));
+
+  await h.settleAndWait();
+  assert.equal(h.actions.length, 1);
+  const payload = h.actions[0].payload;
+  assert.equal(payload.partySlots[0].item, 'Garchompite');
+  assert.deepEqual(payload.bagItems, {});
+});
+
+test('bag notifications layer above the tactical bag overlay', () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+  const uiSource = readFileSync(path.resolve(root, 'shared/dashboard/ui-common.js'), 'utf8');
+  const cssSource = readFileSync(path.resolve(root, 'shared/dashboard/bag-manager.css'), 'utf8');
+  const notifZ = Number((uiSource.match(/notif\.className\s*=\s*['"]mpm-notification['"][\s\S]*?z-index:\s*(\d+)/) || [])[1]);
+  const overlayZ = Number((cssSource.match(/\.pkm-bag-overlay\s*\{[\s\S]*?z-index:\s*(\d+)/) || [])[1]);
+  assert.ok(Number.isFinite(notifZ) && Number.isFinite(overlayZ));
+  assert.ok(notifZ > overlayZ, `notification z-index ${notifZ} must exceed overlay z-index ${overlayZ}`);
+  assert.ok(uiSource.includes("document.querySelectorAll('.mpm-notification').forEach((el) => el.remove())"));
+});
+
 test('inventory drag equips, swaps held items and unequips into the bag', async () => {
   const h = createBagHarness({
     db: makeTestDb({

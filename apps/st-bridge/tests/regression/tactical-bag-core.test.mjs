@@ -390,7 +390,7 @@ test('bag catalog keeps item lookups unique and maps Chinese aliases correctly',
   assert.ok(catalog);
 
   const items = Object.values(catalog.ITEMS);
-  assert.equal(items.length, 213);
+  assert.equal(items.length, 368);
   const lookup = new Map();
   for (const item of items) {
     assert.equal(item.id, item.id.toLowerCase());
@@ -421,6 +421,22 @@ test('bag catalog keeps item lookups unique and maps Chinese aliases correctly',
   assert.equal(catalog.normalizeItemId(' leftovers '), 'leftovers');
   assert.equal(catalog.normalizeItemId('不存在'), '不存在');
   assert.equal(catalog.getItem('不存在'), null);
+
+  for (const name of ['Garchompite', 'Garchompite Z', 'Charizardite X', 'Lucarionite Z', 'Firium Z', 'Ultranecrozium Z', 'Ghost Memory', 'Hearthflame Mask']) {
+    const item = catalog.getItem(name);
+    assert.ok(item, `catalog recognizes ${name}`);
+    assert.equal(item.category, 'held');
+    assert.equal(item.price, null, `${name} is not sold in C shops`);
+  }
+  assert.equal(catalog.getItem('Rusted Sword').id, 'rustedsword');
+  assert.equal(catalog.getItem('garchompit').id, 'garchompite', 'legacy shortened mega stone key resolves');
+  assert.equal(catalog.getItem('garchompitez').id, 'garchompitez');
+  assert.equal(catalog.getItem('烈咬陆鲨进化石').id, 'garchompite');
+  assert.equal(catalog.normalizeItemId('garchompit'), 'garchompite');
+  assert.deepEqual(
+    plain(core.normalizeBagItems({ items: { garchompit: 1, Garchompite: 2 } })),
+    { items: { garchompite: 3 } }
+  );
 });
 
 test('rare candy and bicycle acquisition guidance stay in ST rules and planning prompts', async () => {

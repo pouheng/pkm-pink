@@ -2539,6 +2539,1990 @@
     "bpPrice": null,
     "bpOnly": false,
     "desc": "力量系列携带道具（培育用）。"
+  },
+  "abomasite": {
+    "id": "abomasite",
+    "name": "Abomasite",
+    "cn": "暴雪王进化石",
+    "category": "held",
+    "icon": "abomasite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "暴雪王专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "abomasit"
+    ]
+  },
+  "absolite": {
+    "id": "absolite",
+    "name": "Absolite",
+    "cn": "阿勃梭鲁进化石",
+    "category": "held",
+    "icon": "absolite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "阿勃梭鲁专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "absolit"
+    ]
+  },
+  "absolitez": {
+    "id": "absolitez",
+    "name": "Absolite Z",
+    "cn": "阿勃梭鲁进化石Z",
+    "category": "held",
+    "icon": "absolite-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "阿勃梭鲁专属的超级石，携带后可进行 Mega 进化（Z 形态）。",
+    "aliases": [
+      "absolitz"
+    ]
+  },
+  "adamantcrystal": {
+    "id": "adamantcrystal",
+    "name": "Adamant Crystal",
+    "cn": "金刚宝玉",
+    "category": "held",
+    "icon": "adamant-crystal",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "特殊携带道具（Adamant Crystal）。"
+  },
+  "aerodactylite": {
+    "id": "aerodactylite",
+    "name": "Aerodactylite",
+    "cn": "化石翼龙进化石",
+    "category": "held",
+    "icon": "aerodactylite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "化石翼龙专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "aerodactylit"
+    ]
+  },
+  "aggronite": {
+    "id": "aggronite",
+    "name": "Aggronite",
+    "cn": "波士可多拉进化石",
+    "category": "held",
+    "icon": "aggronite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "波士可多拉专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "aggronit"
+    ]
+  },
+  "alakazite": {
+    "id": "alakazite",
+    "name": "Alakazite",
+    "cn": "胡地进化石",
+    "category": "held",
+    "icon": "alakazite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "胡地专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "alakazit"
+    ]
+  },
+  "aloraichiumz": {
+    "id": "aloraichiumz",
+    "name": "Aloraichium Z",
+    "cn": "阿罗雷Ｚ",
+    "category": "held",
+    "icon": "aloraichium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "altarianite": {
+    "id": "altarianite",
+    "name": "Altarianite",
+    "cn": "七夕青鸟进化石",
+    "category": "held",
+    "icon": "altarianite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "七夕青鸟专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "altarianit"
+    ]
+  },
+  "ampharosite": {
+    "id": "ampharosite",
+    "name": "Ampharosite",
+    "cn": "电龙进化石",
+    "category": "held",
+    "icon": "ampharosite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "电龙专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "ampharosit"
+    ]
+  },
+  "audinite": {
+    "id": "audinite",
+    "name": "Audinite",
+    "cn": "差不多娃娃进化石",
+    "category": "held",
+    "icon": "audinite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "差不多娃娃专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "audinit"
+    ]
+  },
+  "banettite": {
+    "id": "banettite",
+    "name": "Banettite",
+    "cn": "诅咒娃娃进化石",
+    "category": "held",
+    "icon": "banettite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "诅咒娃娃专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "banettit"
+    ]
+  },
+  "barbaracite": {
+    "id": "barbaracite",
+    "name": "Barbaracite",
+    "cn": "龟足巨铠进化石",
+    "category": "held",
+    "icon": "barbaracite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "龟足巨铠专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "barbaracit"
+    ]
+  },
+  "baxcalibrite": {
+    "id": "baxcalibrite",
+    "name": "Baxcalibrite",
+    "cn": "戟脊龙进化石",
+    "category": "held",
+    "icon": "baxcalibrite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "戟脊龙专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "baxcalibrit"
+    ]
+  },
+  "beedrillite": {
+    "id": "beedrillite",
+    "name": "Beedrillite",
+    "cn": "大针蜂进化石",
+    "category": "held",
+    "icon": "beedrillite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "大针蜂专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "beedrillit"
+    ]
+  },
+  "blastoisinite": {
+    "id": "blastoisinite",
+    "name": "Blastoisinite",
+    "cn": "水箭龟进化石",
+    "category": "held",
+    "icon": "blastoisinite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "水箭龟专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "blastoisinit"
+    ]
+  },
+  "blazikenite": {
+    "id": "blazikenite",
+    "name": "Blazikenite",
+    "cn": "火焰鸡进化石",
+    "category": "held",
+    "icon": "blazikenite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "火焰鸡专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "blazikenit"
+    ]
+  },
+  "bugmemory": {
+    "id": "bugmemory",
+    "name": "Bug Memory",
+    "cn": "虫子存储碟",
+    "category": "held",
+    "icon": "bug-memory",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "特殊携带道具（Bug Memory）。"
+  },
+  "buginiumz": {
+    "id": "buginiumz",
+    "name": "Buginium Z",
+    "cn": "虫Ｚ",
+    "category": "held",
+    "icon": "buginium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "burndrive": {
+    "id": "burndrive",
+    "name": "Burn Drive",
+    "cn": "火焰卡带",
+    "category": "held",
+    "icon": "burn-drive",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "特殊携带道具（Burn Drive）。"
+  },
+  "cameruptite": {
+    "id": "cameruptite",
+    "name": "Cameruptite",
+    "cn": "喷火驼进化石",
+    "category": "held",
+    "icon": "cameruptite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "喷火驼专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "cameruptit"
+    ]
+  },
+  "chandelurite": {
+    "id": "chandelurite",
+    "name": "Chandelurite",
+    "cn": "水晶灯火灵进化石",
+    "category": "held",
+    "icon": "chandelurite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "水晶灯火灵专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "chandelurit"
+    ]
+  },
+  "charizarditex": {
+    "id": "charizarditex",
+    "name": "Charizardite X",
+    "cn": "喷火龙进化石Ｘ",
+    "category": "held",
+    "icon": "charizardite-x",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "喷火龙专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "charizarditx"
+    ]
+  },
+  "charizarditey": {
+    "id": "charizarditey",
+    "name": "Charizardite Y",
+    "cn": "喷火龙进化石Ｙ",
+    "category": "held",
+    "icon": "charizardite-y",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "喷火龙专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "charizardity"
+    ]
+  },
+  "chesnaughtite": {
+    "id": "chesnaughtite",
+    "name": "Chesnaughtite",
+    "cn": "布里卡隆进化石",
+    "category": "held",
+    "icon": "chesnaughtite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "布里卡隆专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "chesnaughtit"
+    ]
+  },
+  "chilldrive": {
+    "id": "chilldrive",
+    "name": "Chill Drive",
+    "cn": "冰冻卡带",
+    "category": "held",
+    "icon": "chill-drive",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "特殊携带道具（Chill Drive）。"
+  },
+  "chimechite": {
+    "id": "chimechite",
+    "name": "Chimechite",
+    "cn": "风铃铃进化石",
+    "category": "held",
+    "icon": "chimechite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "风铃铃专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "chimechit"
+    ]
+  },
+  "clefablite": {
+    "id": "clefablite",
+    "name": "Clefablite",
+    "cn": "皮可西进化石",
+    "category": "held",
+    "icon": "clefablite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "皮可西专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "clefablit"
+    ]
+  },
+  "cornerstonemask": {
+    "id": "cornerstonemask",
+    "name": "Cornerstone Mask",
+    "cn": "础石面具",
+    "category": "held",
+    "icon": "cornerstone-mask",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "特殊携带道具（Cornerstone Mask）。"
+  },
+  "crabominite": {
+    "id": "crabominite",
+    "name": "Crabominite",
+    "cn": "好胜毛蟹进化石",
+    "category": "held",
+    "icon": "crabominite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "好胜毛蟹专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "crabominit"
+    ]
+  },
+  "crucibellite": {
+    "id": "crucibellite",
+    "name": "Crucibellite",
+    "cn": "Crucibelle进化石",
+    "category": "held",
+    "icon": "crucibellite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Crucibelle专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "crucibellit"
+    ]
+  },
+  "darkmemory": {
+    "id": "darkmemory",
+    "name": "Dark Memory",
+    "cn": "黑暗存储碟",
+    "category": "held",
+    "icon": "dark-memory",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "特殊携带道具（Dark Memory）。"
+  },
+  "darkiniumz": {
+    "id": "darkiniumz",
+    "name": "Darkinium Z",
+    "cn": "恶Ｚ",
+    "category": "held",
+    "icon": "darkinium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "darkranite": {
+    "id": "darkranite",
+    "name": "Darkranite",
+    "cn": "达克莱伊进化石",
+    "category": "held",
+    "icon": "darkranite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "达克莱伊专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "darkranit"
+    ]
+  },
+  "decidiumz": {
+    "id": "decidiumz",
+    "name": "Decidium Z",
+    "cn": "狙射树枭Ｚ",
+    "category": "held",
+    "icon": "decidium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "delphoxite": {
+    "id": "delphoxite",
+    "name": "Delphoxite",
+    "cn": "妖火红狐进化石",
+    "category": "held",
+    "icon": "delphoxite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "妖火红狐专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "delphoxit"
+    ]
+  },
+  "diancite": {
+    "id": "diancite",
+    "name": "Diancite",
+    "cn": "蒂安希进化石",
+    "category": "held",
+    "icon": "diancite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "蒂安希专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "diancit"
+    ]
+  },
+  "dousedrive": {
+    "id": "dousedrive",
+    "name": "Douse Drive",
+    "cn": "水流卡带",
+    "category": "held",
+    "icon": "douse-drive",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "特殊携带道具（Douse Drive）。"
+  },
+  "dragalgite": {
+    "id": "dragalgite",
+    "name": "Dragalgite",
+    "cn": "毒藻龙进化石",
+    "category": "held",
+    "icon": "dragalgite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "毒藻龙专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "dragalgit"
+    ]
+  },
+  "dragonmemory": {
+    "id": "dragonmemory",
+    "name": "Dragon Memory",
+    "cn": "龙存储碟",
+    "category": "held",
+    "icon": "dragon-memory",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "特殊携带道具（Dragon Memory）。"
+  },
+  "dragoninite": {
+    "id": "dragoninite",
+    "name": "Dragoninite",
+    "cn": "快龙进化石",
+    "category": "held",
+    "icon": "dragoninite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "快龙专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "dragoninit"
+    ]
+  },
+  "dragoniumz": {
+    "id": "dragoniumz",
+    "name": "Dragonium Z",
+    "cn": "龙Ｚ",
+    "category": "held",
+    "icon": "dragonium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "drampanite": {
+    "id": "drampanite",
+    "name": "Drampanite",
+    "cn": "老翁龙进化石",
+    "category": "held",
+    "icon": "drampanite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "老翁龙专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "drampanit"
+    ]
+  },
+  "eelektrossite": {
+    "id": "eelektrossite",
+    "name": "Eelektrossite",
+    "cn": "麻麻鳗鱼王进化石",
+    "category": "held",
+    "icon": "eelektrossite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "麻麻鳗鱼王专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "eelektrossit"
+    ]
+  },
+  "electricmemory": {
+    "id": "electricmemory",
+    "name": "Electric Memory",
+    "cn": "电子存储碟",
+    "category": "held",
+    "icon": "electric-memory",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "特殊携带道具（Electric Memory）。"
+  },
+  "electriumz": {
+    "id": "electriumz",
+    "name": "Electrium Z",
+    "cn": "电Ｚ",
+    "category": "held",
+    "icon": "electrium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "emboarite": {
+    "id": "emboarite",
+    "name": "Emboarite",
+    "cn": "炎武王进化石",
+    "category": "held",
+    "icon": "emboarite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "炎武王专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "emboarit"
+    ]
+  },
+  "excadrite": {
+    "id": "excadrite",
+    "name": "Excadrite",
+    "cn": "龙头地鼠进化石",
+    "category": "held",
+    "icon": "excadrite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "龙头地鼠专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "excadrit"
+    ]
+  },
+  "fairiumz": {
+    "id": "fairiumz",
+    "name": "Fairium Z",
+    "cn": "妖精Ｚ",
+    "category": "held",
+    "icon": "fairium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "fairymemory": {
+    "id": "fairymemory",
+    "name": "Fairy Memory",
+    "cn": "妖精存储碟",
+    "category": "held",
+    "icon": "fairy-memory",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "特殊携带道具（Fairy Memory）。"
+  },
+  "falinksite": {
+    "id": "falinksite",
+    "name": "Falinksite",
+    "cn": "列阵兵进化石",
+    "category": "held",
+    "icon": "falinksite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "列阵兵专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "falinksit"
+    ]
+  },
+  "feraligite": {
+    "id": "feraligite",
+    "name": "Feraligite",
+    "cn": "大力鳄进化石",
+    "category": "held",
+    "icon": "feraligite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "大力鳄专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "feraligit"
+    ]
+  },
+  "fightingmemory": {
+    "id": "fightingmemory",
+    "name": "Fighting Memory",
+    "cn": "战斗存储碟",
+    "category": "held",
+    "icon": "fighting-memory",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "特殊携带道具（Fighting Memory）。"
+  },
+  "fightiniumz": {
+    "id": "fightiniumz",
+    "name": "Fightinium Z",
+    "cn": "格斗Ｚ",
+    "category": "held",
+    "icon": "fightinium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "firememory": {
+    "id": "firememory",
+    "name": "Fire Memory",
+    "cn": "火焰存储碟",
+    "category": "held",
+    "icon": "fire-memory",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "特殊携带道具（Fire Memory）。"
+  },
+  "firiumz": {
+    "id": "firiumz",
+    "name": "Firium Z",
+    "cn": "火Ｚ",
+    "category": "held",
+    "icon": "firium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "floettite": {
+    "id": "floettite",
+    "name": "Floettite",
+    "cn": "花叶蒂进化石",
+    "category": "held",
+    "icon": "floettite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "花叶蒂专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "floettit"
+    ]
+  },
+  "flyingmemory": {
+    "id": "flyingmemory",
+    "name": "Flying Memory",
+    "cn": "飞翔存储碟",
+    "category": "held",
+    "icon": "flying-memory",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "特殊携带道具（Flying Memory）。"
+  },
+  "flyiniumz": {
+    "id": "flyiniumz",
+    "name": "Flyinium Z",
+    "cn": "飞行Ｚ",
+    "category": "held",
+    "icon": "flyinium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "froslassite": {
+    "id": "froslassite",
+    "name": "Froslassite",
+    "cn": "雪妖女进化石",
+    "category": "held",
+    "icon": "froslassite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "雪妖女专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "froslassit"
+    ]
+  },
+  "galladite": {
+    "id": "galladite",
+    "name": "Galladite",
+    "cn": "艾路雷朵进化石",
+    "category": "held",
+    "icon": "galladite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "艾路雷朵专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "galladit"
+    ]
+  },
+  "garchompite": {
+    "id": "garchompite",
+    "name": "Garchompite",
+    "cn": "烈咬陆鲨进化石",
+    "category": "held",
+    "icon": "garchompite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "烈咬陆鲨专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "garchompit"
+    ]
+  },
+  "garchompitez": {
+    "id": "garchompitez",
+    "name": "Garchompite Z",
+    "cn": "烈咬陆鲨进化石Z",
+    "category": "held",
+    "icon": "garchompite-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "烈咬陆鲨专属的超级石，携带后可进行 Mega 进化（Z 形态）。",
+    "aliases": [
+      "garchompitz"
+    ]
+  },
+  "gardevoirite": {
+    "id": "gardevoirite",
+    "name": "Gardevoirite",
+    "cn": "沙奈朵进化石",
+    "category": "held",
+    "icon": "gardevoirite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "沙奈朵专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "gardevoirit"
+    ]
+  },
+  "gengarite": {
+    "id": "gengarite",
+    "name": "Gengarite",
+    "cn": "耿鬼进化石",
+    "category": "held",
+    "icon": "gengarite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "耿鬼专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "gengarit"
+    ]
+  },
+  "ghostmemory": {
+    "id": "ghostmemory",
+    "name": "Ghost Memory",
+    "cn": "幽灵存储碟",
+    "category": "held",
+    "icon": "ghost-memory",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "特殊携带道具（Ghost Memory）。"
+  },
+  "ghostiumz": {
+    "id": "ghostiumz",
+    "name": "Ghostium Z",
+    "cn": "幽灵Ｚ",
+    "category": "held",
+    "icon": "ghostium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "glalitite": {
+    "id": "glalitite",
+    "name": "Glalitite",
+    "cn": "冰鬼护进化石",
+    "category": "held",
+    "icon": "glalitite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "冰鬼护专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "glalitit"
+    ]
+  },
+  "glimmoranite": {
+    "id": "glimmoranite",
+    "name": "Glimmoranite",
+    "cn": "晶光花进化石",
+    "category": "held",
+    "icon": "glimmoranite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "晶光花专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "glimmoranit"
+    ]
+  },
+  "golisopite": {
+    "id": "golisopite",
+    "name": "Golisopite",
+    "cn": "具甲武者进化石",
+    "category": "held",
+    "icon": "golisopite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "具甲武者专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "golisopit"
+    ]
+  },
+  "golurkite": {
+    "id": "golurkite",
+    "name": "Golurkite",
+    "cn": "泥偶巨人进化石",
+    "category": "held",
+    "icon": "golurkite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "泥偶巨人专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "golurkit"
+    ]
+  },
+  "grassmemory": {
+    "id": "grassmemory",
+    "name": "Grass Memory",
+    "cn": "青草存储碟",
+    "category": "held",
+    "icon": "grass-memory",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "特殊携带道具（Grass Memory）。"
+  },
+  "grassiumz": {
+    "id": "grassiumz",
+    "name": "Grassium Z",
+    "cn": "草Ｚ",
+    "category": "held",
+    "icon": "grassium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "greninjite": {
+    "id": "greninjite",
+    "name": "Greninjite",
+    "cn": "甲贺忍蛙进化石",
+    "category": "held",
+    "icon": "greninjite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "甲贺忍蛙专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "greninjit"
+    ]
+  },
+  "griseouscore": {
+    "id": "griseouscore",
+    "name": "Griseous Core",
+    "cn": "白金宝玉",
+    "category": "held",
+    "icon": "griseous-core",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "特殊携带道具（Griseous Core）。"
+  },
+  "groundmemory": {
+    "id": "groundmemory",
+    "name": "Ground Memory",
+    "cn": "大地存储碟",
+    "category": "held",
+    "icon": "ground-memory",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "特殊携带道具（Ground Memory）。"
+  },
+  "groundiumz": {
+    "id": "groundiumz",
+    "name": "Groundium Z",
+    "cn": "地面Ｚ",
+    "category": "held",
+    "icon": "groundium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "gyaradosite": {
+    "id": "gyaradosite",
+    "name": "Gyaradosite",
+    "cn": "暴鲤龙进化石",
+    "category": "held",
+    "icon": "gyaradosite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "暴鲤龙专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "gyaradosit"
+    ]
+  },
+  "hawluchanite": {
+    "id": "hawluchanite",
+    "name": "Hawluchanite",
+    "cn": "摔角鹰人进化石",
+    "category": "held",
+    "icon": "hawluchanite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "摔角鹰人专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "hawluchanit"
+    ]
+  },
+  "hearthflamemask": {
+    "id": "hearthflamemask",
+    "name": "Hearthflame Mask",
+    "cn": "火灶面具",
+    "category": "held",
+    "icon": "hearthflame-mask",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "特殊携带道具（Hearthflame Mask）。"
+  },
+  "heatranite": {
+    "id": "heatranite",
+    "name": "Heatranite",
+    "cn": "席多蓝恩进化石",
+    "category": "held",
+    "icon": "heatranite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "席多蓝恩专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "heatranit"
+    ]
+  },
+  "heracronite": {
+    "id": "heracronite",
+    "name": "Heracronite",
+    "cn": "赫拉克罗斯进化石",
+    "category": "held",
+    "icon": "heracronite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "赫拉克罗斯专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "heracronit"
+    ]
+  },
+  "houndoominite": {
+    "id": "houndoominite",
+    "name": "Houndoominite",
+    "cn": "黑鲁加进化石",
+    "category": "held",
+    "icon": "houndoominite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "黑鲁加专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "houndoominit"
+    ]
+  },
+  "icememory": {
+    "id": "icememory",
+    "name": "Ice Memory",
+    "cn": "冰雪存储碟",
+    "category": "held",
+    "icon": "ice-memory",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "特殊携带道具（Ice Memory）。"
+  },
+  "iciumz": {
+    "id": "iciumz",
+    "name": "Icium Z",
+    "cn": "冰Ｚ",
+    "category": "held",
+    "icon": "icium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "inciniumz": {
+    "id": "inciniumz",
+    "name": "Incinium Z",
+    "cn": "炽焰咆哮虎Ｚ",
+    "category": "held",
+    "icon": "incinium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "kangaskhanite": {
+    "id": "kangaskhanite",
+    "name": "Kangaskhanite",
+    "cn": "袋兽进化石",
+    "category": "held",
+    "icon": "kangaskhanite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "袋兽专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "kangaskhanit"
+    ]
+  },
+  "kommoniumz": {
+    "id": "kommoniumz",
+    "name": "Kommonium Z",
+    "cn": "杖尾鳞甲龙Ｚ",
+    "category": "held",
+    "icon": "kommonium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "latiasite": {
+    "id": "latiasite",
+    "name": "Latiasite",
+    "cn": "拉帝亚斯进化石",
+    "category": "held",
+    "icon": "latiasite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "拉帝亚斯专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "latiasit"
+    ]
+  },
+  "latiosite": {
+    "id": "latiosite",
+    "name": "Latiosite",
+    "cn": "拉帝欧斯进化石",
+    "category": "held",
+    "icon": "latiosite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "拉帝欧斯专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "latiosit"
+    ]
+  },
+  "lopunnite": {
+    "id": "lopunnite",
+    "name": "Lopunnite",
+    "cn": "长耳兔进化石",
+    "category": "held",
+    "icon": "lopunnite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "长耳兔专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "lopunnit"
+    ]
+  },
+  "lucarionite": {
+    "id": "lucarionite",
+    "name": "Lucarionite",
+    "cn": "路卡利欧进化石",
+    "category": "held",
+    "icon": "lucarionite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "路卡利欧专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "lucarionit"
+    ]
+  },
+  "lucarionitez": {
+    "id": "lucarionitez",
+    "name": "Lucarionite Z",
+    "cn": "路卡利欧进化石Z",
+    "category": "held",
+    "icon": "lucarionite-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "路卡利欧专属的超级石，携带后可进行 Mega 进化（Z 形态）。",
+    "aliases": [
+      "lucarionitz"
+    ]
+  },
+  "lunaliumz": {
+    "id": "lunaliumz",
+    "name": "Lunalium Z",
+    "cn": "露奈雅拉Ｚ",
+    "category": "held",
+    "icon": "lunalium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "lustrousglobe": {
+    "id": "lustrousglobe",
+    "name": "Lustrous Globe",
+    "cn": "白玉宝玉",
+    "category": "held",
+    "icon": "lustrous-globe",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "特殊携带道具（Lustrous Globe）。"
+  },
+  "lycaniumz": {
+    "id": "lycaniumz",
+    "name": "Lycanium Z",
+    "cn": "鬃岩狼人Ｚ",
+    "category": "held",
+    "icon": "lycanium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "magearnite": {
+    "id": "magearnite",
+    "name": "Magearnite",
+    "cn": "玛机雅娜进化石",
+    "category": "held",
+    "icon": "magearnite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "玛机雅娜专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "magearnit"
+    ]
+  },
+  "malamarite": {
+    "id": "malamarite",
+    "name": "Malamarite",
+    "cn": "乌贼王进化石",
+    "category": "held",
+    "icon": "malamarite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "乌贼王专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "malamarit"
+    ]
+  },
+  "manectite": {
+    "id": "manectite",
+    "name": "Manectite",
+    "cn": "雷电兽进化石",
+    "category": "held",
+    "icon": "manectite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "雷电兽专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "manectit"
+    ]
+  },
+  "marshadiumz": {
+    "id": "marshadiumz",
+    "name": "Marshadium Z",
+    "cn": "玛夏多Ｚ",
+    "category": "held",
+    "icon": "marshadium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "mawilite": {
+    "id": "mawilite",
+    "name": "Mawilite",
+    "cn": "大嘴娃进化石",
+    "category": "held",
+    "icon": "mawilite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "大嘴娃专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "mawilit"
+    ]
+  },
+  "medichamite": {
+    "id": "medichamite",
+    "name": "Medichamite",
+    "cn": "恰雷姆进化石",
+    "category": "held",
+    "icon": "medichamite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "恰雷姆专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "medichamit"
+    ]
+  },
+  "meganiumite": {
+    "id": "meganiumite",
+    "name": "Meganiumite",
+    "cn": "大竺葵进化石",
+    "category": "held",
+    "icon": "meganiumite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "大竺葵专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "meganiumit"
+    ]
+  },
+  "meowsticite": {
+    "id": "meowsticite",
+    "name": "Meowsticite",
+    "cn": "超能妙喵进化石",
+    "category": "held",
+    "icon": "meowsticite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "超能妙喵专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "meowsticit"
+    ]
+  },
+  "metagrossite": {
+    "id": "metagrossite",
+    "name": "Metagrossite",
+    "cn": "巨金怪进化石",
+    "category": "held",
+    "icon": "metagrossite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "巨金怪专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "metagrossit"
+    ]
+  },
+  "mewniumz": {
+    "id": "mewniumz",
+    "name": "Mewnium Z",
+    "cn": "梦幻Ｚ",
+    "category": "held",
+    "icon": "mewnium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "mewtwonitex": {
+    "id": "mewtwonitex",
+    "name": "Mewtwonite X",
+    "cn": "超梦进化石Ｘ",
+    "category": "held",
+    "icon": "mewtwonite-x",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "超梦专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "mewtwonitx"
+    ]
+  },
+  "mewtwonitey": {
+    "id": "mewtwonitey",
+    "name": "Mewtwonite Y",
+    "cn": "超梦进化石Ｙ",
+    "category": "held",
+    "icon": "mewtwonite-y",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "超梦专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "mewtwonity"
+    ]
+  },
+  "mimikiumz": {
+    "id": "mimikiumz",
+    "name": "Mimikium Z",
+    "cn": "谜拟ＱＺ",
+    "category": "held",
+    "icon": "mimikium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "normaliumz": {
+    "id": "normaliumz",
+    "name": "Normalium Z",
+    "cn": "一般Ｚ",
+    "category": "held",
+    "icon": "normalium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "pidgeotite": {
+    "id": "pidgeotite",
+    "name": "Pidgeotite",
+    "cn": "大比鸟进化石",
+    "category": "held",
+    "icon": "pidgeotite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "大比鸟专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "pidgeotit"
+    ]
+  },
+  "pikaniumz": {
+    "id": "pikaniumz",
+    "name": "Pikanium Z",
+    "cn": "皮卡丘Ｚ",
+    "category": "held",
+    "icon": "pikanium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "pikashuniumz": {
+    "id": "pikashuniumz",
+    "name": "Pikashunium Z",
+    "cn": "智皮卡Ｚ",
+    "category": "held",
+    "icon": "pikashunium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "pinsirite": {
+    "id": "pinsirite",
+    "name": "Pinsirite",
+    "cn": "凯罗斯进化石",
+    "category": "held",
+    "icon": "pinsirite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "凯罗斯专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "pinsirit"
+    ]
+  },
+  "poisonmemory": {
+    "id": "poisonmemory",
+    "name": "Poison Memory",
+    "cn": "毒存储碟",
+    "category": "held",
+    "icon": "poison-memory",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "特殊携带道具（Poison Memory）。"
+  },
+  "poisoniumz": {
+    "id": "poisoniumz",
+    "name": "Poisonium Z",
+    "cn": "毒Ｚ",
+    "category": "held",
+    "icon": "poisonium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "primariumz": {
+    "id": "primariumz",
+    "name": "Primarium Z",
+    "cn": "西狮海壬Ｚ",
+    "category": "held",
+    "icon": "primarium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "psychicmemory": {
+    "id": "psychicmemory",
+    "name": "Psychic Memory",
+    "cn": "精神存储碟",
+    "category": "held",
+    "icon": "psychic-memory",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "特殊携带道具（Psychic Memory）。"
+  },
+  "psychiumz": {
+    "id": "psychiumz",
+    "name": "Psychium Z",
+    "cn": "超能力Ｚ",
+    "category": "held",
+    "icon": "psychium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "pyroarite": {
+    "id": "pyroarite",
+    "name": "Pyroarite",
+    "cn": "火炎狮进化石",
+    "category": "held",
+    "icon": "pyroarite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "火炎狮专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "pyroarit"
+    ]
+  },
+  "raichunitex": {
+    "id": "raichunitex",
+    "name": "Raichunite X",
+    "cn": "雷丘进化石X",
+    "category": "held",
+    "icon": "raichunite-x",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "雷丘专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "raichunitx"
+    ]
+  },
+  "raichunitey": {
+    "id": "raichunitey",
+    "name": "Raichunite Y",
+    "cn": "雷丘进化石Y",
+    "category": "held",
+    "icon": "raichunite-y",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "雷丘专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "raichunity"
+    ]
+  },
+  "rockmemory": {
+    "id": "rockmemory",
+    "name": "Rock Memory",
+    "cn": "岩石存储碟",
+    "category": "held",
+    "icon": "rock-memory",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "特殊携带道具（Rock Memory）。"
+  },
+  "rockiumz": {
+    "id": "rockiumz",
+    "name": "Rockium Z",
+    "cn": "岩石Ｚ",
+    "category": "held",
+    "icon": "rockium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "sablenite": {
+    "id": "sablenite",
+    "name": "Sablenite",
+    "cn": "勾魂眼进化石",
+    "category": "held",
+    "icon": "sablenite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "勾魂眼专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "sablenit"
+    ]
+  },
+  "salamencite": {
+    "id": "salamencite",
+    "name": "Salamencite",
+    "cn": "暴飞龙进化石",
+    "category": "held",
+    "icon": "salamencite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "暴飞龙专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "salamencit"
+    ]
+  },
+  "sceptilite": {
+    "id": "sceptilite",
+    "name": "Sceptilite",
+    "cn": "蜥蜴王进化石",
+    "category": "held",
+    "icon": "sceptilite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "蜥蜴王专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "sceptilit"
+    ]
+  },
+  "scizorite": {
+    "id": "scizorite",
+    "name": "Scizorite",
+    "cn": "巨钳螳螂进化石",
+    "category": "held",
+    "icon": "scizorite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "巨钳螳螂专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "scizorit"
+    ]
+  },
+  "scolipite": {
+    "id": "scolipite",
+    "name": "Scolipite",
+    "cn": "蜈蚣王进化石",
+    "category": "held",
+    "icon": "scolipite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "蜈蚣王专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "scolipit"
+    ]
+  },
+  "scovillainite": {
+    "id": "scovillainite",
+    "name": "Scovillainite",
+    "cn": "狠辣椒进化石",
+    "category": "held",
+    "icon": "scovillainite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "狠辣椒专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "scovillainit"
+    ]
+  },
+  "scraftinite": {
+    "id": "scraftinite",
+    "name": "Scraftinite",
+    "cn": "头巾混混进化石",
+    "category": "held",
+    "icon": "scraftinite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "头巾混混专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "scraftinit"
+    ]
+  },
+  "sharpedonite": {
+    "id": "sharpedonite",
+    "name": "Sharpedonite",
+    "cn": "巨牙鲨进化石",
+    "category": "held",
+    "icon": "sharpedonite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "巨牙鲨专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "sharpedonit"
+    ]
+  },
+  "shockdrive": {
+    "id": "shockdrive",
+    "name": "Shock Drive",
+    "cn": "闪电卡带",
+    "category": "held",
+    "icon": "shock-drive",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "特殊携带道具（Shock Drive）。"
+  },
+  "skarmorite": {
+    "id": "skarmorite",
+    "name": "Skarmorite",
+    "cn": "盔甲鸟进化石",
+    "category": "held",
+    "icon": "skarmorite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "盔甲鸟专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "skarmorit"
+    ]
+  },
+  "slowbronite": {
+    "id": "slowbronite",
+    "name": "Slowbronite",
+    "cn": "呆壳兽进化石",
+    "category": "held",
+    "icon": "slowbronite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "呆壳兽专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "slowbronit"
+    ]
+  },
+  "snorliumz": {
+    "id": "snorliumz",
+    "name": "Snorlium Z",
+    "cn": "卡比兽Ｚ",
+    "category": "held",
+    "icon": "snorlium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "solganiumz": {
+    "id": "solganiumz",
+    "name": "Solganium Z",
+    "cn": "索尔迦雷欧Ｚ",
+    "category": "held",
+    "icon": "solganium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "staraptite": {
+    "id": "staraptite",
+    "name": "Staraptite",
+    "cn": "姆克鹰进化石",
+    "category": "held",
+    "icon": "staraptite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "姆克鹰专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "staraptit"
+    ]
+  },
+  "starminite": {
+    "id": "starminite",
+    "name": "Starminite",
+    "cn": "宝石海星进化石",
+    "category": "held",
+    "icon": "starminite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "宝石海星专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "starminit"
+    ]
+  },
+  "steelmemory": {
+    "id": "steelmemory",
+    "name": "Steel Memory",
+    "cn": "钢铁存储碟",
+    "category": "held",
+    "icon": "steel-memory",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "特殊携带道具（Steel Memory）。"
+  },
+  "steeliumz": {
+    "id": "steeliumz",
+    "name": "Steelium Z",
+    "cn": "钢Ｚ",
+    "category": "held",
+    "icon": "steelium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "steelixite": {
+    "id": "steelixite",
+    "name": "Steelixite",
+    "cn": "大钢蛇进化石",
+    "category": "held",
+    "icon": "steelixite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "大钢蛇专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "steelixit"
+    ]
+  },
+  "swampertite": {
+    "id": "swampertite",
+    "name": "Swampertite",
+    "cn": "巨沼怪进化石",
+    "category": "held",
+    "icon": "swampertite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "巨沼怪专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "swampertit"
+    ]
+  },
+  "tapuniumz": {
+    "id": "tapuniumz",
+    "name": "Tapunium Z",
+    "cn": "卡璞Ｚ",
+    "category": "held",
+    "icon": "tapunium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "tatsugirinite": {
+    "id": "tatsugirinite",
+    "name": "Tatsugirinite",
+    "cn": "米立龙进化石",
+    "category": "held",
+    "icon": "tatsugirinite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "米立龙专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "tatsugirinit"
+    ]
+  },
+  "tyranitarite": {
+    "id": "tyranitarite",
+    "name": "Tyranitarite",
+    "cn": "班基拉斯进化石",
+    "category": "held",
+    "icon": "tyranitarite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "班基拉斯专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "tyranitarit"
+    ]
+  },
+  "ultranecroziumz": {
+    "id": "ultranecroziumz",
+    "name": "Ultranecrozium Z",
+    "cn": "究极奈克洛Ｚ",
+    "category": "held",
+    "icon": "ultranecrozium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "venusaurite": {
+    "id": "venusaurite",
+    "name": "Venusaurite",
+    "cn": "妙蛙花进化石",
+    "category": "held",
+    "icon": "venusaurite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "妙蛙花专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "venusaurit"
+    ]
+  },
+  "victreebelite": {
+    "id": "victreebelite",
+    "name": "Victreebelite",
+    "cn": "大食花进化石",
+    "category": "held",
+    "icon": "victreebelite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "大食花专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "victreebelit"
+    ]
+  },
+  "vilevial": {
+    "id": "vilevial",
+    "name": "Vile Vial",
+    "cn": "剧毒药瓶",
+    "category": "held",
+    "icon": "vile-vial",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "特殊携带道具（Vile Vial）。"
+  },
+  "watermemory": {
+    "id": "watermemory",
+    "name": "Water Memory",
+    "cn": "清水存储碟",
+    "category": "held",
+    "icon": "water-memory",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "特殊携带道具（Water Memory）。"
+  },
+  "wateriumz": {
+    "id": "wateriumz",
+    "name": "Waterium Z",
+    "cn": "水Ｚ",
+    "category": "held",
+    "icon": "waterium-z",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "Z 纯晶，携带后可用于施展对应的 Z 招式。"
+  },
+  "wellspringmask": {
+    "id": "wellspringmask",
+    "name": "Wellspring Mask",
+    "cn": "水井面具",
+    "category": "held",
+    "icon": "wellspring-mask",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "特殊携带道具（Wellspring Mask）。"
+  },
+  "zeraorite": {
+    "id": "zeraorite",
+    "name": "Zeraorite",
+    "cn": "捷拉奥拉进化石",
+    "category": "held",
+    "icon": "zeraorite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "捷拉奥拉专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "zeraorit"
+    ]
+  },
+  "zygardite": {
+    "id": "zygardite",
+    "name": "Zygardite",
+    "cn": "基格尔德进化石",
+    "category": "held",
+    "icon": "zygardite",
+    "price": null,
+    "bpPrice": null,
+    "bpOnly": false,
+    "desc": "基格尔德专属的超级石，携带后可进行 Mega 进化。",
+    "aliases": [
+      "zygardit"
+    ]
   }
 };
   const SHOPS = {
