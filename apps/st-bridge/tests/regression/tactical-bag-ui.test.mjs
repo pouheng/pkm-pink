@@ -1698,6 +1698,10 @@ test('camping demo renders terrain scenes, cooks from local ingredients and recr
   assert.ok(h.html.includes('camp-assets/ingredients/c01.webp'));
   assert.ok(h.html.includes('data-camp-group="sandwich"'));
   assert.ok(h.html.includes('pkm-camp-fire'));
+  assert.ok(h.html.includes('pkm-camp-move'));
+  assert.ok(h.html.includes('--wp-a1:'));
+  assert.ok(h.html.includes('--walk-dur:17s'));
+  assert.ok(!h.html.includes('食材美術與介紹'));
 
   h.click(h.buttonTarget('data-camp-group', 'sandwich'));
   assert.ok(h.html.includes('camp-assets/ingredients/s01.webp'));
@@ -1735,6 +1739,9 @@ test('camping demo renders terrain scenes, cooks from local ingredients and recr
   assert.ok(payload.partySlots[1].name);
   assert.equal(payload.partySlots[1].isAce, false);
   assert.ok(h.tavernInputs[0].text.includes('羈絆'));
+  assert.ok(h.tavernInputs[0].text.includes('【露營】'));
+  assert.ok(h.tavernInputs[0].text.includes('吃了一餐'));
+  assert.ok(h.tavernInputs[0].text.includes('生菜＋番茄片＋小番茄塊三明治'));
   const pantry = JSON.parse(h.storage.getItem('pkm.camp.pantry.v1'));
   assert.equal(pantry.s01, 8);
   assert.equal(pantry.s02, 8);
@@ -1774,6 +1781,7 @@ test('camping recruit sends wild pokemon to the box when the party is full', asy
   assert.ok(Array.isArray(payload.boxSlots));
   assert.ok(payload.boxSlots.length >= 1);
   assert.ok(h.tavernInputs[0].text.includes('盒子'));
+  assert.ok(h.tavernInputs[0].text.includes('【露營】'));
 });
 
 test('camp terrain detection maps map biomes to procedural scenes', () => {

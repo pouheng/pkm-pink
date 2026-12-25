@@ -2263,6 +2263,11 @@
     pointer-events: none;
 }
 
+.pkm-camp-wild-layer {
+    position: absolute;
+    inset: 0;
+}
+
 .pkm-camp-mon {
     position: absolute;
     left: var(--left, auto);
@@ -2275,11 +2280,16 @@
     --move-scale: 1;
 }
 
+.pkm-camp-move {
+    position: absolute;
+    inset: 0;
+    animation: pkmCampWander var(--walk-dur, 17s) linear var(--walk-delay, 0s) infinite;
+    will-change: transform;
+}
+
 .pkm-camp-walk {
     position: absolute;
     inset: 0;
-    animation: pkmCampPatrol var(--dur, 15s) ease-in-out var(--delay, 0s) infinite;
-    will-change: transform;
 }
 
 .pkm-camp-shadow {
@@ -2312,6 +2322,9 @@
     object-fit: contain;
     pointer-events: none;
     user-select: none;
+    transform-origin: 50% 92%;
+    animation: pkmCampFacing var(--walk-dur, 17s) step-end var(--walk-delay, 0s) infinite;
+    will-change: transform;
 }
 
 .pkm-camp-mon-name {
@@ -2500,9 +2513,26 @@
     pointer-events: none;
 }
 
-@keyframes pkmCampPatrol {
-    0%, 100% { transform: translate3d(calc(var(--range, 26px) * var(--move-scale, 1) * -1), 0, 0); }
-    50% { transform: translate3d(calc(var(--range, 26px) * var(--move-scale, 1)), 0, 0); }
+@keyframes pkmCampWander {
+    0%, 5% { transform: translate3d(0, 0, 0); }
+    10.75% { transform: translate3d(var(--wp-a1, 20%), -3px, 0); }
+    16.5% { transform: translate3d(var(--wp-a2, 40%), 0, 0); }
+    22.25% { transform: translate3d(var(--wp-a3, 60%), -3px, 0); }
+    28%, 45% { transform: translate3d(var(--x1, 80%), 0, 0); }
+    51.25% { transform: translate3d(var(--wp-b1, 50%), -3px, 0); }
+    57.5% { transform: translate3d(var(--wp-b2, 20%), 0, 0); }
+    63.75% { transform: translate3d(var(--wp-b3, -10%), -3px, 0); }
+    70%, 85% { transform: translate3d(var(--x2, -30%), 0, 0); }
+    88.75% { transform: translate3d(var(--wp-c1, -22%), -3px, 0); }
+    92.5% { transform: translate3d(var(--wp-c2, -15%), 0, 0); }
+    96.25% { transform: translate3d(var(--wp-c3, -7%), -3px, 0); }
+    100% { transform: translate3d(0, 0, 0); }
+}
+
+@keyframes pkmCampFacing {
+    0%, 45% { transform: scaleX(1); }
+    46%, 85% { transform: scaleX(-1); }
+    86%, 100% { transform: scaleX(1); }
 }
 
 @keyframes pkmCampBreathe {
@@ -3439,8 +3469,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .pkm-camp-move,
     .pkm-camp-walk,
     .pkm-camp-breathe,
+    .pkm-camp-mon-img,
     .pkm-camp-fire-glow,
     .pkm-camp-flame,
     .pkm-camp-steam,
@@ -3453,7 +3485,9 @@
     .pkm-camp-mote {
         opacity: 0.35;
     }
-    .pkm-camp-walk {
+    .pkm-camp-move,
+    .pkm-camp-walk,
+    .pkm-camp-mon-img {
         transform: none;
     }
 }
