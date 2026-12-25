@@ -49,8 +49,8 @@ import '../../shared/translations.js';
 import '../systems/environment-overlay.js';  // 环境图层系统 (需在 data-loader 之前)
 import '../systems/data-loader.js';
 import '../systems/catch-system.js';
-import '../systems/bgm-system.js?v=20261225-bgm-dock';
-import '../ui/bgm-playlist.js?v=20261225-bgm-dock';
+import '../systems/bgm-system.js?v=20261225-bgm-victory';
+import '../ui/bgm-playlist.js?v=20261225-bgm-victory';
 import '../systems/audio-manager.js';
 import '../systems/preloader.js?v=20261219-piqing';
 import '../systems/growth-system.js?v=20261219-battle-reward';

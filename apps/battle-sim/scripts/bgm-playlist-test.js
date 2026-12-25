@@ -365,6 +365,7 @@ assert.equal(BgmPlayer.currentKey, null);
             },
             document: { createEvent: () => ({ initCustomEvent() {} }) },
             location: { pathname: dock ? '/pkm-pink/apps/battle-sim/bgm.html' : '/pkm-pink/apps/battle-sim/index.html' },
+            requestAnimationFrame() { return 1; },
             dispatchEvent(event) { events.push(event); }
         };
         if (dock) sandbox.PKM_BGM_DOCK = true;
@@ -411,6 +412,15 @@ assert.equal(BgmPlayer.currentKey, null);
     assert.equal(dock.sandbox.BgmPlayer.autoMode, true);
     assert.equal(dock.sandbox.BgmPlayer.currentKey, 'GYM_LEADER_SWSH');
     assert.equal(battle.sandbox.BgmPlayer.currentKey, 'GYM_LEADER_SWSH');
+
+    battle.sandbox.battle.phase = 'ended';
+    battle.sandbox.playVictoryBgm(true);
+    assert.equal(dock.sandbox.BgmPlayer.currentKey, 'WIN_TRAINER');
+    assert.equal(dock.sandbox.BgmPlayer.isPlaying(), true);
+    assert.equal(dock.sandbox.BgmPlayer.currentAudio.loop, false);
+    assert.equal(dock.sandbox.BgmPlayer.currentAudio.volume, 0.55, 'dock must not depend on rAF when its iframe is hidden');
+    assert.equal(battle.sandbox.BgmPlayer.currentKey, 'WIN_TRAINER');
+    assert.equal(battle.sandbox.BgmPlayer.isPlaying(), true);
 }
 
 console.log('[PASS] bgm-playlist-test passed');

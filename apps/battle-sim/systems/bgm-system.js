@@ -907,7 +907,7 @@ const BgmPlayer = {
         }
         this._cancelFade(audio);
         const target = Math.max(0, Math.min(1, Number(targetVolume) || 0));
-        if (typeof requestAnimationFrame !== 'function' || !(duration > 0)) {
+        if (BGM_IS_DOCK_WINDOW || typeof requestAnimationFrame !== 'function' || !(duration > 0)) {
             audio.volume = target;
             if (callback) callback();
             return;

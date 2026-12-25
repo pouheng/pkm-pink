@@ -149,7 +149,7 @@
         ? `${appBase}/apps/battle-sim/bgm.html`
         : `${DEFAULT_APP_BASE_URL}/apps/battle-sim/bgm.html`;
       return appendQueryParams(rawUrl, {
-        v: '20261225-bgm-dock'
+        v: '20261225-bgm-victory'
       });
     }
 

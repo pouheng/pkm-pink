@@ -53,9 +53,9 @@ test('new Galar gym leader and Lance tracks are bundled locally', async () => {
   assert.ok(preloader.includes("'opp_gym_leader_swsh'"));
   assert.ok(preloader.includes("'opp_lance_bw2'"));
   const index = await readFile(path.join(APP_ROOT, 'battle-sim/index.html'), 'utf8');
-  assert.ok(index.includes('bgm-playlist.css?v=20261225-bgm-dock'));
-  assert.ok(index.includes('src/main.js?v=20261225-bgm-dock'), 'entry module cache version must be bumped so new BGM imports load');
+  assert.ok(index.includes('bgm-playlist.css?v=20261225-bgm-victory'));
+  assert.ok(index.includes('src/main.js?v=20261225-bgm-victory'), 'entry module cache version must be bumped so new BGM imports load');
   const main = await readFile(path.join(APP_ROOT, 'battle-sim/src/main.js'), 'utf8');
-  assert.ok(main.includes('bgm-system.js?v=20261225-bgm-dock'));
-  assert.ok(main.includes('bgm-playlist.js?v=20261225-bgm-dock'));
+  assert.ok(main.includes('bgm-system.js?v=20261225-bgm-victory'));
+  assert.ok(main.includes('bgm-playlist.js?v=20261225-bgm-victory'));
 });
