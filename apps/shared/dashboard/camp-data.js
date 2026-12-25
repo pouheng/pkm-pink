@@ -630,7 +630,7 @@
         var p = palettes[is] || palettes.meadow;
         var sunX = Math.round(860 + rng() * 130);
         var sunY = Math.round(92 + rng() * 34);
-        var svg = '<svg class="pkm-camp-bg" viewBox="0 0 1200 520" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">' +
+        var svg = '<svg class="pkm-camp-bg" viewBox="0 0 1200 520" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">' +
             '<defs>' +
             '<linearGradient id="pkmCampSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + p.skyA + '"/><stop offset="1" stop-color="' + p.skyB + '"/></linearGradient>' +
             '<linearGradient id="pkmCampGround" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + p.groundA + '"/><stop offset="1" stop-color="' + p.groundB + '"/></linearGradient>' +
@@ -648,7 +648,7 @@
             var mid = ridgePath(rng, 410, 52, 9);
             svg += '<path d="' + far.d + '" fill="' + p.far + '" opacity="0.78"/>';
             svg += '<path d="' + mid.d + '" fill="' + p.mid + '"/>';
-            svg += '<path d="M0 388 Q300 370 600 392 T1200 384 L1200 520 L0 520 Z" fill="url(#pkmCampGround)"/>';
+            svg += '<path d="M0 326 Q300 306 600 330 T1200 320 L1200 520 L0 520 Z" fill="url(#pkmCampGround)"/>';
             // sunlight shafts
             svg += '<path d="M760 0 L940 0 L700 400 L580 400 Z" fill="#fff8c4" opacity="0.1"/>';
             svg += '<path d="M1010 0 L1120 0 L900 390 L820 390 Z" fill="#fff8c4" opacity="0.08"/>';
@@ -658,7 +658,7 @@
                 var fh = Math.round(120 + rng() * 80);
                 svg += broadleaf(fx, fy, fh, '#4b3621', f % 2 ? p.tree : p.tree2);
             }
-            svg += '<path d="M0 452 Q240 432 520 458 T1200 448 L1200 520 L0 520 Z" fill="' + p.groundB + '" opacity="0.68"/>';
+            svg += '<path d="M0 410 Q240 390 520 416 T1200 406 L1200 520 L0 520 Z" fill="' + p.groundB + '" opacity="0.68"/>';
             for (var ff = 0; ff < 7; ff += 1) {
                 var fpx = 120 + rng() * 980;
                 svg += '<ellipse cx="' + fpx.toFixed(0) + '" cy="' + (478 + rng() * 26).toFixed(0) + '" rx="' + (16 + rng() * 20).toFixed(0) + '" ry="5" fill="#9be7a0" opacity="0.28"/>';
@@ -669,7 +669,7 @@
             var midM = ridgePath(rng, 404, 42, 10);
             svg += '<path d="' + farM.d + '" fill="' + p.far + '" opacity="0.7"/>';
             svg += '<path d="' + midM.d + '" fill="' + p.mid + '"/>';
-            svg += '<path d="M0 388 Q260 356 560 386 T1200 376 L1200 520 L0 520 Z" fill="url(#pkmCampGround)"/>';
+            svg += '<path d="M0 322 Q260 292 560 322 T1200 312 L1200 520 L0 520 Z" fill="url(#pkmCampGround)"/>';
             svg += broadleaf(130, 408, 128, '#5b4636', p.tree) + broadleaf(270, 400, 98, '#5b4636', p.tree2);
             svg += broadleaf(1108, 404, 132, '#5b4636', p.tree) + broadleaf(990, 412, 92, '#5b4636', p.tree2);
             for (var fl = 0; fl < 26; fl += 1) {
@@ -678,14 +678,14 @@
                 var col = ['#ffffff', '#ffe066', '#ff9ccf', '#ffb3c1'][fl % 4];
                 svg += '<circle cx="' + flx.toFixed(0) + '" cy="' + fly.toFixed(0) + '" r="' + (2 + rng() * 2.2).toFixed(1) + '" fill="' + col + '" opacity="0.85"/>';
             }
-            svg += '<path d="M0 462 Q280 444 560 466 T1200 456 L1200 520 L0 520 Z" fill="' + p.groundB + '" opacity="0.55"/>';
+            svg += '<path d="M0 418 Q280 400 560 422 T1200 412 L1200 520 L0 520 Z" fill="' + p.groundB + '" opacity="0.55"/>';
             svg += tent(952, 440, 160, 118, p.tent, p.shade, p.flag);
         } else if (is === 'dunes') {
             svg += '<path d="M0 340 Q200 300 420 336 T860 330 T1200 312 L1200 520 L0 520 Z" fill="' + p.far + '" opacity="0.82"/>';
             svg += '<path d="M0 382 Q240 330 520 372 T1000 356 T1200 350 L1200 520 L0 520 Z" fill="' + p.mid + '"/>';
-            svg += '<path d="M0 422 Q260 372 560 412 T1200 392 L1200 520 L0 520 Z" fill="url(#pkmCampGround)"/>';
-            svg += '<path d="M0 418 Q260 370 560 410 L560 424 Q260 390 0 432 Z" fill="#ffd89c" opacity="0.25"/>';
-            svg += '<path d="M560 412 Q880 382 1200 390 L1200 406 Q880 400 560 426 Z" fill="#ffd89c" opacity="0.18"/>';
+            svg += '<path d="M0 360 Q260 318 560 350 T1200 332 L1200 520 L0 520 Z" fill="url(#pkmCampGround)"/>';
+            svg += '<path d="M0 356 Q260 316 560 348 L560 362 Q260 334 0 370 Z" fill="#ffd89c" opacity="0.25"/>';
+            svg += '<path d="M560 350 Q880 324 1200 332 L1200 346 Q880 338 560 364 Z" fill="#ffd89c" opacity="0.18"/>';
             svg += cactus(172, 430, 96, p.tree2) + cactus(1082, 420, 78, p.tree2);
             for (var rk = 0; rk < 7; rk += 1) {
                 var rx = 80 + rng() * 1040;
@@ -696,7 +696,7 @@
         } else if (is === 'badlands') {
             svg += '<path d="M0 336 L150 336 L186 300 L360 300 L398 336 L540 336 L590 288 L790 288 L834 336 L1000 336 L1048 308 L1200 308 L1200 520 L0 520 Z" fill="' + p.far + '" opacity="0.8"/>';
             svg += '<path d="M0 392 L200 378 L420 398 L640 372 L860 394 L1080 368 L1200 384 L1200 520 L0 520 Z" fill="' + p.mid + '"/>';
-            svg += '<path d="M0 426 Q260 396 560 426 T1200 410 L1200 520 L0 520 Z" fill="url(#pkmCampGround)"/>';
+            svg += '<path d="M0 356 Q260 326 560 356 T1200 340 L1200 520 L0 520 Z" fill="url(#pkmCampGround)"/>';
             for (var st = 0; st < 5; st += 1) {
                 var sy = 344 + st * 22;
                 svg += '<path d="M0 ' + sy + ' L300 ' + (sy - 6) + ' M520 ' + (sy + 8) + ' L1200 ' + (sy - 4) + '" stroke="#ffb199" stroke-width="3" opacity="0.14"/>';
@@ -710,8 +710,8 @@
                 var wy = 318 + wv * 13;
                 svg += '<path d="M' + (60 + (wv % 2) * 90) + ' ' + wy + ' q40 -6 80 0 t80 0" stroke="#ffffff" stroke-width="3" fill="none" opacity="' + (0.18 + (wv % 3) * 0.08) + '"/>';
             }
-            svg += '<path d="M0 398 Q260 380 520 402 T1030 392 T1200 400 L1200 520 L0 520 Z" fill="url(#pkmCampGround)"/>';
-            svg += '<path d="M0 398 Q260 380 520 402 T1030 392 T1200 400 L1200 414 Q1030 404 520 414 T0 412 Z" fill="#ffffff" opacity="0.35"/>';
+            svg += '<path d="M0 338 Q260 320 520 342 T1030 332 T1200 340 L1200 520 L0 520 Z" fill="url(#pkmCampGround)"/>';
+            svg += '<path d="M0 338 Q260 320 520 342 T1030 332 T1200 340 L1200 354 Q1030 344 520 354 T0 352 Z" fill="#ffffff" opacity="0.35"/>';
             // Palm tree
             svg += '<path d="M1088 438 Q1068 360 1100 292" stroke="#7a5230" stroke-width="14" fill="none" stroke-linecap="round"/>';
             svg += '<g fill="' + p.tree + '"><ellipse cx="1060" cy="292" rx="56" ry="15" transform="rotate(-18 1060 292)"/><ellipse cx="1146" cy="290" rx="54" ry="15" transform="rotate(16 1146 290)"/><ellipse cx="1100" cy="270" rx="52" ry="15"/><ellipse cx="1074" cy="316" rx="44" ry="12" transform="rotate(24 1074 316)"/><ellipse cx="1130" cy="316" rx="44" ry="12" transform="rotate(-24 1130 316)"/></g>';
@@ -724,18 +724,18 @@
             svg += '<path d="M0 330 Q260 314 520 332 T1000 322 T1200 330 L1200 430 L0 430 Z" fill="' + p.mid + '" opacity="0.84"/>';
             svg += '<path d="M0 330 Q300 320 600 334 T1200 326 L1200 520 L0 520 Z" fill="url(#pkmCampGround)"/>';
             // Water body
-            svg += '<path d="M0 352 Q300 340 600 354 T1200 346 L1200 458 Q900 472 600 458 T0 462 Z" fill="#4ea6cf" opacity="0.72"/>';
-            for (var lr = 0; lr < 6; lr += 1) {
-                var ly = 366 + lr * 14;
+            svg += '<path d="M0 334 Q300 324 600 336 T1200 328 L1200 372 Q900 384 600 372 T0 378 Z" fill="#4ea6cf" opacity="0.72"/>';
+            for (var lr = 0; lr < 5; lr += 1) {
+                var ly = 342 + lr * 7;
                 svg += '<path d="M' + (90 + (lr % 2) * 120) + ' ' + ly + ' q45 -5 90 0 t90 0" stroke="#ffffff" stroke-width="3" fill="none" opacity="0.28"/>';
             }
-            svg += '<path d="M0 470 Q300 452 600 472 T1200 462 L1200 520 L0 520 Z" fill="' + p.groundB + '"/>';
+            svg += '<path d="M0 370 Q300 356 600 374 T1200 366 L1200 520 L0 520 Z" fill="' + p.groundB + '"/>';
             for (var rd = 0; rd < 9; rd += 1) {
                 var rdx = 40 + rng() * 1120;
                 var rdh = 46 + rng() * 36;
-                svg += '<path d="M' + rdx.toFixed(0) + ' 480 q' + (rng() * 10 - 5).toFixed(1) + ' -' + (rdh * 0.5).toFixed(0) + ' ' + (rng() * 12 - 6).toFixed(1) + ' -' + rdh.toFixed(0) + '" stroke="#3d7a54" stroke-width="4" fill="none" stroke-linecap="round"/>';
+                svg += '<path d="M' + rdx.toFixed(0) + ' 430 q' + (rng() * 10 - 5).toFixed(1) + ' -' + (rdh * 0.5).toFixed(0) + ' ' + (rng() * 12 - 6).toFixed(1) + ' -' + rdh.toFixed(0) + '" stroke="#3d7a54" stroke-width="4" fill="none" stroke-linecap="round"/>';
             }
-            svg += '<ellipse cx="240" cy="410" rx="34" ry="11" fill="#5bb37b" opacity="0.8"/><ellipse cx="300" cy="426" rx="24" ry="8" fill="#6fc68a" opacity="0.8"/>';
+            svg += '<ellipse cx="240" cy="350" rx="34" ry="11" fill="#5bb37b" opacity="0.8"/><ellipse cx="300" cy="362" rx="24" ry="8" fill="#6fc68a" opacity="0.8"/>';
             svg += tent(952, 444, 158, 116, p.tent, p.shade, p.flag);
         } else if (is === 'snow') {
             // Snow mountains
@@ -743,13 +743,13 @@
             svg += '<path d="M180 190 L236 250 L204 246 L164 264 L136 244 L112 260 Z" fill="#ffffff" opacity="0.9"/>';
             svg += '<path d="M470 160 L540 230 L500 224 L460 244 L420 222 L392 242 Z" fill="#ffffff" opacity="0.9"/>';
             svg += '<path d="M810 204 L864 258 L832 254 L796 272 L766 250 L744 266 Z" fill="#ffffff" opacity="0.9"/>';
-            svg += '<path d="M0 388 Q260 362 540 394 T1020 378 T1200 390 L1200 520 L0 520 Z" fill="url(#pkmCampGround)"/>';
+            svg += '<path d="M0 324 Q260 298 540 330 T1020 314 T1200 326 L1200 520 L0 520 Z" fill="url(#pkmCampGround)"/>';
             for (var sn = 0; sn < 8; sn += 1) {
                 var sx = 50 + sn * 155 + rng() * 30;
                 var sy2 = 406 + rng() * 26;
                 svg += pine(sx, sy2, 96 + rng() * 64, sn % 2 ? p.tree : p.tree2, true);
             }
-            svg += '<path d="M0 462 Q300 448 600 468 T1200 458 L1200 520 L0 520 Z" fill="#ffffff" opacity="0.55"/>';
+            svg += '<path d="M0 420 Q300 406 600 426 T1200 416 L1200 520 L0 520 Z" fill="#ffffff" opacity="0.55"/>';
             svg += tent(952, 446, 156, 114, p.tent, p.shade, p.flag);
         } else if (is === 'volcano') {
             svg += '<path d="M0 330 L230 330 L430 120 L560 120 L780 330 L1200 330 L1200 520 L0 520 Z" fill="' + p.mid + '"/>';
@@ -757,7 +757,7 @@
             svg += '<circle cx="495" cy="112" r="62" fill="#ff9b42" opacity="0.22"/>';
             svg += '<path d="M492 128 Q450 200 410 260 T350 362 L392 362 Q436 280 478 218 T512 130 Z" fill="#ff6a2a" opacity="0.85"/>';
             svg += '<path d="M520 130 Q556 200 610 260 T690 350 L650 354 Q600 290 556 220 T506 132 Z" fill="#ff8a3d" opacity="0.7"/>';
-            svg += '<path d="M0 398 Q260 372 540 398 T1020 384 T1200 394 L1200 520 L0 520 Z" fill="url(#pkmCampGround)"/>';
+            svg += '<path d="M0 346 Q260 324 540 350 T1020 334 T1200 344 L1200 520 L0 520 Z" fill="url(#pkmCampGround)"/>';
             for (var em = 0; em < 10; em += 1) {
                 var ex = 40 + rng() * 1120;
                 var ey = 370 + rng() * 100;
@@ -772,7 +772,7 @@
                 var csh = 50 + rng() * 84;
                 svg += '<path d="M' + (csx - 18).toFixed(0) + ' 0 L' + csx.toFixed(0) + ' ' + csh.toFixed(0) + ' L' + (csx + 18).toFixed(0) + ' 0 Z" fill="' + p.mid + '"/>';
             }
-            svg += '<path d="M0 392 Q240 370 500 398 T980 382 T1200 392 L1200 520 L0 520 Z" fill="url(#pkmCampGround)"/>';
+            svg += '<path d="M0 334 Q240 312 500 340 T980 324 T1200 334 L1200 520 L0 520 Z" fill="url(#pkmCampGround)"/>';
             for (var sg = 0; sg < 7; sg += 1) {
                 var sgx = 90 + sg * 170 + rng() * 40;
                 var sgh = 54 + rng() * 70;
@@ -790,7 +790,7 @@
                 var wy2 = 250 + (bw % 5) * 22;
                 svg += '<rect x="' + wx + '" y="' + wy2 + '" width="12" height="14" fill="#ffd86b" opacity="' + (0.35 + rng() * 0.55).toFixed(2) + '"/>';
             }
-            svg += '<path d="M0 400 Q280 378 560 404 T1040 390 T1200 400 L1200 520 L0 520 Z" fill="url(#pkmCampGround)"/>';
+            svg += '<path d="M0 344 Q280 322 560 348 T1040 334 T1200 344 L1200 520 L0 520 Z" fill="url(#pkmCampGround)"/>';
             // Park lamp
             svg += '<rect x="236" y="330" width="6" height="112" fill="#5b6b7a"/><circle cx="239" cy="324" r="20" fill="#ffe08a" opacity="0.25"/><circle cx="239" cy="324" r="9" fill="#ffe9a8"/>';
             svg += broadleaf(120, 442, 118, '#5b4636', p.tree) + broadleaf(330, 438, 88, '#5b4636', p.tree2);

@@ -1712,8 +1712,8 @@
 
         function campWildLanes() {
             return [
-                { left: 4, bottom: 41, x1: 30, x2: -6, dur: 11, delay: -3.2, z: 2, breath: 2.4, bdelay: -0.4 },
-                { right: 4, bottom: 39, x1: 8, x2: -28, dur: 12, delay: -5.8, z: 2, breath: 2.7, bdelay: -1.2 }
+                { left: 4, bottom: 24, x1: 28, y1: -14, x2: -5, y2: 10, depth: 0.9, dur: 13, delay: -3.2, z: 2, breath: 2.4, bdelay: -0.4 },
+                { right: 4, bottom: 22, x1: 8, y1: -12, x2: -24, y2: 9, depth: 0.92, dur: 14, delay: -5.8, z: 2, breath: 2.7, bdelay: -1.2 }
             ];
         }
 
@@ -1749,15 +1749,24 @@
         function campMonHtml(pkm, opts) {
             var name = displayPkmName(pkm);
             var pos = opts.right != null ? '--right:' + opts.right + '%;' : '--left:' + opts.left + '%;';
-            var x1 = opts.x1 != null ? Number(opts.x1) : 80;
+            var x1 = opts.x1 != null ? Number(opts.x1) : 70;
+            var y1 = opts.y1 != null ? Number(opts.y1) : -30;
             var x2 = opts.x2 != null ? Number(opts.x2) : -30;
+            var y2 = opts.y2 != null ? Number(opts.y2) : 16;
+            var depth = opts.depth != null ? Number(opts.depth) : 1;
             function wp(value) { return Math.round(value) + '%'; }
-            var waypoints = '--x1:' + wp(x1) + ';--x2:' + wp(x2) +
-                ';--wp-a1:' + wp(x1 * 0.25) + ';--wp-a2:' + wp(x1 * 0.5) + ';--wp-a3:' + wp(x1 * 0.75) +
-                ';--wp-b1:' + wp(x1 + (x2 - x1) * 0.25) +
-                ';--wp-b2:' + wp(x1 + (x2 - x1) * 0.5) +
-                ';--wp-b3:' + wp(x1 + (x2 - x1) * 0.75) +
-                ';--wp-c1:' + wp(x2 * 0.75) + ';--wp-c2:' + wp(x2 * 0.5) + ';--wp-c3:' + wp(x2 * 0.25);
+            function mix(a, b, t) { return a + (b - a) * t; }
+            var waypoints = '--x1:' + wp(x1) + ';--y1:' + wp(y1) + ';--x2:' + wp(x2) + ';--y2:' + wp(y2) +
+                ';--ax1:' + wp(x1 * 0.25) + ';--ay1:' + wp(y1 * 0.25 - 2) +
+                ';--ax2:' + wp(x1 * 0.5) + ';--ay2:' + wp(y1 * 0.5) +
+                ';--ax3:' + wp(x1 * 0.75) + ';--ay3:' + wp(y1 * 0.75 - 2) +
+                ';--bx1:' + wp(mix(x1, x2, 0.25)) + ';--by1:' + wp(mix(y1, y2, 0.25) - 2) +
+                ';--bx2:' + wp(mix(x1, x2, 0.5)) + ';--by2:' + wp(mix(y1, y2, 0.5)) +
+                ';--bx3:' + wp(mix(x1, x2, 0.75)) + ';--by3:' + wp(mix(y1, y2, 0.75) - 2) +
+                ';--cx1:' + wp(x2 * 0.75) + ';--cy1:' + wp(y2 * 0.75 - 2) +
+                ';--cx2:' + wp(x2 * 0.5) + ';--cy2:' + wp(y2 * 0.5) +
+                ';--cx3:' + wp(x2 * 0.25) + ';--cy3:' + wp(y2 * 0.25 - 2) +
+                ';--depth-scale:' + depth.toFixed(2);
             return '<div class="pkm-camp-mon' + (opts.wild ? ' pkm-camp-mon-wild' : '') + '" style="' + pos +
                 '--bottom:' + opts.bottom + '%;--z:' + opts.z + ';--breath:' + opts.breath + 's;--breath-delay:' + opts.bdelay +
                 's;--walk-dur:' + opts.dur + 's;--walk-delay:' + opts.delay + 's;' + waypoints + ';">' +
@@ -1784,12 +1793,12 @@
             var partyCount = 0;
             var partyHtml = '';
             var lanes = [
-                { left: 7, bottom: 9, x1: 60, x2: -8, dur: 17, delay: -2.4, z: 4, breath: 2.9, bdelay: -0.3 },
-                { left: 20, bottom: 16, x1: 40, x2: -35, dur: 19, delay: -6.2, z: 3, breath: 3.3, bdelay: -1.1 },
-                { left: 33, bottom: 7, x1: 18, x2: -45, dur: 18, delay: -10.1, z: 5, breath: 2.6, bdelay: -0.7 },
-                { right: 29, bottom: 10, x1: 25, x2: -18, dur: 20, delay: -4.7, z: 4, breath: 3.1, bdelay: -1.6 },
-                { right: 16, bottom: 17, x1: 30, x2: -35, dur: 18, delay: -8.3, z: 3, breath: 3.5, bdelay: -0.5 },
-                { right: 4, bottom: 7, x1: 8, x2: -40, dur: 21, delay: -12.4, z: 5, breath: 2.8, bdelay: -2.0 }
+                { left: 6, bottom: 12, x1: 62, y1: -22, x2: -10, y2: 8, depth: 1.02, dur: 19, delay: -2.4, z: 4, breath: 2.9, bdelay: -0.3 },
+                { left: 20, bottom: 20, x1: 42, y1: 8, x2: -30, y2: -24, depth: 0.92, dur: 21, delay: -6.2, z: 3, breath: 3.3, bdelay: -1.1 },
+                { left: 32, bottom: 13, x1: 18, y1: -18, x2: -40, y2: 8, depth: 1.04, dur: 20, delay: -10.1, z: 5, breath: 2.6, bdelay: -0.7 },
+                { right: 25, bottom: 13, x1: 24, y1: -20, x2: -16, y2: 9, depth: 1.01, dur: 22, delay: -4.7, z: 4, breath: 3.1, bdelay: -1.6 },
+                { right: 13, bottom: 20, x1: 24, y1: 8, x2: -28, y2: -22, depth: 0.93, dur: 20, delay: -8.3, z: 3, breath: 3.5, bdelay: -0.5 },
+                { right: 4, bottom: 12, x1: 8, y1: -16, x2: -30, y2: 7, depth: 1.03, dur: 23, delay: -12.4, z: 5, breath: 2.8, bdelay: -2.0 }
             ];
             for (var i = 1; i <= 6; i += 1) {
                 var p = draft && draft.work.party['slot' + i];

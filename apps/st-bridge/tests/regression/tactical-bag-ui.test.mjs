@@ -1699,8 +1699,10 @@ test('camping demo renders terrain scenes, cooks from local ingredients and recr
   assert.ok(h.html.includes('data-camp-group="sandwich"'));
   assert.ok(h.html.includes('pkm-camp-fire'));
   assert.ok(h.html.includes('pkm-camp-move'));
-  assert.ok(h.html.includes('--wp-a1:'));
-  assert.ok(h.html.includes('--walk-dur:17s'));
+  assert.ok(h.html.includes('--ax1:'));
+  assert.ok(h.html.includes('--y1:'));
+  assert.ok(h.html.includes('--depth-scale:'));
+  assert.ok(h.html.includes('--walk-dur:19s'));
   assert.ok(!h.html.includes('食材美術與介紹'));
 
   h.click(h.buttonTarget('data-camp-group', 'sandwich'));
@@ -1798,6 +1800,7 @@ test('camp terrain detection maps map biomes to procedural scenes', () => {
   const dunesSvg = camp.buildSceneSvg('dunes', 1);
   const caveSvg = camp.buildSceneSvg('cave', 1);
   assert.ok(forestSvg.startsWith('<svg') && forestSvg.endsWith('</svg>'));
+  assert.ok(forestSvg.includes('preserveAspectRatio="xMidYMax slice"'));
   assert.ok(dunesSvg.includes('pkmCampGround'));
   assert.notEqual(forestSvg, dunesSvg);
   assert.notEqual(forestSvg, caveSvg);
