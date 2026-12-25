@@ -585,31 +585,97 @@
       });
     }
 
-    async function writeTavernInput(text) {
+    function getTavernInputTextarea() {
+      const views = [];
+      try {
+        const ownerView = dashboardChrome.wrapper?.ownerDocument?.defaultView;
+        if (ownerView) views.push(ownerView);
+      } catch (_) {}
+      try { if (ROOT.parent && ROOT.parent !== ROOT) views.push(ROOT.parent); } catch (_) {}
+      try { if (ROOT.top && ROOT.top !== ROOT) views.push(ROOT.top); } catch (_) {}
+      views.push(ROOT);
+      for (const view of views) {
+        try {
+          const doc = view?.document;
+          if (!doc) continue;
+          const element = (typeof doc.getElementById === 'function' && doc.getElementById('send_textarea'))
+            || (typeof doc.querySelector === 'function' && doc.querySelector('#send_textarea, #send_form textarea'));
+          if (element && typeof element.value === 'string') return element;
+        } catch (_) {}
+      }
+      return null;
+    }
+
+    function readTavernInputText() {
+      const textarea = getTavernInputTextarea();
+      return textarea ? textarea.value : null;
+    }
+
+    function mergeTavernInputText(existingText, incomingText) {
+      const existing = String(existingText ?? '').trim();
+      const incoming = String(incomingText ?? '').trim();
+      if (!incoming) return existing;
+      if (!existing || existing === incoming) return existing || incoming;
+      if (existing.endsWith(`\n\n${incoming}`)) return existing;
+      return `${existing}\n\n${incoming}`;
+    }
+
+    let tavernInputWriteTail = Promise.resolve();
+
+    function enqueueTavernInputWrite(task) {
+      const run = tavernInputWriteTail.then(task, task);
+      tavernInputWriteTail = run.then(() => undefined, () => undefined);
+      return run;
+    }
+
+    async function writeTavernInput(text, options = {}) {
       if (typeof ROOT.triggerSlash !== 'function') {
         throw new Error('triggerSlash is unavailable');
       }
-      const inputText = typeof text === 'string' ? text : '';
-      if (!inputText.trim()) {
+      const inputText = typeof text === 'string' ? text.trim() : '';
+      if (!inputText) {
         throw new Error('Cannot write empty text to Tavern input');
       }
-      const command = `/setinput "${escapeSetInputText(inputText)}"`;
-      await withTimeout(
-        ROOT.triggerSlash(command),
-        10000,
-        'Writing to Tavern input timed out'
-      );
+      const mode = options.mode === 'replace' ? 'replace' : 'merge';
+      return enqueueTavernInputWrite(async () => {
+        let finalText = inputText;
+        let appended = false;
+        if (mode !== 'replace') {
+          const existing = readTavernInputText();
+          if (existing !== null) {
+            const hadExisting = Boolean(existing.trim());
+            finalText = mergeTavernInputText(existing, inputText);
+            if (hadExisting && finalText === existing.trim()) {
+              return { ok: true, text: existing, appended: false, duplicate: true };
+            }
+            appended = hadExisting;
+          }
+        }
+        const command = `/setinput "${escapeSetInputText(finalText)}"`;
+        await withTimeout(
+          ROOT.triggerSlash(command),
+          10000,
+          'Writing to Tavern input timed out'
+        );
+        return {
+          ok: true,
+          text: finalText,
+          appended,
+          duplicate: false
+        };
+      });
     }
 
     async function handleSetTavernInput(event, eventData) {
       const requestId = eventData?.requestId || '';
       const source = eventData?.source || '';
       try {
-        await writeTavernInput(eventData?.text);
+        const result = await writeTavernInput(eventData?.text);
         postTypedResult(event, 'PKM_SET_TAVERN_INPUT_RESULT', {
           ok: true,
           requestId,
-          source
+          source,
+          combined: result?.appended === true || result?.duplicate === true
         });
         return { ok: true, requestId, source };
       } catch (error) {
@@ -699,7 +765,7 @@
           throw new Error(actionResult?.message || actionResult?.reason || 'Greeting MVU injection failed');
         }
 
-        await writeTavernInput(eventData?.text);
+        await writeTavernInput(eventData?.text, { mode: 'replace' });
 
         const shown = showTavernNotice(
           notice.level || 'success',
