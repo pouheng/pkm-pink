@@ -229,7 +229,9 @@ ${(bodyLines || []).filter(Boolean).join('\n')}`;
             let urlSv = `https://img.pokemondb.net/sprites/scarlet-violet/normal/${spriteSlug}.png`;
             const customUrlSv = (typeof root.getCustomSpeciesIcon === 'function' && root.getCustomSpeciesIcon(speciesName)) || null;
             if (customUrlSv) urlSv = customUrlSv;
+            let urlHome = `https://img.pokemondb.net/sprites/home/normal/${spriteSlug}.png`;
             let urlSwsh = `https://img.pokemondb.net/sprites/sword-shield/normal/${spriteSlug}.png`;
+            let urlDex = `https://play.pokemonshowdown.com/sprites/dex/${spriteSlug}.png`;
             let urlPx = `https://play.pokemonshowdown.com/sprites/gen5/${slugPixel}.png`;
             let regionalClass = '';
             if (/-hisui$/.test(showdownSlug)) {
@@ -244,6 +246,8 @@ ${(bodyLines || []).filter(Boolean).join('\n')}`;
             const theme = root.getThemeColors(speciesName);
             const itemUrl = root.getItemIconUrl(pkm.item);
             const itemUrlPS = root.getItemIconUrlPS(pkm.item);
+            const itemUrlDB = (typeof root.getItemIconUrlDB === 'function' ? root.getItemIconUrlDB(pkm.item) : null)
+                || `https://img.pokemondb.net/sprites/items/${String(pkm.item || '').toLowerCase().replace(/[\s_]+/g, '-').replace(/[^a-z0-9-]/g, '')}.png`;
             const maxCheck = (val) => val >= 255 ? 'maxed' : '';
             let displayName = pkm.nickname || pkm.name;
             if (!pkm.nickname && pkm.species) displayName = translatePokemonNameApp(pkm.species);
@@ -279,7 +283,7 @@ ${(bodyLines || []).filter(Boolean).join('\n')}`;
             }).join('');
             const itemHtml = pkm.item
                 ? `<div class="item-box" data-name="${escapeHtml(pkm.item)}">
-            <img src="${itemUrl}" alt="${escapeHtml(pkm.item)}" onerror="if(!this.dataset.triedPS){this.dataset.triedPS=true;this.src='${itemUrlPS}';}else{this.src='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/poke-ball.png';}" />
+            <img src="${itemUrl}" alt="${escapeHtml(pkm.item)}" onerror="if(!this.dataset.triedPS){this.dataset.triedPS=true;this.src='${itemUrlPS}';}else if(!this.dataset.triedDB){this.dataset.triedDB=true;this.src='${itemUrlDB}';}else{this.onerror=null;this.src='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/poke-ball.png';}" />
           </div>`
                 : '';
             const evTable = pkm.stats_meta?.evs;
@@ -295,7 +299,7 @@ ${(bodyLines || []).filter(Boolean).join('\n')}`;
                 ${affinityHtml}
                 <div class="p-visual-grp">
                     <div class="p-avatar">
-                        <img src="${urlSv}" loading="lazy" alt="${escapeHtml(pkm.species || pkm.name)}" class="${regionalClass}" onerror="if (!this.dataset.triedSwsh) { this.dataset.triedSwsh = true; this.src = '${urlSwsh}'; } else { this.onerror = null; this.src = '${urlPx}'; this.className = 'pixel-fallback'; }" style="transition: 0.2s;">
+                        <img src="${urlSv}" loading="lazy" alt="${escapeHtml(pkm.species || pkm.name)}" class="${regionalClass}" onerror="if (!this.dataset.step) { this.dataset.step = '1'; this.src = '${urlHome}'; } else if (this.dataset.step === '1') { this.dataset.step = '2'; this.src = '${urlSwsh}'; } else if (this.dataset.step === '2') { this.dataset.step = '3'; this.src = '${urlDex}'; } else { this.onerror = null; this.src = '${urlPx}'; this.className = 'pixel-fallback'; }" style="transition: 0.2s;">
                     </div>
                     <div class="p-texts">
                         <div class="p-meta-line">

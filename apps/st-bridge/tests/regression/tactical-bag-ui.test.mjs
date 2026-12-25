@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
 import {
   createBagHarness,
   createMemoryStorage,
@@ -1678,6 +1679,42 @@ test('wonder trade generated Pokémon use legal gender and standard abilities', 
     assert.equal(mon.gender, entry.gender, `${entry.key} gender is legal`);
     assert.equal(mon.ability, entry.ability, `${entry.key} ability comes from standard slots`);
   }
+});
+
+test('sprites and item icons fall back when the primary source is missing', () => {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const helpers = readFileSync(path.resolve(here, '../../../shared/dashboard/data-helpers.js'), 'utf8');
+  const sandbox = { window: {} };
+  vm.createContext(sandbox);
+  vm.runInContext(helpers, sandbox);
+  assert.ok(sandbox.getItemIconUrl('Eevium Z').endsWith('/eevium-z--held.png'));
+  assert.ok(sandbox.getItemIconUrl('eeviumz').endsWith('/eevium-z--held.png'));
+  assert.ok(sandbox.getItemIconUrlDB('Eevium Z').endsWith('/eevium-z.png'));
+  const aegislash = sandbox.getSpriteFallbackUrls('Aegislash');
+  assert.ok(aegislash[0].includes('/scarlet-violet/normal/aegislash.png'));
+  assert.ok(aegislash.some((url) => url.includes('/home/normal/aegislash.png')));
+  assert.ok(aegislash.some((url) => url.includes('play.pokemonshowdown.com/sprites/dex/aegislash.png')));
+  const raichu = sandbox.getSpriteFallbackUrls('Raichu-Alola');
+  assert.ok(raichu.includes('https://play.pokemonshowdown.com/sprites/dex/raichu-alola.png'));
+
+  const h = createBagHarness({
+    db: makeTestDb({
+      party: {
+        1: makeTestPokemon('Aegislash', 1, { item: 'Eevium Z' })
+      },
+      items: { eeviumz: 1 }
+    })
+  });
+  h.open();
+  assert.ok(h.html.includes('data-sprite-fallbacks'));
+  assert.ok(h.html.includes('img.pokemondb.net/sprites/home/normal/aegislash.png'));
+  assert.ok(h.html.includes('play.pokemonshowdown.com/sprites/dex/aegislash.png'));
+  assert.ok(h.html.includes('data-fb-db="https://img.pokemondb.net/sprites/items/eevium-z.png"'));
+  assert.ok(h.html.includes('this.dataset.fbDb'));
+
+  h.click(h.buttonTarget('data-tab', 'training'));
+  assert.ok(h.html.includes('data-sprite-fallbacks'));
+  assert.ok(h.html.includes('img.pokemondb.net/sprites/home/normal/aegislash.png'));
 });
 
 test('wonder trade plays a lightweight flight animation with a care message', () => {

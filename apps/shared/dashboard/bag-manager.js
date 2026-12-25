@@ -150,14 +150,23 @@
                 slugSource.toLowerCase().replace(/[^a-z0-9]/g, '') + '.png';
         }
 
+        function itemIconFallbackDB(key) {
+            var def = itemDef(key);
+            var slugSource = def ? (def.name || def.id) : String(key || '');
+            if (typeof root.getItemIconUrlDB === 'function') return root.getItemIconUrlDB(slugSource);
+            return 'https://img.pokemondb.net/sprites/items/' +
+                slugSource.toLowerCase().replace(/[\s_]+/g, '-').replace(/[^a-z0-9-]/g, '') + '.png';
+        }
+
         function itemImgHtml(key, cls) {
             var def = itemDef(key);
             var name = def ? (def.name || def.id) : key;
             var url = itemIconUrl(key);
             var fallback = itemIconFallback(key);
+            var fallbackDB = itemIconFallbackDB(key);
             return '<img class="' + (cls || '') + '" src="' + escapeHtml(url) + '" alt="' + escapeHtml(name) +
-                '" onerror="if(!this.dataset.t){this.dataset.t=1;this.src=\'' + escapeHtml(fallback) +
-                '\';}else{this.style.visibility=\'hidden\';}" />';
+                '" data-fb-ps="' + escapeHtml(fallback) + '" data-fb-db="' + escapeHtml(fallbackDB) +
+                '" onerror="if(!this.dataset.t){this.dataset.t=1;this.src=this.dataset.fbPs;}else if(!this.dataset.t2){this.dataset.t2=1;this.src=this.dataset.fbDb;}else{this.onerror=null;this.style.visibility=\'hidden\';}" />';
         }
 
         function displayPkmName(pkm) {
@@ -171,16 +180,64 @@
             return species;
         }
 
-        function spriteUrl(pkm) {
+        function spriteSlugFor(species) {
+            if (typeof root.buildSpriteSlug === 'function') {
+                try { return root.buildSpriteSlug(species) || ''; } catch (_) {}
+            }
+            return String(species || '').trim().toLowerCase()
+                .replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+        }
+
+        function spriteUrlsFor(pkm) {
             var species = pkm && (pkm.species || pkm.name) || '';
+            var urls = [];
+            function push(url) {
+                if (!url) return;
+                url = String(url);
+                if (urls.indexOf(url) < 0) urls.push(url);
+            }
+            var hasCustom = false;
             try {
                 if (typeof root.getCustomSpeciesIcon === 'function') {
                     var custom = root.getCustomSpeciesIcon(species);
-                    if (custom) return custom;
+                    if (custom) { hasCustom = true; push(custom); }
                 }
-                if (typeof root.getSpriteUrl === 'function') return root.getSpriteUrl(species);
             } catch (_) {}
-            return '';
+            if (!hasCustom) {
+                try {
+                    if (typeof root.getSpriteUrl === 'function') push(root.getSpriteUrl(species));
+                } catch (_) {}
+                if (typeof root.getSpriteFallbackUrls === 'function') {
+                    try {
+                        (root.getSpriteFallbackUrls(species) || []).forEach(push);
+                    } catch (_) {}
+                }
+                var slug = spriteSlugFor(species);
+                if (slug) {
+                    // 主圖缺漏時（例如 SV 未收錄的堅盾劍怪）依序退回 HOME、劍盾與 Showdown 圖鑑圖。
+                    push('https://img.pokemondb.net/sprites/home/normal/' + slug + '.png');
+                    push('https://img.pokemondb.net/sprites/sword-shield/normal/' + slug + '.png');
+                    push('https://play.pokemonshowdown.com/sprites/dex/' + slug + '.png');
+                }
+            }
+            return urls;
+        }
+
+        function spriteUrl(pkm) {
+            return spriteUrlsFor(pkm)[0] || '';
+        }
+
+        function spriteImgHtml(pkm, cls, alt, loading) {
+            var urls = spriteUrlsFor(pkm);
+            var attrs = ' src="' + escapeHtml(urls[0] || '') + '"';
+            if (urls.length > 1) {
+                attrs += ' data-sprite-fallbacks="' + escapeHtml(urls.slice(1).join('|')) + '"';
+                attrs += ' onerror="if(!this.dataset.spriteFallbacks){this.onerror=null;return;}var q=this.dataset.spriteFallbacks.split(\'|\'),i=Number(this.dataset.spriteIndex||0);if(i<q.length){this.dataset.spriteIndex=String(i+1);this.src=q[i];}else{this.onerror=null;this.style.visibility=\'hidden\';}"';
+            }
+            return '<img class="' + escapeHtml(cls || '') + '"' + attrs +
+                ' alt="' + escapeHtml(alt || '') + '"' +
+                (loading ? ' loading="' + escapeHtml(loading) + '"' : '') +
+                ' draggable="false" />';
         }
 
         function emptyEvs() {
@@ -1298,8 +1355,8 @@
             layer.innerHTML =
                 '<div class="pkm-wonder-fx-glow"></div>' +
                 '<div class="pkm-wonder-fx-stage">' +
-                    (outgoingSrc ? '<img class="pkm-wonder-fx-mon pkm-wonder-fx-out" src="' + escapeHtml(outgoingSrc) + '" alt="" draggable="false" decoding="async" />' : '') +
-                    (incomingSrc ? '<img class="pkm-wonder-fx-mon pkm-wonder-fx-in" src="' + escapeHtml(incomingSrc) + '" alt="" draggable="false" decoding="async" />' : '') +
+                    (outgoingSrc ? spriteImgHtml(outgoing, 'pkm-wonder-fx-mon pkm-wonder-fx-out', '', '') : '') +
+                    (incomingSrc ? spriteImgHtml(incoming, 'pkm-wonder-fx-mon pkm-wonder-fx-in', '', '') : '') +
                 '</div>' +
                 '<div class="pkm-wonder-fx-text">要好好照顧 <b>' + escapeHtml(incomingName) + '</b> 哦！</div>';
 
@@ -1647,7 +1704,6 @@
                 ui.selection.loc === loc && ui.selection.key === key;
             var heldSelected = ui.selection && ui.selection.kind === 'held' &&
                 ui.selection.loc === loc && ui.selection.key === key;
-            var img = spriteUrl(pkm);
             var heldHtml;
             if (pkm.item) {
                 var itemName = itemDisplayName(pkm.item);
@@ -1664,7 +1720,7 @@
                 'data-drag-kind="mon" data-loc="' + loc + '" data-key="' + key + '" data-mon-loc="' + loc +
                 '" data-mon-key="' + key + '" data-drop-mon="1">' +
                 '<span class="pkm-bag-slot-tag">' + escapeHtml(isLead ? label + ' ★' : label) + '</span>' +
-                '<img class="pkm-bag-sprite" src="' + escapeHtml(img) + '" alt="' + escapeHtml(displayPkmName(pkm)) + '" loading="lazy" />' +
+                spriteImgHtml(pkm, 'pkm-bag-sprite', displayPkmName(pkm), 'lazy') +
                 '<div class="pkm-bag-mon-info">' +
                 '<div class="pkm-bag-mon-name">' + escapeHtml(displayPkmName(pkm)) + ' <small>Lv.' + escapeHtml(pkm.lv || '?') + '</small></div>' +
                 '<div class="pkm-bag-mon-sub">EV ' + totalEvs(pkm) + ' / 510</div>' +
@@ -2004,7 +2060,7 @@
                 if (p && p.name) {
                     var active = ui.selectedMon && ui.selectedMon.loc === 'party' && ui.selectedMon.key === ('slot' + j);
                     selectorHtml += '<button type="button" class="pkm-bag-train-chip' + (active ? ' active' : '') +
-                        '" data-train-mon="party|slot' + j + '"><img src="' + escapeHtml(spriteUrl(p)) + '" alt="" />' +
+                        '" data-train-mon="party|slot' + j + '">' + spriteImgHtml(p, '', '', '') +
                         escapeHtml(displayPkmName(p)) + '</button>';
                 }
             }
@@ -2014,7 +2070,7 @@
                     if (!p || !p.name) return;
                     var active = ui.selectedMon && ui.selectedMon.loc === 'box' && ui.selectedMon.key === k;
                     selectorHtml += '<button type="button" class="pkm-bag-train-chip' + (active ? ' active' : '') +
-                        '" data-train-mon="box|' + k + '"><img src="' + escapeHtml(spriteUrl(p)) + '" alt="" />' +
+                        '" data-train-mon="box|' + k + '">' + spriteImgHtml(p, '', '', '') +
                         escapeHtml(displayPkmName(p)) + '</button>';
                 });
             }

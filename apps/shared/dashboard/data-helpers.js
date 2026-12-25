@@ -60,6 +60,12 @@ var SystemIcons = {
  * Primary: PokeAPI (kebab-case: "Choice Specs" -> "choice-specs")
  * Fallback: Pokemon Showdown (clean: "Choice Specs" -> "choicespecs")
  */
+var ITEM_ICON_SLUG_OVERRIDES = {
+    // PokeAPI stores Eevium Z under the held-item suffix; the plain slug does not exist.
+    'eevium-z': 'eevium-z--held',
+    'eeviumz': 'eevium-z--held'
+};
+
 function getItemIconUrl(itemKey) {
     if (!itemKey) return null;
   
@@ -69,8 +75,23 @@ function getItemIconUrl(itemKey) {
         .replace(/[\s_]+/g, '-')
         .replace(/[^a-z0-9-]/g, '');
 
+    const iconSlug = ITEM_ICON_SLUG_OVERRIDES[slugPokeAPI] || slugPokeAPI;
+
     // 使用 PokeAPI 的 GitHub 仓库
-    return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${slugPokeAPI}.png`;
+    return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${iconSlug}.png`;
+}
+
+/**
+ * Get Item Sprite URL from PokemonDB (fallback for items missing in PokeAPI)
+ * 例如 Eevium Z：PokemonDB 使用正常的 eevium-z.png。
+ */
+function getItemIconUrlDB(itemKey) {
+    if (!itemKey) return null;
+    const slug = itemKey.toString().toLowerCase()
+        .replace(/[\s_]+/g, '-')
+        .replace(/[^a-z0-9-]/g, '');
+    if (!slug) return null;
+    return `https://img.pokemondb.net/sprites/items/${slug}.png`;
 }
 
 /**
@@ -135,6 +156,24 @@ function getSpriteUrl(speciesRaw) {
     const slug = buildSpriteSlug(speciesRaw);
     if (!slug) return '';
     return `https://img.pokemondb.net/sprites/scarlet-violet/normal/${slug}.png`;
+}
+
+/**
+ * Ordered fallback sprite URLs for species missing from a specific PokemonDB set
+ * (e.g. Aegislash has no scarlet-violet/normal sprite but exists under home/normal).
+ */
+function getSpriteFallbackUrls(speciesRaw) {
+    const slug = buildSpriteSlug(speciesRaw);
+    if (!slug) return [];
+    const hasRegionalSuffix = /-(hisui|alola|galar|paldea)$/.test(slug);
+    const pixelSlug = hasRegionalSuffix ? slug : slug.replace(/-/g, '');
+    return [
+        `https://img.pokemondb.net/sprites/scarlet-violet/normal/${slug}.png`,
+        `https://img.pokemondb.net/sprites/home/normal/${slug}.png`,
+        `https://img.pokemondb.net/sprites/sword-shield/normal/${slug}.png`,
+        `https://play.pokemonshowdown.com/sprites/dex/${slug}.png`,
+        `https://play.pokemonshowdown.com/sprites/gen5/${pixelSlug}.png`
+    ];
 }
 
 /**
