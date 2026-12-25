@@ -215,6 +215,7 @@ test('both schemas normalize wallets, bag aliases, unlock flag and legal EVs', a
           makePokemon('Bulbasaur', 1, {
             stats_meta: {
               ivs: { hp: 0, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
+              naturalIvs: { hp: 15, atk: '31', def: 31, spa: 31, spd: 31, spe: 31 },
               ev_level: 0,
               evs: { hp: 252, atk: 300, def: 100, spa: 40, spd: 70, spe: 90 }
             }
@@ -230,8 +231,26 @@ test('both schemas normalize wallets, bag aliases, unlock flag and legal EVs', a
     const meta = normalized.party.slots[0].stats_meta;
     assert.equal(meta.ivs.hp, 0, 'IV 0 must be preserved');
     assert.equal(meta.ivs.atk, 31);
+    assert.deepEqual(plain(meta.naturalIvs), {
+      hp: 15, atk: 31, def: 31, spa: 31, spd: 31, spe: 31
+    }, 'original innate IV snapshot survives schema normalization');
     assert.ok(STAT_KEYS.every((key) => meta.evs[key] >= 0 && meta.evs[key] <= 252));
     assert.equal(sumEvs(meta.evs), 510);
+
+    const invalidNatural = runtime.normalizePkmState({
+      party: {
+        slots: [
+          makePokemon('Bulbasaur', 1, {
+            stats_meta: {
+              ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
+              naturalIvs: { hp: 12 }
+            }
+          })
+        ]
+      }
+    });
+    assert.equal(invalidNatural.party.slots[0].stats_meta.naturalIvs, undefined,
+      'incomplete natural IV snapshots are discarded');
 
     const clamped = runtime.normalizePkmState({
       player: { credits: -5, bp: 999999999 }

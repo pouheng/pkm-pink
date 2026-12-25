@@ -646,12 +646,18 @@
     const shouldGenerateIvs = Boolean(generatedQuality);
     const evsSource = src.evs !== undefined && src.evs !== null ? src.evs : src.ev;
     const evs = normalizeEvs(evsSource, evLevel);
+    const normalizedNaturalIvs = isObject(src.naturalIvs) ? normalizeIvs(src.naturalIvs) : null;
     const next = {
       ...src,
       ivs: shouldGenerateIvs ? generateIvsByQuality(generatedQuality) : normalizedIvs,
       ev_level: evLevel,
       evs
     };
+    if (normalizedNaturalIvs && STAT_KEYS.every((key) => typeof normalizedNaturalIvs[key] === 'number')) {
+      next.naturalIvs = normalizedNaturalIvs;
+    } else {
+      delete next.naturalIvs;
+    }
     delete next.iv_quality;
     delete next.ev;
     return next;

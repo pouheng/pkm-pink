@@ -1029,8 +1029,79 @@ test('silver and gold bottle caps raise IVs to 31 and reject wasted items', asyn
   assert.deepEqual({ ...payload.partySlots[0].stats_meta.ivs }, {
     hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31
   });
+  assert.deepEqual({ ...payload.partySlots[0].stats_meta.naturalIvs }, {
+    hp: 15, atk: 31, def: 20, spa: 5, spd: 30, spe: 10
+  }, 'bottle caps preserve the original innate IVs');
+  assert.equal(payload.partySlots[1].stats_meta.naturalIvs, undefined, 'untouched Pokémon has no training snapshot');
   assert.equal(h.actions.length, 1);
   assert.ok(!h.tavernInputs[0].text.includes('隊伍 2'));
+});
+
+test('IV chips distinguish natural 31 from bottle-cap trained IVs and keep original talent visible', async () => {
+  const h = createBagHarness({
+    db: makeTestDb({
+      party: {
+        1: makeTestPokemon('Bulbasaur', 1, {
+          stats_meta: {
+            ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
+            naturalIvs: { hp: 15, atk: 31, def: 20, spa: 31, spd: 31, spe: 31 }
+          }
+        }),
+        2: makeTestPokemon('Rattata', 2, {
+          stats_meta: {
+            ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 }
+          }
+        })
+      },
+      items: { bottlecap: 1 }
+    })
+  });
+  h.open();
+  h.click(h.buttonTarget('data-tab', 'training'));
+  const html = h.html;
+  assert.ok(html.includes('pkm-bag-iv-legend'));
+  assert.ok(html.includes('天生 31（原始滿值）'));
+  assert.ok(html.includes('王冠特訓（顯示原始天賦）'));
+  assert.equal((html.match(/pkm-bag-iv-chip trained/g) || []).length, 2, 'two stats were hypertrained');
+  assert.ok(html.includes('pkm-bag-iv-badge trained">王冠') || html.includes('pkm-bag-iv-badge trained">王冠</span>'));
+  assert.ok(html.includes('天賦 15'));
+  assert.ok(html.includes('天賦 20'));
+  assert.ok(html.includes('pkm-bag-iv-chip max'));
+  assert.ok(html.includes('★ 天生'));
+  assert.ok(!html.includes('待結算變更'), 'just viewing the training panel does not dirty the draft');
+
+  h.click(h.buttonTarget('data-train-mon', 'party|slot2'));
+  const naturalHtml = h.html;
+  assert.ok(!naturalHtml.includes('pkm-bag-iv-chip trained'), 'all-natural 6V uses only natural styling');
+  assert.ok(!naturalHtml.includes('天賦 '));
+  assert.equal((naturalHtml.match(/pkm-bag-iv-badge natural/g) || []).length, 6);
+  assert.ok(!naturalHtml.includes('待結算變更'));
+
+  const capHarness = createBagHarness({
+    db: makeTestDb({
+      party: {
+        1: makeTestPokemon('Bulbasaur', 1, {
+          stats_meta: {
+            ivs: { hp: 12, atk: 31, def: 24, spa: 31, spd: 31, spe: 31 }
+          }
+        })
+      },
+      items: { bottlecap: 1 }
+    })
+  });
+  capHarness.open();
+  capHarness.click(capHarness.buttonTarget('data-tab', 'training'));
+  assert.ok(!capHarness.html.includes('pkm-bag-iv-chip trained'));
+  capHarness.click(capHarness.buttonTarget('data-bottle-cap', 'hp'));
+  assert.ok(capHarness.html.includes('pkm-bag-iv-chip trained'));
+  assert.ok(capHarness.html.includes('pkm-bag-iv-badge trained'));
+  assert.ok(capHarness.html.includes('天賦 12'));
+  await capHarness.settleAndWait();
+  assert.deepEqual(plain(capHarness.actions[0].payload.partySlots[0].stats_meta.naturalIvs), {
+    hp: 12, atk: 31, def: 24, spa: 31, spd: 31, spe: 31
+  });
+  assert.equal(capHarness.actions[0].payload.partySlots[0].stats_meta.ivs.hp, 31);
+  assert.ok(capHarness.tavernInputs[0].text.includes('隊伍 1'));
 });
 
 test('mints and ability items change nature/ability, cycle abilities and handle missing dex data', async () => {

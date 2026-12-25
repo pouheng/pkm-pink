@@ -1441,6 +1441,29 @@
             render();
         }
 
+        function naturalIvsOf(meta) {
+            var current = meta && meta.ivs && typeof meta.ivs === 'object' ? meta.ivs : {};
+            var recorded = meta && meta.naturalIvs && typeof meta.naturalIvs === 'object' ? meta.naturalIvs : null;
+            var out = {};
+            STAT_KEYS.forEach(function (k) {
+                var cur = Number(current[k]);
+                cur = Number.isFinite(cur) ? clamp(Math.round(cur), 0, 31) : 31;
+                var nat = recorded ? Number(recorded[k]) : NaN;
+                out[k] = Number.isFinite(nat) ? clamp(Math.round(nat), 0, 31) : cur;
+            });
+            return out;
+        }
+
+        function rememberNaturalIvs(meta) {
+            var snapshot = naturalIvsOf(meta);
+            if (!meta.naturalIvs || typeof meta.naturalIvs !== 'object') meta.naturalIvs = {};
+            STAT_KEYS.forEach(function (k) {
+                var existing = Number(meta.naturalIvs[k]);
+                if (!Number.isFinite(existing)) meta.naturalIvs[k] = snapshot[k];
+                else meta.naturalIvs[k] = clamp(Math.round(existing), 0, 31);
+            });
+        }
+
         function useBottleCap(stat) {
             if (STAT_KEYS.indexOf(stat) < 0) { notify('無效的個體值項目。', 'warning'); return; }
             var ref = selectedMonRef();
@@ -1448,10 +1471,11 @@
             if (bagCount('bottlecap') <= 0) { notify('背包中沒有銀色王冠。', 'warning'); return; }
             var meta = ensureStatsMeta(ref.pkm);
             if (meta.ivs[stat] >= 31) { notify(STAT_LABELS[stat] + ' 個體值已經是 31。', 'info'); return; }
-            consumeItem('bottlecap', 1);
             var old = meta.ivs[stat];
+            consumeItem('bottlecap', 1);
+            rememberNaturalIvs(meta);
             meta.ivs[stat] = 31;
-            notify('極限特訓：' + displayPkmName(ref.pkm) + ' 的 ' + STAT_LABELS[stat] + ' IV ' + old + ' → 31。', 'success');
+            notify('極限特訓：' + displayPkmName(ref.pkm) + ' 的 ' + STAT_LABELS[stat] + ' IV ' + old + ' → 31（原始天賦 ' + meta.naturalIvs[stat] + ' 已保留）。', 'success');
             render();
         }
 
@@ -1464,8 +1488,9 @@
                 notify('全部個體值已經是 31。', 'info'); return;
             }
             consumeItem('goldbottlecap', 1);
+            rememberNaturalIvs(meta);
             STAT_KEYS.forEach(function (k) { meta.ivs[k] = 31; });
-            notify('極限特訓：' + displayPkmName(ref.pkm) + ' 全部六項 IV → 31。', 'success');
+            notify('極限特訓：' + displayPkmName(ref.pkm) + ' 全部六項 IV → 31（原始天賦已保留）。', 'success');
             render();
         }
 
@@ -2029,11 +2054,25 @@
                     stat + '">訓練</button>' + toolHtml.join('') + '</div>';
             }).join('');
             var total = totalEvs(ref.pkm);
+            var naturalIvs = naturalIvsOf(meta);
             var ivHtml = STAT_KEYS.map(function (stat) {
                 var iv = meta.ivs[stat] || 0;
+                var naturalIv = naturalIvs[stat];
+                var trained = iv >= 31 && naturalIv < 31;
+                var naturalMax = iv >= 31 && naturalIv >= 31;
                 var canCap = bagCount('bottlecap') > 0 && iv < 31;
-                return '<div class="pkm-bag-iv-chip' + (iv >= 31 ? ' max' : '') + '">' + STAT_LABELS[stat] +
-                    '<b>' + iv + '</b>' +
+                var chipClass = 'pkm-bag-iv-chip' + (naturalMax ? ' max' : '') + (trained ? ' trained' : '');
+                var chipTitle = trained
+                    ? '目前個體值 31（王冠極限特訓）；原始天賦 ' + naturalIv
+                    : '目前個體值 ' + iv + (naturalMax ? '（天生滿值）' : '（天生）');
+                return '<div class="' + chipClass + '" title="' + escapeHtml(chipTitle) + '">' +
+                    '<span class="pkm-bag-iv-stat">' + STAT_LABELS[stat] + '</span>' +
+                    '<span class="pkm-bag-iv-value"><b>' + iv + '</b>' +
+                    (naturalMax
+                        ? '<span class="pkm-bag-iv-badge natural">★ 天生</span>'
+                        : (trained ? '<span class="pkm-bag-iv-badge trained">王冠</span>' : '')) +
+                    '</span>' +
+                    (trained ? '<span class="pkm-bag-iv-origin">天賦 ' + naturalIv + '</span>' : '') +
                     (canCap ? '<button type="button" class="pkm-bag-mini-btn" data-bottle-cap="' + stat + '">王冠→31</button>' : '') +
                     '</div>';
             }).join('');
@@ -2070,7 +2109,11 @@
                 '</div>' +
                 '<div class="pkm-bag-card">' +
                 '<h4>極限特訓 · 個體值 IVs</h4>' +
-                '<p>銀色王冠可把一項個體值提升到 31；金色王冠一次把全部六項提升到 31。切換下方按鈕可查看／使用持有的王冠。</p>' +
+                '<p>銀色王冠可把一項個體值提升到 31；金色王冠一次把全部六項提升到 31。金色「★ 天生」代表原始就滿值的個體；藍色「王冠」代表後天極限特訓補上的 31，下方會保留並顯示原本的天賦數值。</p>' +
+                '<div class="pkm-bag-iv-legend">' +
+                '<span class="natural"><i></i>天生 31（原始滿值）</span>' +
+                '<span class="trained"><i></i>王冠特訓（顯示原始天賦）</span>' +
+                '</div>' +
                 '<div class="pkm-bag-iv-grid">' + ivHtml + '</div>' +
                 '<button type="button" class="pkm-bag-btn" data-gold-cap="1"' + (bagCount('goldbottlecap') > 0 ? '' : ' disabled') + '>' +
                 '使用金色王冠（×' + bagCount('goldbottlecap') + '）全部 → 31</button>' +

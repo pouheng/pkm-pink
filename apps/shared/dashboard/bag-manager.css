@@ -1504,6 +1504,42 @@
     cursor: not-allowed;
 }
 
+.pkm-bag-iv-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin: 0 0 8px;
+    font-family: 'M PLUS Rounded 1c', 'Noto Sans SC', sans-serif;
+    font-size: 9px;
+    font-weight: 800;
+    line-height: 1.3;
+    color: #8395a7;
+}
+
+.pkm-bag-iv-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.pkm-bag-iv-legend i {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    flex: 0 0 auto;
+}
+
+.pkm-bag-iv-legend .natural i {
+    background: #ffe9b8;
+    border: 1px solid #f0c36a;
+}
+
+.pkm-bag-iv-legend .trained i {
+    background: #dcefff;
+    border: 1px solid #9dcdf3;
+}
+
 .pkm-bag-iv-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1529,6 +1565,18 @@
     color: #8395a7;
 }
 
+.pkm-bag-iv-stat {
+    line-height: 1.1;
+}
+
+.pkm-bag-iv-value {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 16px;
+}
+
 .pkm-bag-iv-chip b {
     display: block;
     font-family: 'Exo 2', sans-serif;
@@ -1538,13 +1586,57 @@
     color: #2d3436;
 }
 
+.pkm-bag-iv-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 4px;
+    border-radius: 2px;
+    font-family: 'M PLUS Rounded 1c', 'Noto Sans SC', sans-serif;
+    font-size: 8px;
+    font-weight: 900;
+    line-height: 1.4;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+}
+
 .pkm-bag-iv-chip.max {
     border-color: #ffd58a;
-    background: #fffaf0;
+    background: linear-gradient(180deg, #fffdf7, #fff6e2);
 }
 
 .pkm-bag-iv-chip.max b {
     color: #d99000;
+}
+
+.pkm-bag-iv-chip.max .pkm-bag-iv-badge.natural {
+    color: #ad7200;
+    background: #ffedc2;
+    border: 1px solid #ffd58a;
+}
+
+.pkm-bag-iv-chip.trained {
+    border-color: #a9d6f5;
+    background: linear-gradient(180deg, #f8fcff, #eef7ff);
+}
+
+.pkm-bag-iv-chip.trained b {
+    color: #0b74c4;
+}
+
+.pkm-bag-iv-badge.trained {
+    color: #0b74c4;
+    background: #dcefff;
+    border: 1px solid #b9dcf7;
+}
+
+.pkm-bag-iv-origin {
+    font-family: 'M PLUS Rounded 1c', 'Noto Sans SC', sans-serif;
+    font-size: 8px;
+    font-weight: 800;
+    line-height: 1.25;
+    letter-spacing: 0;
+    color: #8395a7;
+    white-space: nowrap;
 }
 
 .pkm-bag-iv-chip .pkm-bag-mini-btn {
