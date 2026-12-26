@@ -283,7 +283,9 @@ function normalizePokemon(raw, slot = null) {
     nature: completed.nature || null,
     ability: completed.ability || null,
     shiny: completed.shiny === true,
-    item: completed.item || null,
+    item: typeof CORE.normalizeHeldItemName === 'function'
+      ? CORE.normalizeHeldItemName(completed.item)
+      : (completed.item || null),
     isAce: true,
     isLead: completed.isLead === true,
     bonds: clampNumber(completed.bonds, 0, 255, 0),

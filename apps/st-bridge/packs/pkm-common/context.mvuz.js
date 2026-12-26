@@ -141,7 +141,8 @@
         isAce: true,
         isLead: Boolean(raw.isLead),
         moves: normalizeMoves(raw.moves),
-        stats_meta: normalizeStatsMeta(raw.stats_meta, raw)
+        stats_meta: normalizeStatsMeta(raw.stats_meta, raw),
+        item: typeof CORE.normalizeHeldItemName === 'function' ? CORE.normalizeHeldItemName(raw.item) : (raw.item || null)
       };
       if (pokemonMode === 'avs') {
         delete next.bonds;
@@ -199,6 +200,9 @@
       normalizeIvs,
       normalizeFriendship,
       normalizeStatsMeta,
+      normalizeHeldItemName: typeof CORE.normalizeHeldItemName === 'function'
+        ? CORE.normalizeHeldItemName
+        : (value) => (value ? String(value).trim() : null),
       normalizePokemon,
       normalizePartySlots,
       normalizeTransferBuffer,

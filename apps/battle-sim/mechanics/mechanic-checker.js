@@ -35,7 +35,9 @@ function canActivateMechanic(pokemon, mechanicType) {
     
     // 2. 检查 JSON 配置的系统锁
     // 如果 JSON 里 explicitly 设置了 mechanic: "dynamax"，那么它就不能 Mega
-    if (pokemon.mechanic && pokemon.mechanic !== mechanicType) {
+    // "any" 或留空代表自动判定（例如携带 Mega 石时自动启用 Mega）
+    const lockedMechanic = String(pokemon.mechanic || '').toLowerCase();
+    if (lockedMechanic && lockedMechanic !== 'any' && lockedMechanic !== mechanicType) {
         console.log(`[MECHANIC] ${pokemon.name} 被锁定为 ${pokemon.mechanic}，无法激活 ${mechanicType}`);
         return false;
     }

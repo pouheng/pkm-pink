@@ -698,7 +698,8 @@ export class DoublesBattle {
         if (normalized === 'mega') {
             if (unlocks.enable_mega !== true) return false;
             if (isPlayer ? battle.playerMegaUsed : battle.enemyMegaUsed) return false;
-            if (pokemon.isMega || pokemon.mechanic !== 'mega') return false;
+            const lockedMechanic = String(pokemon.mechanic || '').toLowerCase();
+            if (pokemon.isMega || (lockedMechanic && lockedMechanic !== 'mega' && lockedMechanic !== 'any')) return false;
             if (!canActivate) return false;
             return typeof window !== 'undefined' && typeof window.canMegaEvolve === 'function' && window.canMegaEvolve(pokemon);
         }

@@ -437,6 +437,28 @@ test('bag catalog keeps item lookups unique and maps Chinese aliases correctly',
     plain(core.normalizeBagItems({ items: { garchompit: 1, Garchompite: 2 } })),
     { items: { garchompite: 3 } }
   );
+  assert.equal(core.normalizeHeldItemName('garchompit'), 'Garchompite');
+  assert.equal(core.normalizeHeldItemName('烈咬陆鲨进化石'), 'Garchompite');
+  assert.equal(core.normalizeHeldItemName(' Garchompite Z '), 'Garchompite Z');
+  assert.equal(core.normalizeHeldItemName('Leftovers'), 'Leftovers');
+  assert.equal(core.normalizeHeldItemName(null), null);
+});
+
+test('schema normalization canonicalizes legacy or localized held items in party slots', async () => {
+  for (const product of ['main', 'universal']) {
+    const context = createRuntimeSandbox();
+    const { schema } = await loadCommonRuntime(context, product);
+    const state = schema.normalizePkmState({
+      party: {
+        slots: [
+          makePokemon('Garchomp', 1, { item: '烈咬陆鲨进化石' }),
+          makePokemon('Garchomp', 2, { item: 'garchompit' })
+        ]
+      }
+    });
+    assert.equal(state.party.slots[0].item, 'Garchompite', `${product} localized item normalizes`);
+    assert.equal(state.party.slots[1].item, 'Garchompite', `${product} legacy item normalizes`);
+  }
 });
 
 test('rare candy and bicycle acquisition guidance stay in ST rules and planning prompts', async () => {

@@ -11,49 +11,50 @@
 
 const QUADRANTS = ['top', 'right', 'bottom', 'left'];
 
+// 從目前寶可夢解析可用機制；mechanic 留空時依攜帶道具自動判定（Mega 石可自動啟用 Mega）
+function resolveCommanderGimmickType(battle) {
+    if (!battle) return 'none';
+    const p = battle.getPlayer?.();
+    const unlocks = battle.playerUnlocks || {};
+    if (!p) return 'none';
+
+    const lockedMechanic = String(p.mechanic || '').toLowerCase();
+
+    if (lockedMechanic === 'tera' && unlocks.enable_tera === true && p.canTera) {
+        return 'tera';
+    }
+
+    if (lockedMechanic === 'dynamax' && unlocks.enable_dynamax === true) {
+        if (p.canDynamax || (p.megaTargetId && String(p.megaTargetId).toLowerCase().includes('gmax'))) {
+            return 'dyna';
+        }
+    }
+
+    if (lockedMechanic === 'zmove' && unlocks.enable_z_move === true) {
+        return 'zmove';
+    }
+
+    const megaAllowed = lockedMechanic === 'mega' || lockedMechanic === 'any' || lockedMechanic === '';
+    if (megaAllowed && unlocks.enable_mega === true) {
+        const canMegaEvolveFunc = typeof window !== 'undefined' ? window.canMegaEvolve : null;
+        if (typeof canMegaEvolveFunc === 'function' && canMegaEvolveFunc(p)) {
+            return 'mega';
+        }
+    }
+
+    return 'none';
+}
+
+if (typeof window !== 'undefined') {
+    window.PKMResolveCommanderGimmickType = resolveCommanderGimmickType;
+}
+
 // 战斗状态代理：从全局 battle 对象读取真实状态
 // 【嫁接】逻辑参考 ui-menus.js 中的 toggleMega 和 updateMegaButtonVisibility
 const battleState = {
     get gimmickType() {
-        // 从当前宝可梦检查可用的 gimmick 类型
-        // 逻辑与 ui-menus.js 中的 updateMegaButtonVisibility 保持一致
-        if (typeof window.battle === 'undefined') return 'none';
-        const b = window.battle;
-        const p = b.getPlayer?.();
-        const unlocks = b.playerUnlocks || {};
-        
-        if (!p) return 'none';
-        
-        // 【二层锁机制】检查当前宝可梦的 mechanic 字段
-        const lockedMechanic = p.mechanic;
-        
-        // 太晶化 (tera)
-        if (lockedMechanic === 'tera' && unlocks.enable_tera === true && p.canTera) {
-            return 'tera';
-        }
-        
-        // 极巨化 (dynamax)
-        if (lockedMechanic === 'dynamax' && unlocks.enable_dynamax === true) {
-            if (p.canDynamax || (p.megaTargetId && p.megaTargetId.toLowerCase().includes('gmax'))) {
-                return 'dyna';
-            }
-        }
-        
-        // Z招式 (zmove)
-        if (lockedMechanic === 'zmove' && unlocks.enable_z_move === true) {
-            return 'zmove';
-        }
-        
-        // Mega进化 (mega)
-        if (lockedMechanic === 'mega' && unlocks.enable_mega === true) {
-            const canMegaEvolveFunc = window.canMegaEvolve;
-            if (typeof canMegaEvolveFunc === 'function' && canMegaEvolveFunc(p)) {
-                return 'mega';
-            }
-        }
-        
-        // 当前宝可梦没有任何机制
-        return 'none';
+        if (typeof window === 'undefined' || typeof window.battle === 'undefined') return 'none';
+        return resolveCommanderGimmickType(window.battle);
     },
     get canGimmick() {
         if (typeof window.battle === 'undefined') return false;
@@ -841,6 +842,9 @@ function initializeCommanderSystem() {
     updateCancelHint();
 
     window.battleState = battleState;
+    if (typeof window.PKMResolveCommanderGimmickType !== 'function') {
+        window.PKMResolveCommanderGimmickType = resolveCommanderGimmickType;
+    }
     window.toggleCommanderRoot = toggleCommanderRoot;
     window.handleQuadrant = handleQuadrant;
     window.handleCloseOrBack = handleCloseOrBack;

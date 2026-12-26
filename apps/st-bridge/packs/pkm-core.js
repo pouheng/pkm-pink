@@ -608,6 +608,16 @@
     return evs;
   }
 
+  function normalizeHeldItemName(value) {
+    if (isBlankValue(value)) return null;
+    const raw = normalizeString(value, '');
+    if (!raw) return null;
+    const catalog = ROOT.PKM_BAG_CATALOG;
+    const entry = catalog && typeof catalog.getItem === 'function' ? catalog.getItem(raw) : null;
+    if (entry) return entry.name || entry.id || raw;
+    return raw;
+  }
+
   function normalizeBagItems(value) {
     const catalog = ROOT.PKM_BAG_CATALOG;
     const src = isObject(value)
@@ -891,6 +901,7 @@
     normalizeStatsMeta,
     createEmptyEvs,
     normalizeEvs,
+    normalizeHeldItemName,
     normalizeBagItems,
     autofillPokemonStatsPatches,
     autofillPokemonStatsInText,

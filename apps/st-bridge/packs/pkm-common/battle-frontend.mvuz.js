@@ -26,7 +26,8 @@
       normalizeString,
       normalizeMoves,
       normalizeIvs,
-      normalizePokemon
+      normalizePokemon,
+      normalizeHeldItemName
     } = ctx.util;
     const { loadState } = stateService;
     const battleOptions = {
@@ -987,6 +988,9 @@
     function battlePokemonForFrontend(pokemon) {
       if (!pokemon?.name) return null;
       const next = clone(pokemon, {});
+      if (typeof normalizeHeldItemName === 'function') {
+        next.item = normalizeHeldItemName(next.item);
+      }
       next.moves = normalizeMoves(next.moves).filter(Boolean);
       next.avs = normalizeBattleAvs(next);
       delete next['friend' + 'ship'];

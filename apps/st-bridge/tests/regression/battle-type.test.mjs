@@ -91,6 +91,33 @@ const doubleBattle = {
   battle_type: 'double'
 };
 
+test('player held mega stone aliases and localized names are canonicalized for battle', async () => {
+  for (const rawItem of ['Garchompite', 'garchompit', '烈咬陆鲨进化石']) {
+    const battle = await createBattleFrontend({
+      partySlots: [
+        {
+          slot: 1,
+          name: 'Garchomp',
+          species: 'Garchomp',
+          lv: 100,
+          quality: 'high',
+          gender: 'M',
+          ability: 'Rough Skin',
+          item: rawItem,
+          mechanic: null,
+          moves: ['Earthquake'],
+          stats_meta: {
+            ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
+            ev_level: 0
+          }
+        }
+      ]
+    });
+    const result = await battle.processBattleContent(battleMessage(wildBattle));
+    assert.equal(result.battleJson.player.party[0].item, 'Garchompite', `${rawItem} normalizes to canonical mega stone`);
+  }
+});
+
 test('a wild PKM_BATTLE without battle_type stays single', async () => {
   const battle = await createBattleFrontend();
   const result = await battle.processBattleContent(battleMessage(wildBattle));
